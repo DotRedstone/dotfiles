@@ -21,7 +21,7 @@ Flake 重建的配置；本目录保存在线状态、缺失信息和收编条�
 | --- | --- | --- |
 | `conduit` | 已受管 | 日常维护与备份策略 |
 | `hopper` | 已受管 | 日常备份策略与恢复演练 |
-| `repeater`（阿里云中转及应用服务节点） | 由独立 `~/Projects/repeater-nixos` Flake 管理；不在本 Flake | 保留依赖登记；后续可考虑并入本 Flake |
+| `repeater`（阿里云中转及应用服务节点） | 已受管（2026-11-23 并入 `hosts/repeater/`） | 远程 `nixos-rebuild test` / `switch` 验证、AstrBot 统一通知接入与旧环境清理 |
 | `target` | 已退役（2026-11-10） | 见 [target 收编卡](./target.md)；已从 Flake 移除 |
 | `beacon` | 根目录 `hosts/beacon` 已有 macOS / nix-darwin 声明，不属于本服务器 Flake | 按根目录说明独立部署；运行可达性未验证 |
 

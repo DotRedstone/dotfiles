@@ -18,12 +18,12 @@ SOPS 加密后随 Git 配置保存。
 | --- | --- | --- |
 | `conduit` | RackNerd 洛杉矶 Xray 边缘节点 | 已受管 |
 | `hopper` | Oracle A1 应用与存储节点 | 已受管 |
-| `repeater` | 阿里云中转及 Vaultwarden、Komari、AstrBot 等服务节点 | 由独立 `~/Projects/repeater-nixos` Flake 管理 |
+| `repeater` | 阿里云中转及 Komari、Coding2API、AstrBot 等服务节点 | 已受管（`hosts/repeater/`） |
 | `target` | 腾讯云国内入口节点 | 已退役（2026-11-10） |
 | `beacon` | Apple Silicon Mac mini，原生 macOS / nix-darwin | 根目录 `hosts/beacon` 已声明；不属于 servers Flake |
 
-`repeater` 不登记登录凭据，仅有 Hopper 备份拉取所用的 restic/SSH 凭据；
-整机配置源码仍待回收，不由当前 Flake 接管。
+`repeater` 的主机配置与恢复说明见 [docs/repeater-migration.md](./docs/repeater-migration.md)；
+`conduit`、`hopper` 之外，`repeater` 目前仍保留 `astrbot` 用户级服务过渡与 Hopper 每日 Restic 拉取备份。
 
 AstrBot 的包、业务插件与统一通知中心的维护归属、接入前提和验收边界见
 [Repeater 收编卡](./inventory/repeater.md#astrbot-统一通知接入边界)。

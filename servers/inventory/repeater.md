@@ -3,7 +3,7 @@
 ## 已确认
 
 - 主机名为 `repeater`，当前运行 NixOS 26.05，SSH 可用，`dot` 可无密码 sudo。
-- 本机未发现该主机的 Flake 源码；它不能被当前 `servers/flake.nix` 重建。
+- 已于 2026-11-23 从独立 `repeater-nixos` 收编至 `servers/hosts/repeater/`，密钥已迁入 `servers/secrets/repeater.yaml`，恢复文档见 [docs/repeater-migration.md](../docs/repeater-migration.md)，并已移除已退役 `target` 的 EasyTier peer（`81.69.253.208:11010`）。
 - 迁移前已对 EasyTier、Vaultwarden、OpenResty、Komari 生成并验证 Age 加密归档。
 - 已额外创建独立 Restic 本地/R2 迁移快照；从 R2 选择性还原 Vaultwarden 数据库已通过。
 - 在完整主机源码恢复前，Hopper 以受限、固定 host key 的专用 SSH 密钥每日拉取选定数据。

@@ -67,6 +67,17 @@
     in
     {
       lib = { inherit mkConduit mkHopper; };
+      nixosConfigurations = {
+        repeater = nixpkgs.lib.nixosSystem {
+          system = "x86_64-linux";
+          specialArgs = { proxyStack = null; };
+          modules = [
+            disko.nixosModules.disko
+            sops-nix.nixosModules.sops
+            ./hosts/repeater
+          ];
+        };
+      };
       packages = {
         x86_64-linux.proxyStackWorkerBundles = proxyStack.checks.x86_64-linux.workerBundles;
         aarch64-linux.proxyStackWorkerBundles = proxyStack.checks.aarch64-linux.workerBundles;

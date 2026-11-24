@@ -5,5 +5,5 @@
 # ---
 
 { ... }: {
-  imports = [ ./dsh.nix ./dsh-coding-agents.nix ];
+  imports = [ ./dsh.nix ./dsh-coding-agents.nix ./aws-quick2api.nix ];
 }

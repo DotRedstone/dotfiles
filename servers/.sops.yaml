@@ -20,3 +20,11 @@ creation_rules:
           - age1l4sguf839qt6jdc326g2hnv69xn5yl399lgvlhqpj2nmpf5y6g7q8a754a
           # Age recipient derived from the preserved Oracle VM SSH host key.
           - age1wyd5x40s66c7n2aqt0ag3y2ylsdlxe45wmn6c2sk73k0vjcnasuq8ym2rq
+
+  - path_regex: secrets/repeater\.yaml$
+    key_groups:
+      - age:
+          # Workstation recovery identity.
+          - age1l4sguf839qt6jdc326g2hnv69xn5yl399lgvlhqpj2nmpf5y6g7q8a754a
+          # Age recipient derived from the preserved Aliyun ECS SSH host key.
+          - age16kxpxjenucq5phk86x6fwzcaexg86vxcw2gjqwh9awwhlckdvfmqnjy8d6

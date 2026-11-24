@@ -18,6 +18,4 @@
 
 - `conduit`：洛杉矶边缘节点；仅承载声明式代理与基础设施。
 - `hopper`：Oracle ARM 应用节点；业务按域拆分，原生服务优先。
-
-`repeater` 由独立的 `~/Projects/repeater-nixos` Flake 管理（不在本目录）；
-它尚未并入本 Flake 前，不能直接照抄进 `hosts/`。
+- `repeater`：阿里云中转及应用节点；已从独立 `repeater-nixos` 收编，由 `nixosConfigurations.repeater` 直接构建。

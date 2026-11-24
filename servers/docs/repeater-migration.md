@@ -1,6 +1,6 @@
 # Repeater 迁移与恢复说明
 
-`repeater` 是运行 NixOS 26.05 的阿里云 ECS（`x86_64-linux`、`47.110.239.66`），由 `servers/hosts/repeater/` 声明式管理。
+`repeater` 是运行 NixOS 26.05 的阿里云 ECS（`x86_64-linux`），由 `servers/hosts/repeater/` 声明式管理。
 
 ## 磁盘与启动
 
@@ -12,14 +12,18 @@
 
 ## 声明式服务与数据目录
 
-| 服务 | 监听/端口 | 状态与数据目录 | 说明 |
-| --- | --- | --- | --- |
-| `easytier-repeater` | `11010/tcp,udp`、`10.8.0.2/24` | `/var/lib/easytier` | 固定 EasyTier 2.4.5；已移除退役节点 `81.69.253.208:11010` |
-| `nginx` | `80,443,8443,25565/tcp`、`24454/udp` | `/var/lib/acme` | ACME DNS-01 (Cloudflare)，stream 转发至 `10.0.0.187` |
-| `komari-server` | `127.0.0.1:25774` | `/var/lib/komari/data/komari.db` | 每日 03:20 UTC 备份至 `/var/backup/komari`（保留 30 天） |
-| `komari-agent` | — | — | 上报本机指标至 `127.0.0.1:25774` |
-| `coding2api` | `127.0.0.1:7866` | `/var/lib/coding2api` | 首次启动生成 `app_secret.env` |
-| `user@995` (`astrbot`) | `127.0.0.1:6185`（反代） | `/var/lib/astrbot` | 用户级 systemd linger 服务；系统层保留 `uid/gid 995` |
+具体监听地址与端口以 `servers/hosts/repeater/` 对应 Nix 模块为准，文档不再展开明文端口。
+
+| 服务 | 状态与数据目录 | 说明 |
+| --- | --- | --- |
+| `easytier-repeater` | `/var/lib/easytier` | 固定 EasyTier 2.4.5；已移除退役节点 `target` |
+| `nginx` | `/var/lib/acme` | ACME DNS-01 (Cloudflare)，承担 HTTP/HTTPS 反向代理与 TCP/UDP 流转发 |
+| `komari-server` | `/var/lib/komari/data/komari.db` | 每日 03:20 UTC 备份至 `/var/backup/komari`（保留 30 天） |
+| `komari-agent` | — | 上报本机指标至本机 Komari 服务端 |
+| `coding2api` | `/var/lib/coding2api` | 多提供商 API 网关，首次启动生成 `app_secret.env` |
+| `hydro` / `go-judge` | `/var/lib/hydro` | Hydro OJ 服务端与沙盒判题机，前端预构建产物同步至 `/var/lib/hydro/app` |
+| `mongodb` | `/var/lib/mongodb` | 仅监听本机回环地址，承载 Hydro 数据存储 |
+| `user@995` (`astrbot`) | `/var/lib/astrbot` | 用户级 systemd linger 服务；系统层保留 `uid/gid 995` |
 
 ## 密钥与 SOPS
 
@@ -34,9 +38,9 @@
 nix flake check path:/home/dot/.dotfiles/servers
 nix build path:/home/dot/.dotfiles/servers#nixosConfigurations.repeater.config.system.build.toplevel --no-link
 
-# 远程验证（先 test，确认 SSH、Nginx、EasyTier、Komari 及 user@995 正常后再 switch）
-nixos-rebuild test --flake path:/home/dot/.dotfiles/servers#repeater --target-host dot@47.110.239.66 --sudo
-nixos-rebuild switch --flake path:/home/dot/.dotfiles/servers#repeater --target-host dot@47.110.239.66 --sudo
+# 远程验证（先 test，确认 SSH、Nginx、EasyTier、Komari、Hydro 及 user@995 正常后再 switch）
+nixos-rebuild test --flake path:/home/dot/.dotfiles/servers#repeater --target-host dot@<repeater-host> --sudo
+nixos-rebuild switch --flake path:/home/dot/.dotfiles/servers#repeater --target-host dot@<repeater-host> --sudo
 ```
 
 回滚方式：保留远程 `/var/lib/secrets/` 旧环境文件作为过渡冗余；若新配置出现异常，可通过 `nixos-rebuild switch --rollback` 或在控制台选择上一代 `systemd-boot` 启动项恢复。

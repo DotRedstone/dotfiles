@@ -17,8 +17,8 @@ SOPS 加密后随 Git 配置保存。
 | 主机 | 角色 | Flake 状态 |
 | --- | --- | --- |
 | `conduit` | RackNerd 洛杉矶 Xray 边缘节点 | 已受管 |
-| `hopper` | Oracle A1 应用与存储节点 | 已受管 |
-| `repeater` | 阿里云中转及 Komari、Coding2API、AstrBot 等服务节点 | 已受管（`hosts/repeater/`） |
+| `hopper` | Oracle A1 应用与存储节点（含 `aws-quick2api` 等网关服务） | 已受管 |
+| `repeater` | 阿里云中转及 Komari、Coding2API、Hydro OJ、AstrBot 等服务节点 | 已受管（`hosts/repeater/`） |
 | `target` | 腾讯云国内入口节点 | 已退役（2026-11-10） |
 | `beacon` | Apple Silicon Mac mini，原生 macOS / nix-darwin | 根目录 `hosts/beacon` 已声明；不属于 servers Flake |
 

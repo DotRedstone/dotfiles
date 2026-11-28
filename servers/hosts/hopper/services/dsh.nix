@@ -27,10 +27,39 @@ let
     && (cfg.package.npmDepsHash or lib.fakeHash) != lib.fakeHash;
   remoteEnabled = cfg.remote.enable || (config.services.dsh.remote.enable or false);
   remotePatchFile = pkgs.writeText "dsh-remote-patch.yml" ''
-    - id: remote
-      name: ds-harness-remote
+    - insert:
+        - id: ds-harness-remote
+          name: ds-harness-remote
+          config:
+            enabled: true
+            role: host
+            serverUrl: https://${cfg.remote.relayServer}
+            forceRelay: ${if cfg.remote.forceRelay then "true" else "false"}
   '';
-  args = [ "web" "--host" loopback "--port" "3080" "--no-open" ]
+  profilePatchFile = pkgs.writeText "dsh-profile-patch.yml" ''
+    - insert:
+        - id: optional-session-search
+          name: cordis:group
+          group: true
+          isolate:
+            sessionQuery: true
+          config:
+            - id: optional-session-query-sqlite
+              name: '@deepseek-ai/dsh-session-query-sqlite'
+              config:
+                path: ':memory:'
+                openAt: first-search
+            - id: optional-tool-session-query
+              name: '@deepseek-ai/dsh-tool-session-query'
+  '';
+  args = [ "--profile" "web" ]
+    ++ lib.optionals remoteEnabled [
+      "--patch" "${remotePatchFile}"
+    ]
+    ++ [
+      "--patch" "${profilePatchFile}"
+    ]
+    ++ [ "--host" loopback "--port" "3080" "--no-open" ]
     ++ lib.optionals (cfg.hostName != null) [
       "--public-url" "https://${cfg.hostName}/"
       "--trusted-host" cfg.hostName
@@ -72,8 +101,13 @@ in {
       enable = lib.mkEnableOption "DSH Remote (ds-harness-remote) 远程连接插件支持";
       relayServer = lib.mkOption {
         type = lib.types.str;
-        default = "dsh.r2049.cn";
-        description = "DSH Remote 默认公用中继服务器地址。";
+        default = if (config.dot.hopper.dshRemoteServer.enable or false) then config.dot.hopper.dshRemoteServer.hostName else "dsh.r2049.cn";
+        description = "DSH Remote 中继服务器地址。";
+      };
+      forceRelay = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "强制直接走中继服务器，跳过 P2P 打洞尝试以实现秒连。";
       };
     };
   };
@@ -105,6 +139,7 @@ in {
       users.users.dsh = {
         isSystemUser = true;
         group = "dsh";
+        extraGroups = [ "systemd-journal" "nginx" ];
         home = "${state}/home";
         createHome = false;
         description = "Hopper DeepSeek Harness service";
@@ -120,9 +155,9 @@ in {
       systemd.tmpfiles.rules = [
         "d ${state} ${if config.dot.hopper.dsh.codingAgents.enable then "0710 root dsh-workspace" else "0700 dsh dsh"} -"
         "d ${state}/home 0700 dsh dsh -"
+        "L+ ${state}/home/node_modules - - - - ${cfg.package}/libexec/dsh/node_modules"
         "d ${state}/home/ds-harness-remote 0700 dsh dsh -"
         "d ${state}/workspaces ${if config.dot.hopper.dsh.codingAgents.enable then "2770 dsh dsh-workspace" else "0700 dsh dsh"} -"
-        "f /var/log/dsh/nginx-error.log 0600 root root -"
         "d /run/dsh-backup-session 0700 root root -"
       ];
 
@@ -136,10 +171,13 @@ in {
             exit 1
           fi
 
+          export PATH="/run/wrappers/bin:/run/current-system/sw/bin:$PATH"
           export OPENAI_BASE_URL="${cfg.modelBaseUrl}"
           export OPENAI_API_BASE="${cfg.modelBaseUrl}"
           export OPENAI_API_KEY="$(cat "$cred_file")"
           export DSH_MODEL_API_KEY="$OPENAI_API_KEY"
+          export DEEPSEEK_API_KEY="$OPENAI_API_KEY"
+          export DEEPSEEK_BASE_URL="${cfg.modelBaseUrl}"
 
           exec ${lib.getExe cfg.package} ${lib.escapeShellArgs args}
         '';
@@ -176,7 +214,7 @@ in {
           UMask = if config.dot.hopper.dsh.codingAgents.enable then "0007" else "0077";
           NoNewPrivileges = true;
           ProtectSystem = "strict";
-          ProtectHome = true;
+          ProtectHome = "read-only";
           PrivateTmp = true;
           PrivateDevices = true;
           ProtectKernelTunables = true;
@@ -184,7 +222,7 @@ in {
           ProtectControlGroups = true;
           RestrictSUIDSGID = true;
           CapabilityBoundingSet = "";
-          RestrictAddressFamilies = [ "AF_UNIX" "AF_INET" "AF_INET6" ];
+          RestrictAddressFamilies = [ "AF_UNIX" "AF_INET" "AF_INET6" "AF_NETLINK" ];
           ReadWritePaths = [ "${state}/home" "${state}/workspaces" "/var/cache/dsh" "/var/log/dsh" ];
         };
       };
@@ -194,7 +232,7 @@ in {
         listen = [{ addr = loopback; port = 3081; }];
         extraConfig = ''
           access_log off;
-          error_log /var/log/dsh/nginx-error.log crit;
+          error_log /var/log/nginx/dsh-error.log crit;
           client_max_body_size 25m;
         '';
         locations."/" = {

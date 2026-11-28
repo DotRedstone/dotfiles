@@ -5,5 +5,13 @@
 # ---
 
 { ... }: {
-  imports = [ ./dsh.nix ./dsh-coding-agents.nix ./aws-quick2api.nix ];
+  imports = [
+    ./dsh.nix
+    ./dsh-coding-agents.nix
+    ./dsh-remote-server/service.nix
+    ./workbuddy2api/service.nix
+    ./workbuddy2api/autoupdate.nix
+    ./cf-home-proxy.nix
+    ./aws-quick2api.nix
+  ];
 }

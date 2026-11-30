@@ -18,11 +18,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "obs-bilibili-stream";
-  version = "2.1.5";
+  version = "2.1.6";
 
   src = fetchurl {
     url = "https://github.com/Zarosmm/obs-bilibili-stream/releases/download/${finalAttrs.version}/bilibili-stream-for-obs-${finalAttrs.version}-source.tar.xz";
-    hash = "sha256-Qv2nGfSp16egi5JU5Q96oHcNgaQ0RP2eFR9Onxa7oXg=";
+    hash = "sha256-WWMZ7TijKZu4MZNS3cX447HxUlO1OnUJ2vJDlm8YFfo=";
   };
 
   nativeBuildInputs = [

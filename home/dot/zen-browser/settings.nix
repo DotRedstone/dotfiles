@@ -67,5 +67,10 @@
     # [Media & MPRIS Integration]
     "media.hardwaremediakeys.enabled" = true;
     "dom.media.mediasession.enabled" = true;
+
+    # [Containers & Workspaces]
+    "privacy.userContext.enabled" = true;
+    "privacy.userContext.ui.enabled" = true;
+    "zen.workspaces.separate-essentials" = true;
   };
 }

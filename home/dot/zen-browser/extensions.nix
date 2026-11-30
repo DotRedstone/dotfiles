@@ -1,6 +1,6 @@
 # ---
 # Module: Zen Browser - Extensions
-# Description: Enterprise policy-based declarative extensions and Simplified Chinese language pack
+# Description: Enterprise policy-based declarative extensions for Zen Browser
 # Scope: Home Manager
 # ---
 
@@ -12,10 +12,9 @@
     OfferToSaveLogins = false;
 
     ExtensionSettings = {
-      # Simplified Chinese Language Pack (Gecko 156)
+      # Zen 1.24+ 已完整内置 zh-CN，屏蔽过时的外部 Firefox 语言包避免版本错位
       "langpack-zh-CN@firefox.mozilla.org" = {
-        install_url = "https://releases.mozilla.org/pub/firefox/releases/156.0.1/linux-x86_64/xpi/zh-CN.xpi";
-        installation_mode = "force_installed";
+        installation_mode = "blocked";
       };
       # 1Password
       "{d634138d-c276-4fc8-924b-40a0ea21d284}" = {

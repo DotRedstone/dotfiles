@@ -25,6 +25,8 @@
 | `mongodb` | `/var/lib/mongodb` | 仅监听本机回环地址，承载 Hydro 数据存储 |
 | `user@995` (`astrbot`) | `/var/lib/astrbot` | 用户级 systemd linger 服务；系统层保留 `uid/gid 995` |
 
+Coding2API 的软件包固定在 [coding2api.nix](../packages/coding2api.nix)。软件包补丁在新工作线程打开 SQLite 连接前回收已退出线程的连接，防止文件描述符耗尽。更换上游版本时，用临时库验证线程反复退出后数据库描述符数量有界，再部署并检查 `/healthz`。
+
 ## 密钥与 SOPS
 
 - 密钥文件：`servers/secrets/repeater.yaml`（由工作站恢复公钥与 `repeater` SSH host key 派生的 age 公钥共同加密）。

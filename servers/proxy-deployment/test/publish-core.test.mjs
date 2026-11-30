@@ -289,6 +289,38 @@ test("disabled accounts retain null pool hashes and unchanged documents", async 
   assert.deepEqual(JSON.parse(await store.get(manifestKey)).accounts.sample, previous);
 });
 
+test("account-scoped publication preserves every other manifest entry and document", async () => {
+  const input = fixture(["canary", "router"]);
+  const store = new MemoryStore();
+  await run(input, store);
+  const before = JSON.parse(await store.get(manifestKey));
+  const otherDocuments = Object.values(before.accounts.router.profiles).concat(
+    Object.values(before.accounts.router.providers),
+  );
+  const snapshots = new Map(await Promise.all(otherDocuments.map(async (key) => [key, await store.get(key)])));
+  store.puts.length = 0;
+  const result = await run(changedAddress(input), store, { onlyAccountId: "canary" });
+  assert.deepEqual(result, { published: true, accountsChanged: 1, documentsWritten: 5 });
+  const after = JSON.parse(await store.get(manifestKey));
+  assert.notDeepEqual(after.accounts.canary, before.accounts.canary);
+  assert.deepEqual(after.accounts.router, before.accounts.router);
+  for (const [key, body] of snapshots) assert.equal(await store.get(key), body);
+  assert.ok(store.puts.every((key) => key === manifestKey || key.startsWith("accounts/canary/")));
+  store.puts.length = 0;
+  assert.deepEqual(await run(changedAddress(input), store),
+    { published: true, accountsChanged: 1, documentsWritten: 5 });
+  assert.deepEqual(JSON.parse(await store.get(manifestKey)).accounts.canary, after.accounts.canary);
+  assert.ok(store.puts.every((key) => key === manifestKey || key.startsWith("accounts/router/")));
+  await assert.rejects(run(input, new MemoryStore(), { onlyAccountId: "canary" }),
+    /existing enabled account/);
+  const duplicate = changedAddress(input);
+  duplicate.runtimeByAccount.router.deliveryToken = duplicate.runtimeByAccount.canary.deliveryToken;
+  store.puts.length = 0;
+  await assert.rejects(run(duplicate, store, { onlyAccountId: "canary" }),
+    /invalid or reused delivery identity/);
+  assert.equal(store.puts.length, 0);
+});
+
 test("each document write failure retains the previous manifest", async () => {
   const initial = new MemoryStore();
   await run(fixture(), initial);

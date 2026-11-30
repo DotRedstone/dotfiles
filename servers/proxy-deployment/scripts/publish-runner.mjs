@@ -145,7 +145,7 @@ export function mihomoValidator({ binary, geoSitePath, geoIpPath }) {
   };
 }
 
-export async function runPublication({ config, secrets, compiler, store, fetchImpl = fetch, now = new Date() }) {
+export async function runPublication({ config, secrets, compiler, store, fetchImpl = fetch, now = new Date(), onlyAccountId = null }) {
   if (!Array.isArray(secrets.sharedEdgeSourceIds)) {
     throw new Error("private runtime must declare shared edge sources");
   }
@@ -159,6 +159,7 @@ export async function runPublication({ config, secrets, compiler, store, fetchIm
     catalog, pools, compiler, compilerRevision: config.compilerRevision,
     runtimeByAccount: secrets.runtimeByAccount,
     sharedEdgeSourceIds: secrets.sharedEdgeSourceIds,
+    onlyAccountId,
     store, maxPoolAgeSeconds: config.maxPoolAgeSeconds, now,
     validateDocument: mihomoValidator({
       binary: config.mihomoBin,
@@ -182,7 +183,11 @@ async function main() {
   const value = (flag) => args[args.indexOf(flag) + 1];
   if (!args.includes("--config") || !args.includes("--secrets") ||
       args.includes("--apply") === args.includes("--check")) {
-    throw new Error("usage: publish-runner --config FILE --secrets SOPS_FILE --check|--apply");
+    throw new Error("usage: publish-runner --config FILE --secrets SOPS_FILE --check|--apply [--account ID]");
+  }
+  const onlyAccountId = args.includes("--account") ? value("--account") : null;
+  if (onlyAccountId !== null && !/^[a-z0-9][a-z0-9-]{1,63}$/.test(onlyAccountId ?? "")) {
+    throw new Error("invalid account selector");
   }
   const config = jsonFile(value("--config"));
   if (config.version !== 1 || !config.lockFile || !config.compilerSource ||
@@ -223,7 +228,7 @@ async function main() {
       put: async (key, body) => { staged.set(key, body); },
     };
   }
-  const result = await runPublication({ config, secrets, compiler, store });
+  const result = await runPublication({ config, secrets, compiler, store, onlyAccountId });
   process.stdout.write(`${args.includes("--check") ? "checked" : result.published ? "published" : "unchanged"}: ${result.accountsChanged} accounts, ${result.documentsWritten} documents\n`);
 }
 

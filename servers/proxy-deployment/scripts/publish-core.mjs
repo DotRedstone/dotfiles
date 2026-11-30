@@ -155,6 +155,7 @@ export async function publish({
   validateDocument,
   maxPoolAgeSeconds,
   sharedEdgeSourceIds = [],
+  onlyAccountId = null,
   now = new Date(),
 }) {
   if (!/^[0-9a-f]{40}$/.test(compilerRevision)) throw new Error("invalid compiler revision");
@@ -181,6 +182,14 @@ export async function publish({
   }
   const old = previousManifest(await store.get(manifestKey), compiler);
   const accounts = catalog.accounts.accounts;
+  if (onlyAccountId !== null) {
+    if (typeof onlyAccountId !== "string" || !Object.hasOwn(accounts, onlyAccountId) ||
+        !accounts[onlyAccountId].enabled || !old) {
+      throw new Error("canary publication needs an existing enabled account");
+    }
+    // 逐账户灰度只更新目标指针，其他账户继续引用旧文档。
+    compiler.validateDeliveryManifest(old, catalog.accounts, catalog.nodes);
+  }
   if (old && Object.keys(old.accounts).some((id) => !(id in accounts))) {
     throw new Error("account removal needs separate revocation review");
   }
@@ -205,6 +214,12 @@ export async function publish({
       }
       deliveryTokens.add(runtime.deliveryToken);
       runtime = { ...runtime, deliveryBaseUrl: deliveryUrl.origin };
+    }
+    if (onlyAccountId !== null && accountId !== onlyAccountId) {
+      next[accountId] = old.accounts[accountId];
+      continue;
+    }
+    if (account.enabled) {
       accountPools = Object.fromEntries(
         ["la", "sg"].map((origin) => [origin, poolFor(
           catalog, account, origin, pools, compiler, now, maxPoolAgeSeconds,

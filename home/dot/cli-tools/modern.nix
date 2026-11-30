@@ -16,12 +16,6 @@
     cbonsai
     cmatrix
     pipes-rs
-
-    # [AI Agent]
-    opencode    # Open source terminal-based AI coding agent
-    # Note: 
-    # - Auth: ~/.local/share/opencode/auth.json
-    # - Config: ~/.config/opencode/opencode.json
   ];
 
   # [Modern Coreutils]
@@ -111,9 +105,6 @@
 
   # [Fastfetch Config]
   xdg.configFile."fastfetch/config.jsonc".source = ./fastfetch.json;
-
-  # [OpenCode Config]
-  xdg.configFile."opencode/opencode.json".source = ./opencode.json;
 
   # Shell aliases to map classic commands to modern ones
   home.shellAliases = {

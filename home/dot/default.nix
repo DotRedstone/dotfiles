@@ -54,8 +54,6 @@
     ./rustdesk
     ./uu-remote
     ./codex
-    ./claude-desktop
-    ./workbuddy
     ./univpn
     ./grok-bot
     ./kdeconnect
@@ -67,7 +65,7 @@
     ./dev
     ./antigravity
     ./antigravity-tools
-    ./claude-code
+    ./harness
     ./security
 
     # --- Game ---

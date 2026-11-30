@@ -54,9 +54,6 @@
     zen-browser.inputs.nixpkgs.follows = "nixpkgs";
     zen-browser.inputs.home-manager.follows = "home-manager";
 
-    # [Claude Desktop]
-    claude-desktop-linux.url = "github:k3d3/claude-desktop-linux-flake";
-
     # [Darwin]
     darwin = {
       url = "github:LnL7/nix-darwin";

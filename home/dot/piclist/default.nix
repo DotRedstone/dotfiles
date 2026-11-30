@@ -7,12 +7,12 @@
 { pkgs, lib, ... }:
 
 let
-  version = "3.3.2";
+  version = "3.6.1";
   pname = "piclist";
 
   src = pkgs.fetchurl {
     url = "https://github.com/Kuingsmile/PicList/releases/download/v${version}/PicList-${version}-amd64.deb";
-    hash = "sha256-QD0a3EtJX1dHpJPm2+Foc7hq+FpGtXhngEfDqSuZAoY=";
+    hash = "sha256-ush/O0BEq2OSO6zq9x8+hggbqiuI5ymrA3eK8dn0o4s=";
   };
 in
 {

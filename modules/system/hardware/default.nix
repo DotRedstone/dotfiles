@@ -9,6 +9,7 @@
     ./audio.nix
     ./bluetooth.nix
     ./display-ddc.nix
+    ./fingerprint.nix
     ./power.nix
     ./tools.nix
     ./xiaomi-fan.nix

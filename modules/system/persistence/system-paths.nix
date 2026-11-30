@@ -8,6 +8,7 @@
   environment.persistence."/persist" = {
     directories = [
       "/var/lib/bluetooth"
+      "/var/lib/fprint"
       "/var/lib/nixos"
       "/var/lib/libvirt"
       "/var/lib/systemd"

@@ -8,5 +8,6 @@
   imports = [
     ./coding2api.nix
     ./hydro.nix
+    ./rustdesk.nix
   ];
 }

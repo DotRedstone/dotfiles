@@ -6,12 +6,12 @@
 
 { lib, pkgs, ... }:
 let
-  version = "1.9.5";
+  version = "1.11.1";
   runtimeLibraryPath = pkgs.lib.makeLibraryPath (with pkgs; [
     libayatana-appindicator
     libappindicator-gtk3
     libGL
-    glfw
+    glfw3-minecraft
     glib
     openal
     libglvnd
@@ -51,7 +51,7 @@ let
 
   src = pkgs.fetchurl {
     url = "https://github.com/Mystic-Stars/Axolotl/releases/download/v${version}/Axolotl.Launcher_${version}_amd64.deb";
-    sha256 = "0w39zkj8i92l633a0015pfpd7xq45qyql4j63vz0ny45r5d9wkc1";
+    hash = "sha256-KmHiP7jrlsMWLVO9TRQrvsy6eRuGxqrnxlCkBiL8TZ4=";
   };
 
   axolotlLauncher = pkgs.stdenv.mkDerivation {
@@ -111,9 +111,10 @@ let
 
       makeWrapper "$out/lib/axolotl-launcher/axolotl-launcher" "$out/bin/axolotl-launcher" \
         --chdir "$out/lib/axolotl-launcher" \
-        --prefix LD_LIBRARY_PATH : "${runtimeLibraryPath}" \
-        --prefix PATH : "${pkgs.lib.makeBinPath [ pkgs.temurin-bin-8 pkgs.temurin-bin-17 pkgs.temurin-bin-21 ]}" \
-        --set WEBKIT_DISABLE_DMABUF_RENDERER 1
+        --prefix LD_LIBRARY_PATH : "/run/opengl-driver/lib:${runtimeLibraryPath}" \
+        --set LIBGL_DRIVERS_PATH "/run/opengl-driver/lib/dri" \
+        --set __EGL_VENDOR_LIBRARY_DIRS "/run/opengl-driver/share/glvnd/egl_vendor.d" \
+        --prefix PATH : "${pkgs.lib.makeBinPath [ pkgs.temurin-bin-8 pkgs.temurin-bin-17 pkgs.temurin-bin-21 ]}"
 
       runHook postInstall
     '';
@@ -131,10 +132,18 @@ in
 {
   home.packages = [ axolotlLauncher ];
 
+  # 固定 Java 软链接路径，避免 Axolotl 缓存旧 /nix/store Java 导致与系统 glibc/Mesa 不兼容
+  xdg.dataFile = {
+    "axolotl-java/java8".source = pkgs.temurin-bin-8;
+    "axolotl-java/java17".source = pkgs.temurin-bin-17;
+    "axolotl-java/java21".source = pkgs.temurin-bin-21;
+  };
+
   home.activation.patchMcefLibraries = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     mcef_dir="$HOME/.local/share/red.ghs.axolotl/profiles"
     if [ -d "$mcef_dir" ]; then
-      ${pkgs.findutils}/bin/find "$mcef_dir" -type f \( -name "jcef_helper" -o -name "jcef_helper.real" -o -name "chrome-sandbox" \) -exec ${pkgs.patchelf}/bin/patchelf --set-interpreter ${pkgs.glibc}/lib/ld-linux-x86-64.so.2 {} + 2>/dev/null || true
+      ${pkgs.findutils}/bin/find "$mcef_dir" -type f \( -name "jcef_helper" -o -name "jcef_helper.real" -o -name "chrome-sandbox" \) \
+        -exec ${pkgs.patchelf}/bin/patchelf --set-interpreter ${pkgs.glibc}/lib/ld-linux-x86-64.so.2 {} \; 2>/dev/null || true
     fi
   '';
 }

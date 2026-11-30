@@ -1,37 +1,14 @@
 diff --git a/virtme/guest/virtme-init b/virtme/guest/virtme-init
-index 3b17a65..f0eb38d 100755
 --- a/virtme/guest/virtme-init
 +++ b/virtme/guest/virtme-init
-@@ -9 +9,2 @@ configure_environment() {
--    export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin
+@@ -8,4 +8,4 @@
+ configure_environment() {
+-    local defaults=/run/current-system/sw/bin:/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin
 +    local defaults=/run/current-system/sw/bin:@guestRuntimePath@:/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin
-+    export PATH="${PATH:+$PATH:}$defaults"
-@@ -28,4 +29,24 @@ mount_kernel_filesystems() {
-+            # A fresh tmpfs hides NixOS userland under /run. Preserve its
-+            # system links before mounting, then recreate them afterwards.
-+            local link target ln_cmd=""
-+            local -a preserve=()
-+            for link in /run/current-system /run/booted-system; do
-+                if target=$(readlink "$link" 2> /dev/null); then
-+                    preserve+=("$link" "$target")
-+                fi
-+            done
-+            if ((${#preserve[@]})); then
-+                ln_cmd=$(command -v ln)
-+                ln_cmd="$(readlink -f "${ln_cmd%/*}")/${ln_cmd##*/}"
-+            fi
-+
-             # Mount tmpfs dirs
-             mount -t tmpfs -o mode=0755 run /run/
-+
-+            local i
-+            for ((i = 0; i < ${#preserve[@]}; i += 2)); do
-+                "$ln_cmd" -s -- "${preserve[i + 1]}" "${preserve[i]}" ||
-+                    log "WARNING: failed to restore symlink ${preserve[i]}"
-+            done
-         fi
-     fi
-@@ -67,9 +67,16 @@ mount_virtme_overlays() {
+     export PATH="${PATH:+$PATH:}$defaults"
+ }
+@@ -92,11 +92,18 @@ mount_virtme_overlays() {
+     # Setup rw filesystem overlays
      for tag in "${!virtme_rw_overlay@}"; do
          dir="${!tag}"
 +        [[ -e "$dir" ]] || continue
@@ -49,29 +26,53 @@ index 3b17a65..f0eb38d 100755
 +        chown root:root /tmp
 +        chmod 1777 /tmp
 +    fi
-@@ -87,2 +109,6 @@ mount_kernel_modules() {
+ }
+@@ -132,5 +139,9 @@ mount_kernel_modules() {
+     # environments, such as docker).
      if [[ ! -d /lib/modules ]]; then
 +        if [[ ! -d /lib ]]; then
 +            log "skipping module setup: /lib is unavailable in guest"
 +            return
 +        fi
          mkdir -p /lib/modules
-@@ -140,2 +166,3 @@ generate_fstab() {
+     fi
+ 
+@@ -186,6 +197,7 @@
+ generate_fstab() {
 +    [[ -e /run/current-system ]] && return
      # Fix up /etc a little bit
      touch /run/tmp/fstab
-@@ -175 +202 @@ generate_shadow() {
+     touch /etc/fstab
+     mount --bind /run/tmp/fstab /etc/fstab
+ }
+@@ -222,7 +234,7 @@ generate_shadow() {
+     # Lock the accounts by default
+     value='!'
+ 
 -    (umask 0644 && touch /run/tmp/shadow)
 +    install -m 0640 -o root -g shadow /dev/null /run/tmp/shadow
-@@ -207,2 +234,5 @@ run_systemd_tmpfiles() {
+     if (("${virtme_empty_passwords:-0}" == 1)); then
+         value=''
+     fi
+@@ -270,6 +282,9 @@
+ run_systemd_tmpfiles() {
 +    if [[ -e /run/current-system ]]; then
 +        return
 +    fi
      if [[ $$ -ne 1 ]]; then
          return
-@@ -661,0 +692,2 @@ run_user_shell() {
+     fi
+     # Does the system use systemd-tmpfiles?
+     if command -v systemd-tmpfiles &> /dev/null; then
+@@ -741,7 +756,10 @@ run_user_shell() {
+ 
+     print_logo
+ 
 +    # Let the inherited user prompt distinguish this guest from its host.
 +    export VIRTME_KERNEL="$(uname -r)"
-@@ -665 +698 @@ run_user_shell() {
--    setsid bash -c "su ${args[*]}" 0<> "/dev/$consdev" 1>&0 2>&0
++
+     [[ -n ${virtme_shell:-} ]] && args+=(-s "$virtme_shell")
+     [[ -n ${virtme_user:-} ]] && args+=(-- "$virtme_user")
+-    setsid -c bash -c "su ${args[*]}" 0<> "/dev/$consdev" 1>&0 2>&0
 +    setsid -c bash -c "runuser ${args[*]}" 0<> "/dev/$consdev" 1>&0 2>&0
+ }

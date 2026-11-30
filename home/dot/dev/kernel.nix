@@ -25,14 +25,14 @@ let
 
   virtme-ng = pkgs.python3Packages.buildPythonApplication rec {
     pname = "virtme-ng";
-    version = "1.41";
+    version = "1.42";
     pyproject = true;
 
     src = pkgs.fetchFromGitHub {
       owner = "arighi";
       repo = "virtme-ng";
       rev = "v${version}";
-      hash = "sha256-/R+2ND/N+exF9eDSxAN8LR3cDuxBvpGSkiXcckyq8TY=";
+      hash = "sha256-GcsX51DC4W79HGD7DRLt1ZlubNul9zi/SJVnzUN40Ok=";
     };
 
     patches = [ ./virtme-ng-nixos-init.patch ];
@@ -41,7 +41,7 @@ let
     # /nix/store remains visible in virtme-ng's copy-on-write host root.
     postPatch = ''
       substituteInPlace virtme/guest/virtme-init \
-        --replace-fail '#!/bin/bash' '#!${pkgs.bash}/bin/bash'
+        --replace-fail '#!/usr/bin/env bash' '#!${pkgs.bash}/bin/bash'
       substituteInPlace virtme/guest/virtme-init \
         --replace-fail '@guestRuntimePath@' '${guestRuntimePath}'
     '';

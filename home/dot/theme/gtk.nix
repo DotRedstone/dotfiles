@@ -22,6 +22,7 @@
       gtk-xft-hinting = 1;
       gtk-xft-hintstyle = "hintslight";
       gtk-xft-rgba = "rgb";
+      gtk-enable-primary-paste = 1;
     };
 
     gtk4.extraConfig = {
@@ -29,6 +30,7 @@
       gtk-xft-hinting = 1;
       gtk-xft-hintstyle = "hintslight";
       gtk-xft-rgba = "rgb";
+      gtk-enable-primary-paste = 1;
     };
 
     iconTheme = { 
@@ -59,6 +61,8 @@
       monospace-font-name = "Maple Mono NF 11";
       font-antialiasing = "rgba";
       font-hinting = "slight";
+      # 覆盖 GNOME 51+ gsettings-desktop-schemas 默认禁用中键粘贴的行为
+      gtk-enable-primary-paste = true;
     };
   };
 }

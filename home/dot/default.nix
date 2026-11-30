@@ -41,6 +41,7 @@
     ./firefox
     ./chrome
     ./zen-browser
+    ./camoufox
     ./wechat
     ./telegram
     ./qq

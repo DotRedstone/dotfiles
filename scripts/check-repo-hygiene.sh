@@ -68,8 +68,8 @@ SECRET_PATTERNS=(
 
 FOUND_SECRETS=0
 for pattern in "${SECRET_PATTERNS[@]}"; do
-    # Only show file:line
-    if git grep -nE "$pattern" -- ':(exclude)secrets/' ':(exclude)home/dot/fcitx5/rime/patches/' 2>/dev/null; then
+    # 仅显示命中文件，避免把疑似凭据写入日志。
+    if git grep -lE "$pattern" -- ':(exclude)secrets/' ':(exclude)home/dot/fcitx5/rime/patches/' 2>/dev/null; then
         print_error "Potential secret pattern found: $pattern"
         FOUND_SECRETS=1
     fi
@@ -83,19 +83,22 @@ fi
 
 # C. SOPS sanity
 print_header "Checking SOPS Encryption Sanity"
-SOPS_FILES=("secrets.yaml" "secrets/noctalia.yaml")
-
+FOUND_SOPS=0
 FOUND_DECRYPTED=0
-for file in "${SOPS_FILES[@]}"; do
-    if [ -f "$file" ]; then
-        if ! grep -q "ENC\[AES256_GCM" "$file"; then
-            print_error "SOPS file appears to be decrypted or unencrypted: $file"
-            FOUND_DECRYPTED=1
-        else
-            print_success "SOPS file is encrypted: $file"
-        fi
+for file in secrets.yaml secrets/*.yaml servers/secrets/*.yaml; do
+    [ -f "$file" ] || continue
+    FOUND_SOPS=1
+    if grep -q "ENC\[AES256_GCM" "$file"; then
+        print_success "SOPS file is encrypted: $file"
+    else
+        print_error "SOPS file appears to be decrypted or unencrypted: $file"
+        FOUND_DECRYPTED=1
     fi
 done
+
+if [ "$FOUND_SOPS" -eq 0 ]; then
+    print_warning "No SOPS files found."
+fi
 
 if [ "$FOUND_DECRYPTED" -eq 1 ]; then
     FAILED=1

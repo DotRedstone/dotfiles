@@ -1,0 +1,66 @@
+diff --git a/src/db/conn.py b/src/db/conn.py
+index 83ec2a3..921c46f 100644
+--- a/src/db/conn.py
++++ b/src/db/conn.py
+@@ -47,10 +47,8 @@ class Database:
+         """
+         # 线程本地必须按实例隔离：模块级变量会让不同 Database 共用同一连接
+         self._local = threading.local()
+-        # 所有线程建过的连接都登记在这里：`close()` 要能一次收干净。只关「当前
+-        # 线程」的连接会在多线程（如 TestClient 的线程池、后台任务线程）下漏掉
+-        # 其余连接，SQLite 文件句柄与 WAL 就永远不释放。
+-        self._conns: list[sqlite3.Connection] = []
++        # 记录线程对象以区分复用同一线程 ID 的短生命周期工作线程。
++        self._conns: dict[threading.Thread, sqlite3.Connection] = {}
+         self._lock = threading.Lock()
+         # 连接「代」：`close()` 递增。各线程缓存的连接带着建立时的代号，代号
+         # 落后即视为已失效并重连——这样 `close()` 关掉**所有**线程的连接之后，
+@@ -103,19 +101,27 @@ class Database:
+             conn = None  # 上一代连接已被 close() 关闭
+             self._local.tx_depth = 0
+         if conn is None:
+-            conn = sqlite3.connect(self._connect_uri(), check_same_thread=False,
+-                                   uri=self.read_only)
+-            conn.row_factory = sqlite3.Row
+-            for pragma in (READ_ONLY_PRAGMAS if self.read_only else PRAGMAS):
+-                conn.execute(pragma)
+-            self._local.conn = conn
+-            self._local.generation = self._generation
+             with self._lock:
+-                self._conns.append(conn)
+-            if not self.read_only:
+-                # 新库就是在这里被 sqlite3 建出来的（权限随 umask，实测 0644），
+-                # WAL/SHM 也在首个写事务里出现，所以建连后再收紧一次。
+-                self._secure_files()
++                # 空闲工作线程可能退出。新线程建连前回收已退出线程的连接，
++                # 避免 SQLite 与 WAL 句柄随工作线程轮换持续累积。
++                for thread, stale_conn in tuple(self._conns.items()):
++                    if not thread.is_alive():
++                        stale_conn.close()
++                        del self._conns[thread]
++                conn = sqlite3.connect(self._connect_uri(), check_same_thread=False,
++                                       uri=self.read_only)
++                try:
++                    conn.row_factory = sqlite3.Row
++                    for pragma in (READ_ONLY_PRAGMAS if self.read_only else PRAGMAS):
++                        conn.execute(pragma)
++                    if not self.read_only:
++                        self._secure_files()
++                except BaseException:
++                    conn.close()
++                    raise
++                self._local.conn = conn
++                self._local.generation = self._generation
++                self._conns[threading.current_thread()] = conn
+         return conn
+ 
+     def close(self) -> None:
+@@ -125,7 +131,7 @@ class Database:
+         连接被关，也不阻止后续 `connect()` 重连。
+         """
+         with self._lock:
+-            conns, self._conns = self._conns, []
++            conns, self._conns = self._conns.values(), {}
+             self._generation += 1
+         for conn in conns:
+             conn.close()

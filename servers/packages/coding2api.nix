@@ -14,12 +14,12 @@
   stdenv,
 }:
 let
-  version = "0.14.1-unstable-2026-11-21";
+  version = "0.14.3";
   src = fetchFromGitHub {
     owner = "RobbsLuo";
     repo = "Coding2API";
-    rev = "22f072bcb6e17b9bc568f11cd90d843d9572ad3d";
-    hash = "sha256-/xoukUFL7MiwfMoBw0l5NPmo67BBsicoN6DA/lb+YBo=";
+    rev = "ba9fc6e86fbb0fc80cef393e6ee4e62b90ff55df";
+    hash = "sha256-vuJbcDP4oAbiaeoubp3e5vRW6/8+MhxmGrV/sdXqoP8=";
   };
 
   web = stdenv.mkDerivation {
@@ -33,7 +33,7 @@ let
       sourceRoot = "${src.name}/web";
       pnpm = pnpm_10;
       fetcherVersion = 3;
-      hash = "sha256-PKqEpaMhEEVJyxJ7zkkSGkddB18ql8RklWTaUBlMwFg=";
+      hash = "sha256-i+PTI0MrixE2lZCf+PlTKbBqR5CyAbJk1uCqZALIxkg=";
     };
 
     nativeBuildInputs = [
@@ -60,6 +60,9 @@ python3Packages.buildPythonApplication {
   pname = "coding2api";
   inherit version src;
   pyproject = true;
+
+  # 上游修复线程退出后的 SQLite 连接回收后移除此补丁。
+  patches = [ ./coding2api/reap-exited-thread-connections.patch ];
 
   build-system = with python3Packages; [
     hatchling

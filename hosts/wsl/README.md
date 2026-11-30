@@ -20,7 +20,7 @@ nh os switch ~/.dotfiles -H wsl
 | 系统模块 | `system/` |
 | Home Manager | `home/`（不要引入 `home/dot/default.nix`） |
 
-Home 中的 `claude-code` 复用 `home/dot/claude-code`；其余 CLI harness、轻量 neovim、自包含 starship/zellij 以及 rust 工具链是本目录的专用模块。
+Home 中的 `claude-code` 复用桌面的 [Claude Code 模块](../../home/dot/harness/claude-code.nix)。其余 CLI harness、轻量 Neovim、自包含的 Starship 和 Zellij，以及 Rust 工具链由本目录的专用模块提供。
 
 ## 构建镜像
 

@@ -52,6 +52,12 @@
       ServerAliveInterval = 60;
     };
 
+    matchBlocks.horizon = {
+      hostname = "10.8.0.250";
+      user = "dawn";
+      port = 520;
+    };
+
     # [Redstone Link]
     extraConfig = ''
       Include ${config.sops.templates."ssh-config".path}

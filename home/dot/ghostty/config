@@ -7,7 +7,7 @@
 # [Font]
 # 与 wezterm/modules/visuals.lua 的字体栈和字号保持一致
 font-family = Maple Mono NF
-font-family = Noto Sans CJK SC
+font-family = FZYJHK B
 font-family = Symbols Nerd Font Mono
 font-size = 12
 
@@ -52,3 +52,14 @@ scrollbar = system
 # [Input]
 # 关闭输入时自动回到底部，阅读历史输出时不被打断。
 scroll-to-bottom = keystroke
+
+# [Keybindings]
+# 释放默认的 Ctrl+Enter 全屏绑定，透传给 Claude Code 等终端应用。
+keybind = ctrl+enter=unbind
+
+# [Working Directory]
+# 新窗口、标签页与分屏均固定从用户主目录启动，避免单实例复用时继承项目路径。
+window-inherit-working-directory = false
+tab-inherit-working-directory = false
+split-inherit-working-directory = false
+working-directory = home

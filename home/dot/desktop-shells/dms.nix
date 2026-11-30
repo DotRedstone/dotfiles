@@ -295,8 +295,10 @@ EOF
                 for (const tok of tokens) {
                     if (!tok)
                         continue;
+                    if (tok === "antigravity" && winAppId === "antigravity-tools" && tokens.indexOf("antigravity-tools") === -1)
+                        continue;
                     if (winAppId && (winAppId === tok || moddedWinId === tok || winAppId.split(".").pop() === tok)) {
-                        score = Math.max(score, 120);
+                        score = Math.max(score, 300);
                     } else if (winAppId && tok.length >= 2 && winAppId.length >= 2 && (winAppId.includes(tok) || tok.includes(winAppId) || (moddedWinId && moddedWinId.includes(tok)))) {
                         score = Math.max(score, 95);
                     } else if (!winAppId && winTitle && winTitle === tok) {
@@ -364,6 +366,8 @@ EOF
             const tlAppId = String(tl?.appId || "").toLowerCase().trim();
             const tlTitle = String(tl?.title || "").toLowerCase().trim();
             for (const tok of tokens) {
+                if (tok === "antigravity" && tlAppId === "antigravity-tools" && tokens.indexOf("antigravity-tools") === -1)
+                    continue;
                 if ((tlAppId && (tlAppId === tok || tlAppId.includes(tok))) || ((allowTitleMatch || !tlAppId) && tlTitle && tlTitle === tok)) {
                     CompositorService.activateToplevel(tl);
                     return true;

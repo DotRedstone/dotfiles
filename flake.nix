@@ -19,11 +19,11 @@
     # [Desktop]
     noctalia.url = "github:noctalia-dev/noctalia-shell";
     noctalia-mihomo-control = {
-      url = "github:DotRedstone/noctalia-mihomo-control/v0.1.0";
+      url = "github:DotRedstone/noctalia-mihomo-control";
       flake = false;
     };
     noctalia-media-lyrics = {
-      url = "github:DotRedstone/noctalia-media-lyrics/v1.3.4";
+      url = "github:DotRedstone/noctalia-media-lyrics";
       flake = false;
     };
     silent-sddm.url = "github:uiriansan/SilentSDDM";

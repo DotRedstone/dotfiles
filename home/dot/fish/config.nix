@@ -20,7 +20,7 @@
       set -g fish_greeting
       fish_vi_key_bindings
       # [Environment Variables]
-      set -gx NH_NOM 1     # Enable pretty output for NH
+      set -gx NH_ROM 1     # Enable pretty output for NH
       set -gx NH_FLAKE /home/dot/.dotfiles # Standard flake for NH
       set -gx NH_SEARCH_CHANNEL nixpkgs-unstable # Try to fix nh search
       

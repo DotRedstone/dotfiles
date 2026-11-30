@@ -11,6 +11,7 @@
     ./links.nix
     ./shortcuts.nix
     ./output-fallback.nix
+    ./clipboard-primary-sync.nix
   ];
 
   # [Session Variables]

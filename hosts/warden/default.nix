@@ -15,8 +15,9 @@
   networking.hostName = "warden";
 
   # [Boot]
+  # 使用 nvme0n1p5 的 PARTUUID，避免与同 UUID 的 nvme0n1p2 冲突导致休眠失败
+  boot.resumeDevice = "/dev/disk/by-partuuid/7a751920-6e38-41c6-8c88-0b994ae71818";
   # Graphics patch for Intel Ultra 7 155H (Arc GPU) - Using i915 for stable sleep/suspend
-  boot.resumeDevice = "/dev/disk/by-uuid/c8f96d2d-8a97-4cbb-8a17-bb9de844060b";
   boot.kernelParams = [
     "i915.force_probe=7d85"
     "i915.enable_psr=0"

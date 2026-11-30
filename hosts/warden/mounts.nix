@@ -9,7 +9,8 @@
 
 { lib, ... }:
 let
-  ssd = "/dev/disk/by-uuid/c8f96d2d-8a97-4cbb-8a17-bb9de844060b";
+  # 使用 nvme0n1p5 的 PARTUUID，避免与同 UUID 的 nvme0n1p2 冲突
+  ssd = "/dev/disk/by-partuuid/7a751920-6e38-41c6-8c88-0b994ae71818";
   efi = "/dev/disk/by-uuid/624B-904B";
   btrfsOptions = [ "compress=zstd" "noatime" ];
 in {

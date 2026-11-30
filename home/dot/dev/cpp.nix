@@ -19,6 +19,7 @@
 
     # [LSP & Tooling]
     clang-tools # Provides clangd for Neovim
+    glslang # Provides glslangValidator (Debian glslang-tools equivalent)
   ];
 
   xdg.configFile."clangd/config.yaml".text = ''

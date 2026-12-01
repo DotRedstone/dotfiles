@@ -189,16 +189,10 @@ HMAC 与 `PROBE_ENDPOINTS_JSON` 的运行绑定，从 canary 上传密钥组装 
 
 ### Target 历史探测预览（已废弃）
 
-Target 将在到期后退役，`codex/target-probe-dryrun` 只保留为未合并、未部署的
-历史预览，不再作为灰度路径。原 `hosts/target/probe-tls.nix` 与
-`probe-source.nix` 已从本分支移除；Target 现网没有 ACME、probe 单元或 443 监听。
-`servers/secrets/target.yaml` 中已加密登记 `proxy/probe_env` 与
-`proxy/probe_acme_dns_token`，但运行时未加载。Cloudflare 的
-`target-probe-dns01-2026-10-13` token 原为单一 zone 的 DNS-01 凭据，
-`host-3.example.test` 尚无 DNS 记录。2026-10-13 的只读核对发现
-该 token 可列出一个目标 zone，但现有管理凭据不能读取 token 详情或外部使用记录；
-撤销前仍需确认没有仓库外消费者；本次代理部署数据脱敏不修改 Target 的
-SOPS 项或主机配置。
+Target 已于 2026-11-10 退役；`codex/target-probe-dryrun` 是未合并、未部署的
+历史预览，不再作为灰度路径。相关模块和 `servers/secrets/target.yaml` 已从当前
+仓库移除。退役前的探测与凭据记录见 [Target 历史收编卡](../inventory/target.md)；
+历史令牌的外部使用与撤销状态不能从当前源码判断。
 
 `edge-worker-source.json` 与 `scripts/prepare-edge-source.mjs` 保留旧 `4fbe909`
 归档路径作为回退，不属于新输入。该旧提交只在受限 legacy checkout 中，新的

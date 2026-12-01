@@ -27,7 +27,7 @@ Conduit 定时发布与隔离客户端验收见
 | Cloudflare | 两个隔离 KV 于 2026-10-13 查询均为 0 键；Target DNS-01 token 留在加密 SOPS 中，新版控制与交付 Worker 尚未部署 | Target 旧 probe 与两地新 probe 名称均无 DNS 记录；证书、Worker 绑定与 v2 池未验收，旧 Worker/KV 保留 |
 | 现网 | Conduit/Hopper 的 Xray、Nginx 和旧 `managed:guest` 身份继续运行；Target 无 443、ACME 或 probe 运行单元。路由器 LuCI/Zashboard 已只读取得 34 个组的 `now` | UI 选组不证明真实出口、两地回源和应用流量；新探测服务未运行 |
 
-Target 将在到期后退役，双节点 v2 探测改由两地交叉承担。部署输入、预览分支与
+Target 已于 2026-11-10 退役，双节点 v2 探测改由两地交叉承担。部署输入、预览分支与
 回退边界以[部署目录](../proxy-deployment/README.md)为准；新版 Worker 的
 `PROBE_ENDPOINTS_JSON` 接口见独立项目
 [优选与交付接口](/home/dot/Projects/edge-proxy-worker/docs/preferred-v2.md)。该接口已在独立项目发布；

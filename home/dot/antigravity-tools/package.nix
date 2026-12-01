@@ -11,11 +11,12 @@
 { pkgs }:
 let
   pname = "antigravity-tools";
-  version = "5.0.4";
+  # 5.0.5 预览版包含账号切换后会话状态回退的修复；正式版发布后再评估切回稳定版。
+  version = "5.0.5-beta.8";
 
   src = pkgs.fetchurl {
     url = "https://github.com/lbjlaq/Antigravity-Manager/releases/download/v${version}/Antigravity.Tools_${version}_amd64.AppImage";
-    hash = "sha256-sKrngQ3T6j2OdQ8qxWHeJWZBsvb2ybNspWjMTr55fDk=";
+    hash = "sha256-Y0H+4vtIdSM+ciugH4c2pAARNWKEQ/dyzUXu/XHolK8=";
   };
 
   extracted = pkgs.appimageTools.extract {
@@ -25,9 +26,11 @@ in
 pkgs.appimageTools.wrapType2 {
   inherit pname version src;
 
-  # AppImage 不自带这些库，缺了会报 libgpg-error.so.0 之类的加载失败。
+  # 上游在 Wayland 下按 /usr/lib 路径探测 AppIndicator；在 FHS 环境中提供库，
+  # 使关闭窗口后仍可从托盘恢复，不强制跳过上游的兼容性检查。
   extraPkgs = pkgs: [
     pkgs.libgpg-error
+    pkgs.libayatana-appindicator
   ];
 
   extraInstallCommands = ''

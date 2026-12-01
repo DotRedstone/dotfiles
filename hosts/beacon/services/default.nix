@@ -1,6 +1,6 @@
 # ---
 # Module: Beacon Services Entry
-# Description: Switchboard importing and activating application services for beacon
+# Description: 登记待迁移服务模块并默认保持关闭
 # Scope: Host
 # ---
 
@@ -12,7 +12,7 @@
     ./ai.nix
   ];
 
-  # [Enabled Services]
-  services.minecraft-server.enable = true;
-  services.beacon-ai.enable = true;
+  # 现机服务尚未完成数据、启动方式和访问范围审计，首次切换不得接管。
+  services.minecraft-server.enable = false;
+  services.beacon-ai.enable = false;
 }

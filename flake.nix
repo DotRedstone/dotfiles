@@ -159,7 +159,7 @@
         {
           home-manager.useGlobalPkgs = true;
           home-manager.useUserPackages = true;
-          home-manager.users.dot = import ./hosts/beacon/home.nix;
+          home-manager.users.agent = import ./hosts/beacon/home.nix;
         }
       ];
       specialArgs = { inherit inputs; };

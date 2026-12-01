@@ -1,6 +1,6 @@
 # ---
 # Module: Beacon Home Manager Environment
-# Description: User CLI environment, shell utilities, and dotfiles for user dot on beacon
+# Description: 为 agent 用户提供不覆盖现有配置文件的基础命令行工具
 # Scope: Home Manager
 # ---
 
@@ -8,8 +8,8 @@
 
 {
   # [Home State]
-  home.username = "dot";
-  home.homeDirectory = "/Users/dot";
+  home.username = "agent";
+  home.homeDirectory = "/Users/agent";
   home.stateVersion = "24.11";
 
   # [CLI Packages]
@@ -31,20 +31,4 @@
     rsync
   ];
 
-  # [Git Baseline]
-  programs.git = {
-    enable = true;
-    settings.user = {
-      name = "DotRedstone";
-      email = "dotredstone@outlook.com";
-    };
-  };
-
-  # [Zsh Configuration]
-  programs.zsh = {
-    enable = true;
-    enableCompletion = true;
-    autosuggestion.enable = true;
-    syntaxHighlighting.enable = true;
-  };
 }

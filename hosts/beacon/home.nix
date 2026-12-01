@@ -1,12 +1,14 @@
 # ---
-# Module: Beacon Home Manager Environment
-# Description: 为 agent 用户提供不覆盖现有配置文件的基础命令行工具
+# Module: Beacon Home Entry
+# Description: 组装 agent 用户的基础命令行与开发环境
 # Scope: Home Manager
 # ---
 
 { pkgs, ... }:
 
 {
+  imports = [ ./development.nix ];
+
   # [Home State]
   home.username = "agent";
   home.homeDirectory = "/Users/agent";
@@ -30,5 +32,4 @@
     git
     rsync
   ];
-
 }

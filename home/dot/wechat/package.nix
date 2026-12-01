@@ -6,9 +6,10 @@
 
 { pkgs }:
 let
+  wechatVersion = "4.1.13.29";
   wechatSource = {
     url = "https://dldir1.qq.com/weixin/Universal/Linux/WeChatLinux_x86_64.deb";
-    hash = "sha256-oNuMru6NHmz+CqXOWHECcPjXSpD/SSD1Oj/CKqCVb+k=";
+    hash = "sha256-1bIcbiEYaliywv1BcSpO+Q+UUnNZMaa4UA6FxbCROws=";
   };
 
   wechatDeb = pkgs.fetchurl wechatSource;
@@ -16,10 +17,15 @@ let
   # 4.1.13.23 moved its payload from /opt/apps/com.tencent.wechat to
   # /opt/wechat. Keep the current Nixpkgs FHS wrapper working while it still
   # expects the previous path; the compatibility links do not alter WeChat.
-  wechatCompatDeb = pkgs.runCommand "wechat-uos-4.1.13.23-compat.deb" {
-    nativeBuildInputs = [ pkgs.dpkg ];
+  wechatCompatDeb = pkgs.runCommand "wechat-uos-${wechatVersion}-compat.deb" {
+    nativeBuildInputs = [ pkgs.dpkg pkgs.gnutar ];
   } ''
-    dpkg-deb -R ${wechatDeb} package
+    test "$(dpkg-deb -f ${wechatDeb} Version)" = "${wechatVersion}"
+    mkdir -p package
+    # 新版微信 deb 内含 SUID 的 WeChatAppEx_sandbox，沙箱内用 tar --no-same-permissions 剥离 SUID，
+    # 既避免解包报错，也保证重打包后下游 nixpkgs 的 dpkg -x 不再触发 SUID 失败。
+    dpkg-deb --fsys-tarfile ${wechatDeb} | tar -x --no-same-owner --no-same-permissions -C package
+    dpkg-deb -e ${wechatDeb} package/DEBIAN
     mkdir -p package/opt/apps/com.tencent.wechat/entries/applications
     ln -s ../../wechat package/opt/apps/com.tencent.wechat/files
     ln -s ../../../../usr/share/icons package/opt/apps/com.tencent.wechat/entries/icons
@@ -32,6 +38,7 @@ let
     # nixpkgs still pins 4.1.1.7. Keep the official Universal package on the
     # latest verified upstream release until nixpkgs catches up.
     fetchurl = _: wechatCompatDeb;
+    buildFHSEnv = args: pkgs.buildFHSEnv (args // { version = wechatVersion; });
     writeShellScript = name: text:
       pkgs.writeShellScript name (
         if name == "wechat-uos-launcher" then

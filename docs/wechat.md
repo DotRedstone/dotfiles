@@ -1,6 +1,8 @@
 # 微信集成 (WeChat)
 
-WeChat UOS 在 Niri + Noctalia 环境下有输入法候选框显示和系统通知问题。本仓库分别提供主题兼容方案与通知桥服务。
+WeChat UOS 在 Niri 下使用 XWayland，输入法候选框可能出现显示问题，且系统通知
+不稳定。本仓库分别提供主题兼容方案与通知桥服务；桌面外壳的当前入口见
+[桌面 Shell 说明](../home/dot/desktop-shells/README.md)。
 
 ## 输入法适配 (IME)
 

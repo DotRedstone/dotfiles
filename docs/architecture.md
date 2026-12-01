@@ -9,7 +9,7 @@ NixOS-WSL 主机 `wsl`、`beacon` Mac mini（`nix-darwin`）及开发用 `devShe
 
 | 目录/文件 | 职责 | 作用域 |
 | :--- | :--- | :--- |
-| `flake.nix` | 整个仓库的入口，定义 inputs 和 outputs | Flake |
+| `flake.nix` | 根 Flake 入口，定义桌面、WSL 和 Darwin 的 inputs 与 outputs | Flake |
 | `hosts/warden/` | 主机特定配置（硬件、挂载点、内核参数） | Host |
 | `hosts/wsl/` | NixOS-WSL 主机装配、系统模块与专用 Home | Host |
 | `hosts/beacon/` | Mac mini 无头主机配置（nix-darwin + Home Manager，`aarch64-darwin`） | Host |
@@ -32,7 +32,7 @@ NixOS-WSL 主机 `wsl`、`beacon` Mac mini（`nix-darwin`）及开发用 `devShe
 
 ## 模块边界与原则
 
-- **Host vs System**: `hosts/` 目录仅存放与物理硬件强相关的配置。通用的系统逻辑（如 Docker, I18N）应封装在 `modules/system/` 中。
+- **Host vs System**: `hosts/` 保存主机身份、硬件、平台及服务实例化；可复用的系统逻辑放在 `modules/system/`，WSL 专用模块留在 `hosts/wsl/`。
 - **System vs Home**: 系统级配置（如引导、文件系统、全局服务）位于 `modules/system/`；用户级配置（如桌面环境、编辑器、个人应用）位于 `home/dot/`。
 - **Desktop vs Servers**: 根 `flake.nix` 构建 `warden`、`dot@warden`、`nixosConfigurations.wsl`、`darwinConfigurations.beacon` 及 `devShells`（如 `pixelos`）；云服务器必须从 `servers/flake.nix` 以 `path:./servers` 调用。不要把 WSL 或 beacon 放进 `servers/`。
 - **Host vs Service (Servers)**: `servers/hosts/<name>/` 只组装该机器；可复用服务逻辑放在 `servers/modules/services/`，不复制粘贴。

@@ -4,7 +4,7 @@
 # Scope: Home Manager
 # ---
 # Notes:
-# - Intentionally omits Install.WantedBy so Clavis does not conflict with noctalia.service on login.
+# - Intentionally omits Install.WantedBy so Clavis does not compete with the default DMS service on login.
 # - Switch to Clavis at runtime via `desktop-shell clavis`.
 
 { pkgs, lib, ... }:

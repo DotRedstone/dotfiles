@@ -12,5 +12,7 @@
     DefaultDownloadDirectory = "/home/dot/Downloads";
     PromptForDownloadLocation = false;
     PasswordManagerEnabled = false;
+    DefaultGeolocationSetting = 2;
+    WebRtcIPHandlingPolicy = "disable_non_proxied_udp";
   };
 }

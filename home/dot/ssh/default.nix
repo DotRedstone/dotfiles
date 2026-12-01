@@ -48,14 +48,16 @@
     enable = true;
     enableDefaultConfig = false;
 
-    settings."*" = {
-      ServerAliveInterval = 60;
-    };
+    settings = {
+      "*" = {
+        ServerAliveInterval = 60;
+      };
 
-    matchBlocks.horizon = {
-      hostname = "10.8.0.250";
-      user = "dawn";
-      port = 520;
+      horizon = {
+        HostName = "10.8.0.250";
+        User = "dawn";
+        Port = 520;
+      };
     };
 
     # [Redstone Link]

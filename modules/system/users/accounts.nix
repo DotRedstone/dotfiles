@@ -17,8 +17,9 @@
 
   users.users.dot = {
     isNormalUser = true;
-    # 登录 shell 直接用 fish。需要 POSIX 语义的远程命令由调用方显式用 bash -c 指定。
-    shell = pkgs.fish;
+    # 登录 shell 保持 POSIX 兼容，避免 Ovis 手机 SSH 等远端 POSIX 探测脚本在 fish 下语法报错；
+    # 交互式终端由 shell.nix 自动 exec fish。
+    shell = pkgs.bashInteractive;
     extraGroups = [ "wheel" "networkmanager" "network" "netdev" "video" "audio" "docker" "libvirtd" "input" ];
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEIMinPjcyubjQ8l0RPC8EgwoUXw/6UWAI6BmOz7A0Do codex-remote-access@33109"

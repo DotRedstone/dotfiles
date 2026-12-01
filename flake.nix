@@ -119,6 +119,7 @@
               doCheck = false;
             });
           })
+          (import ./overlays/herdr.nix)
         ];
       };
       extraSpecialArgs = { inherit inputs; };

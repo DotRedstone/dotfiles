@@ -7,6 +7,7 @@
 { ... }: {
   imports = [
     ./herdr.nix
+    ./ovis.nix
     ./skillshare.nix
     ./claude-code.nix
     ./codex.nix

@@ -10,5 +10,6 @@
     ./tools.nix
     ./gc.nix
     ./nixpkgs.nix
+    ./nix-ld.nix
   ];
 }

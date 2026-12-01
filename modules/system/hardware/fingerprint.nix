@@ -7,6 +7,7 @@
 { ... }: {
   services.fprintd.enable = true;
 
-  # 保持 SDDM 密码登录，避免指纹跳过 gnome-keyring 自动解锁
-  security.pam.services.sddm.fprintAuth = false;
+  # NixOS 的 sddm PAM 默认 substack login，仅禁用 sddm.fprintAuth 不会生效；
+  # 在 login 上禁用指纹可保持密码登录并自动解锁 gnome-keyring（sudo 等仍保留指纹）
+  security.pam.services.login.fprintAuth = false;
 }

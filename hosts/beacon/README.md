@@ -10,11 +10,25 @@
 | --- | --- |
 | `default.nix` | 平台、现有用户和 Nix 基础设置 |
 | `headless.nix` | 保持系统不休眠与断电恢复后自动启动 |
-| `home.nix` | 组装基础命令行与开发环境，不接管现有 Git 或 Zsh 配置 |
+| `home.nix` | 组装命令行、开发环境与 Agent 工作区，不接管现有 Git 或 Zsh 配置 |
 | `development.nix` | Python、Node.js、Go、Rust、Java 21、C/C++ 工具链与 direnv |
+| `agent-workspace.nix` | Herdr Core 与固定版本 Ovis 的本机用户服务 |
+| `remote-desktop.nix` | 通过 Homebrew cask 安装 RustDesk 客户端 |
 | `services/` | 保存待迁移的 Minecraft 与 Ollama 模块，默认均关闭 |
 
 首次切换不改主机名、SSH 授权、网络入口或现有服务。OpenClaw 不属于这份配置。
+Ovis 默认只监听 `127.0.0.1:7317`；手机访问需另行配置可信的 HTTPS
+通道和设备配对，不直接开放该端口。Herdr Core 的终端运行时由 `hc` 按需启动，
+Ovis 的 LaunchAgent 在用户登录时启动，不接管已有终端。RustDesk 由
+Homebrew cask 安装；首次切换前须在 Mac 安装 Homebrew，远程控制权限需在
+macOS 的隐私与安全性设置中手动授权。
+Ovis 使用固定版本的服务端和前端发布资产，通过 Nix 管理更新；不要再运行
+Ovis 的一键安装器，以免另建一份服务。切换后先用 `hc server status`、
+`launchctl print user/$(id -u)/sh.ovis.server` 和
+`curl -fsS http://127.0.0.1:7317/api/health` 检查本机服务。RustDesk
+目前只声明客户端安装；无人值守服务、登录窗口 helper 与断电重启后的远控能力
+需按 [RustDesk 的 macOS 服务指南](https://github.com/rustdesk/rustdesk/wiki/macOS-Auto%E2%80%90Start-Service-Setup-%28for-Remote---MDM-Deployment%29)
+在实机设置并验证，不能由 cask 安装结果推断。
 `services/` 中的模块沿用早期草案；启用前需盘点实际数据目录、启动方式、端口与
 访问范围，并分别验证。特别是现有 AI 模块的 `dsh-run` 只是环境包装脚本，不能
 视作 DSH 已安装。

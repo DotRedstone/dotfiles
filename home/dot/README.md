@@ -22,6 +22,12 @@
 | 应用默认打开方式 | `default-apps/` |
 | SOPS 解密后的用户密钥映射 | `secrets/` |
 
+## Agent 工作区
+
+Warden 使用 Herdr Core 和 Herdr Desktop 管理终端会话。Ovis 由 `ovis.service`
+随用户会话启动，默认监听 `127.0.0.1:7317`，二进制依赖 Warden 系统层的
+`nix-ld`。可用 `systemctl --user status ovis` 和浏览器打开本机地址检查服务。
+
 ## 改动规则
 
 - 所有 `.nix` 模块保留标准头部；`default.nix` 只作为 switchboard。

@@ -1,6 +1,6 @@
 # 仓库导航与改动路由
 
-本仓库同时保存一台桌面主机、一台 NixOS-WSL 主机和多台云服务器的 NixOS 配置。桌面与 WSL 同属根 Flake，服务器是独立 Flake：不要把其中一方的构建或部署命令用于另一方。
+本仓库同时保存桌面主机、NixOS-WSL 主机、Mac mini 和多台云服务器的配置。桌面、WSL 与 Mac mini 同属根 Flake，服务器是独立 Flake：不要把其中一方的构建或部署命令用于另一方。
 双节点代理的通用实现另在 `/home/dot/Projects/proxy-stack` 独立 Git/Flake 仓库；
 `servers/flake.nix` 通过锁定的 `proxyStack` input 引用它，Warden Flake 不引用。
 

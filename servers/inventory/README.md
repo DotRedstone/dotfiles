@@ -23,7 +23,7 @@ Flake 重建的配置；本目录保存在线状态、缺失信息和收编条�
 | `hopper` | 已受管 | 日常备份策略与恢复演练 |
 | `repeater`（阿里云中转及应用服务节点） | 已纳入 Flake（2026-11-23 并入 `hosts/repeater/`）；远程激活待核对 | 远程 `nixos-rebuild test` / `switch` 验证、AstrBot 统一通知接入与旧环境清理 |
 | `target` | 已退役（2026-11-10） | 见 [target 收编卡](./target.md)；已从 Flake 移除 |
-| `beacon` | 根目录 `hosts/beacon` 已有 macOS / nix-darwin 声明，不属于本服务器 Flake | 按根目录说明独立部署；运行可达性未验证 |
+| `beacon` | 根目录 `hosts/beacon` 已有 macOS / nix-darwin 声明，不属于本服务器 Flake | 2026-12-01 实机尚未安装 Nix；按根目录说明独立部署 |
 
 `repeater` 不登记登录凭据，仅有 Hopper 备份拉取所用的 restic/SSH 凭据；
 详见 [repeater 收编卡](./repeater.md) 中的备份与服务级过渡记录。

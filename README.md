@@ -2,7 +2,7 @@
 
 这是用户 `dot` 的个人 NixOS 系统和 Home Manager 配置文件。
 
-仓库还包含独立的云服务器 Flake；桌面、WSL 与服务器共享 Git 历史，但不共享构建输出或
+仓库还包含独立的云服务器 Flake；桌面、WSL、Mac mini 与服务器共享 Git 历史，但不共享构建输出或
 部署命令。第一次进入仓库时，先看 [仓库导航与改动路由](./docs/repository-map.md)。
 
 ## 核心架构

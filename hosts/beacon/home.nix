@@ -1,13 +1,16 @@
 # ---
 # Module: Beacon Home Entry
-# Description: 组装 agent 用户的基础命令行与开发环境
+# Description: 组装 agent 用户的命令行、开发环境与 Agent 工作区
 # Scope: Home Manager
 # ---
 
 { pkgs, ... }:
 
 {
-  imports = [ ./development.nix ];
+  imports = [
+    ./development.nix
+    ./agent-workspace.nix
+  ];
 
   # [Home State]
   home.username = "agent";

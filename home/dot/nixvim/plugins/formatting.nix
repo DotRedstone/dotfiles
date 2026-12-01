@@ -4,7 +4,7 @@
 # Scope: Home Manager
 # ---
 
-{ ... }: {
+{ pkgs, ... }: {
   programs.nixvim.plugins = {
     conform-nvim = {
       enable = true;
@@ -48,7 +48,16 @@
 
     lint = {
       enable = true;
-      autoInstall.enable = true;
+      autoInstall = {
+        enable = true;
+        # 锁定的 nixpkgs 中 Hadolint 的 Haskell 依赖无法构建，暂用同版本的官方静态二进制。
+        overrides.hadolint = pkgs.runCommand "hadolint-2.15.1" { meta.mainProgram = "hadolint"; } ''
+          install -Dm755 ${pkgs.fetchurl {
+            url = "https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64";
+            sha256 = "01y5r2bzd076yrhpjxqy3aa56563mmqz2slsa5bakv7f9swps667";
+          }} "$out/bin/hadolint"
+        '';
+      };
       lintersByFt = {
         markdown = [ "markdownlint" ];
         sh = [ "shellcheck" ];

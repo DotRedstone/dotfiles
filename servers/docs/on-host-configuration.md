@@ -1,55 +1,48 @@
 # 在服务器上维护 NixOS 配置
 
-每台已受管主机的 `dot` 用户都有一个只检出 `servers/` 目录的 Git 工作副本：
+服务器上的 `~/servers` 是 `~/Projects/dotfiles-servers/servers` 的快捷链接；该副本
+使用 sparse checkout，指向 `DotRedstone/dotfiles` 的 `main` 分支。操作前先核对
+本机是否有这份副本、分支及工作区状态：
 
 ```bash
 cd ~/servers
-git status
-git pull --ff-only
+git status --short
+git branch --show-current
 ```
 
-`~/servers` 是 `~/Projects/dotfiles-servers/servers` 的快捷链接。工作副本指向
-`DotRedstone/dotfiles` 的 `main` 分支，采用 sparse checkout，因此不会把桌面配置
-带到服务器上。
+不要用服务器副本覆盖未提交改动。配置以工作站仓库的已审核提交为来源；服务器
+工作副本仅用于受控拉取和验证。
 
 ## 修改与应用
 
-先更新到最新提交，再在当前主机目录内修改一个职责明确的模块。例如 Hopper 的
-JupyterHub 位于 `hosts/hopper/jupyterhub.nix`，Target 的服务位于
-`hosts/target/services.nix`。
+先在工作站的完整仓库修改职责明确的模块，按 [服务器 Agent 指南](../AGENTS.md)
+验证并提交。随后在目标主机核对当前 generation、SSH 回退路径及服务状态，
+再拉取已审核提交。不同主机的构建入口不同：
 
-```bash
-cd ~/servers
-git pull --ff-only
-git status
+| 主机 | 构建与部署入口 |
+| --- | --- |
+| `repeater` | `servers/flake.nix` 直接输出 `nixosConfigurations.repeater`；测试与回退命令见 [迁移说明](./repeater-migration.md) |
+| `conduit`、`hopper` | `servers/flake.nix` 仅导出 `lib.mkConduit`、`lib.mkHopper`；使用已锁定公开修订的独立私有 overlay，见 [示例与边界](../private-overlay.example/README.md) |
+| `target` | 已退役，不再作为部署目标 |
 
-# 先做临时激活；保留当前可启动系统，确认第二个 SSH 连接和服务正常后再切换。
-sudo nixos-rebuild test --flake .#hopper
-
-# 确认无误后持久化到引导项。
-sudo nixos-rebuild switch --flake .#hopper
-```
-
-将 `hopper` 替换为本机的主机名：`conduit` 或 `target`。硬件迁移和磁盘分区不是
-日常编辑的一部分；涉及这些内容时，先阅读对应迁移文档。
+部署前先 `nixos-rebuild test`，确认第二个 SSH 会话、监听端口及受影响服务
+正常后才执行 `switch`。硬件迁移和磁盘分区另按主机迁移文档操作。
 
 ## 提交配置
 
 配置、模块和 SOPS 密文可以提交；运行数据、解密密钥、`.env`、数据库转储以及
-`/nix/store` 中的文件绝不能提交。修改后先检查差异，再从任何已认证的 Git 工作站
-推送：
+`/nix/store` 中的文件绝不能提交。在工作站检查差异、验证并提交后再推送：
 
 ```bash
-cd ~/servers
+cd /home/dot/.dotfiles
 git diff
-git add hosts/hopper/jupyterhub.nix
-git commit -m 'fix(hopper): 调整 JupyterHub 配置'
+git add servers/hosts/hopper/jupyter/service.nix
+git commit -m 'fix(hopper): 调整 JupyterHub 服务'
 git push
 ```
 
 服务器 checkout 以只读拉取为目标，不配置 GitHub 写入凭据；这样 SSH 主机失陷时
-不会同时泄露仓库写权限。需要推送时，优先在个人工作站的完整仓库
-`/home/dot/.dotfiles` 中完成。
+不会同时泄露仓库写权限。
 
 ## 回滚
 
@@ -62,8 +55,8 @@ sudo nixos-rebuild switch --rollback
 这只回滚系统 generation，不会抹掉 Git 工作副本中的未提交修改。先用 `git diff`
 保存或提交变更，再处理配置差异。
 
-## 未收编主机
+## 声明与现网状态
 
-`repeater` 仍没有完整原始 NixOS 源码，不能把仓库中不完整的配置当作它的现行配置
-进行重建。它会保留独立的备份和盘点记录，待完整收编、影子构建验证后再加入上面的
-日常重建流程。
+`repeater` 已有 Flake 输出；远程激活及 AstrBot 用户服务的过渡状态见
+[收编卡](../inventory/repeater.md)。构建、`test`、`switch` 和业务验收分别记录，
+不要把源码存在或 SSH 可达当成现网验收。

@@ -6,11 +6,19 @@
 
 `servers/` 是独立的 NixOS 服务器 Flake。选择命令前先阅读 [docs/repository-map.md](./docs/repository-map.md)：桌面与服务器共享 Git 历史，但部署目标不同。
 
-基本原则：
+## 首次进入仓库
+
+1. 运行 `git status --short`，保留已有改动；阅读本文件与 [README.md](./README.md)。
+2. 用 [仓库导航与改动路由](./docs/repository-map.md) 确定目标 Flake、目录和验证命令；进入 `servers/` 或 `home/dot/` 时再读该目录的 `AGENTS.md`、`README.md`。
+3. 修改前读目标目录入口模块及最近的 README。先在负责行为的模块中改动，再检查差异与相关文档。
+4. 按目标输出验证，并区分源码、求值、构建与实际运行。远程主机是否纳管、是否可部署，以 [服务器清单](./servers/inventory/README.md) 和当前 Flake 输出共同核对；SSH 可达不等于配置已应用。
+5. 报告改动、验证、部署状态与回退方法。涉及真实密钥、网络入口或远程切换时，先核对现行配置和恢复路径。
+
+## 基本原则
 
 - 改动应可回退，模块应小而职责单一。
 - 不为修复单个应用而损害整个桌面环境；优先采用应用局部的处理方式。
-- 保持 Noctalia 视觉系统一致。
+- 保持当前桌面外壳与主题一致；DMS 2 为默认外壳，Noctalia 按需使用。
 
 ## 配置与独立项目的边界
 

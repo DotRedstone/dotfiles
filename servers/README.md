@@ -18,7 +18,7 @@ SOPS 加密后随 Git 配置保存。
 | --- | --- | --- |
 | `conduit` | RackNerd 洛杉矶 Xray 边缘节点 | 已受管 |
 | `hopper` | Oracle A1 应用与存储节点（含 `aws-quick2api` 等网关服务） | 已受管 |
-| `repeater` | 阿里云中转及 Komari、Coding2API、Hydro OJ、AstrBot 等服务节点 | 已受管（`hosts/repeater/`） |
+| `repeater` | 阿里云中转及 Komari、Coding2API、Hydro OJ、AstrBot 等服务节点 | 已纳入 Flake（`hosts/repeater/`）；远程激活待核对 |
 | `target` | 腾讯云国内入口节点 | 已退役（2026-11-10） |
 | `beacon` | Apple Silicon Mac mini，原生 macOS / nix-darwin | 根目录 `hosts/beacon` 已声明；不属于 servers Flake |
 
@@ -43,7 +43,7 @@ Cloudflare 边缘代理的通用代码位于独立的
 只保存部署参数、SOPS 引用、Mihomo 基线和路由器适配。它独立于 NixOS 主机模块部署，
 密钥只通过 Worker secret 注入。旧部署适配仍从受限 legacy checkout 归档固定提交；
 隔离 canary 的当前 Flake 修订由 `edgeProxyWorker` 私有 Git SSH 非 Flake 输入锁定，
-曾预接入 Target 的默认关闭模块；这些历史模块已移除，Target 现网未启用探测服务。
+曾预接入 Target 的默认关闭模块；这些历史模块已移除，Target 已退役。
 Conduit/Hopper 已启用独立 probe ingress。两地交叉
 探测预览与来源边界见
 [proxy-deployment](./proxy-deployment/README.md)。现网审计、灰度与清理步骤见

@@ -48,9 +48,11 @@
 ```
 
 根 Flake 输出 `warden`、`dot@warden`、`nixosConfigurations.wsl`，以及在 Mac mini 上部署的
-`darwinConfigurations.beacon`；服务器主机则以
-`servers#hopper`、`servers#conduit` 等名称输出。服务器清单中“可 SSH”不等于
-“已声明式受管”，当前收编状态以 `servers/inventory/README.md` 为准。
+`darwinConfigurations.beacon`。服务器 Flake 直接输出 `nixosConfigurations.repeater`；
+Conduit/Hopper 只导出 `lib.mkConduit`、`lib.mkHopper`，由独立私有 overlay 注入
+求值期身份后构建，不能直接使用 `servers#conduit` 或 `servers#hopper` 部署。
+Target 已退役并从 Flake 移除。主机是否纳管、源码是否可构建、配置是否已应用是
+不同状态；当前清单见 [服务器收编清单](../servers/inventory/README.md)。
 `proxy-stack` 只保存通用代码，并作为 `servers/` 的私有远端锁定 input。
 账户、真实节点、SOPS 和优选来源仍由 `servers/` 管理；接入 input 不等于现网发布。
 

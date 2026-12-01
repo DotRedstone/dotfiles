@@ -6,15 +6,15 @@
 - 已于 2026-11-23 从独立 `repeater-nixos` 收编至 `servers/hosts/repeater/`，密钥已迁入 `servers/secrets/repeater.yaml`，恢复文档见 [docs/repeater-migration.md](../docs/repeater-migration.md)，并已移除已退役 `target` 的 EasyTier peer（`81.69.253.208:11010`）。
 - 迁移前已对 EasyTier、Vaultwarden、OpenResty、Komari 生成并验证 Age 加密归档。
 - 已额外创建独立 Restic 本地/R2 迁移快照；从 R2 选择性还原 Vaultwarden 数据库已通过。
-- 在完整主机源码恢复前，Hopper 以受限、固定 host key 的专用 SSH 密钥每日拉取选定数据。
+- 在收编前，Hopper 已使用受限、固定 host key 的专用 SSH 密钥每日拉取选定数据。
   拉取时仅短暂停止 Vaultwarden 与 Komari 写入服务，导出后无论成功或失败都会立即启动它们；
   随后生成 Hopper 本地快照、镜像至 R2，并按月抽样校验。这已经提供每日新增恢复点。
 
 ## AstrBot 原生服务过渡
 
 - AstrBot 4.28.2 的通用包与服务模块由独立 `astrbot-nix` 项目维护。当前在本机使用
-  固定 Nix 闭包生成的专用用户 systemd user unit，并已启用 linger；这是服务级过渡，
-  不是 `servers/flake.nix` 对整机的接管。
+  固定 Nix 闭包生成的专用用户 systemd user unit，并已启用 linger；该用户服务
+  尚未迁入 `servers/hosts/repeater/` 的系统级声明。
 - 原 Docker 容器已停止并关闭自动重启，容器和镜像仍保留。应用数据继续留在本机的
   私有目录；切换前的停写快照已完成归档及 SQLite 完整性校验，恢复说明保存在本机
   受限位置。该快照不属于上述每日拉取备份范围。
@@ -35,12 +35,12 @@
 | --- | --- |
 | AstrBot 通用包与服务模块 | 独立 `astrbot-nix` 项目 |
 | 通知协议、客户端与插件实现 | 独立 `/home/dot/Projects/astrbot-plugin-notification-hub` 项目，以其 README 为准 |
-| 固定版本引用、服务账号、目录权限、密钥引用与主机实例 | 完成收编后由本仓库 `servers/hosts/repeater/` 承担 |
+| 固定版本引用、服务账号、目录权限、密钥引用与主机实例 | 后续接入由本仓库 `servers/hosts/repeater/` 承担；现有 AstrBot 用户服务仍处于过渡期 |
 | 来源路由、生产者凭据与运行数据 | 私有部署配置及受限持久目录，不写入通用源码或 Nix store |
 
-当前服务器 Flake 未引用上述两个项目，也没有 Repeater 的可部署输出。本节记录
-接入约束，不表示通知插件已经安装、启用或通过真实 QQ 验收。收编前不添加占位
-主机模块，也不以整机部署方式替换现有服务级过渡。
+当前服务器 Flake 已提供 `nixosConfigurations.repeater`，但未引用上述两个项目。
+本节记录接入约束，不表示通知插件已经安装、启用或通过真实 QQ 验收。整机
+`test` / `switch` 与现有用户服务的切换应分别验证，避免覆盖仍在运行的过渡方案。
 
 后续接入需满足以下条件：
 
@@ -59,7 +59,7 @@
    回退时停用通知中心、恢复此前固定版本和私有配置；不清空状态库或自动重放，
    不因回退通知插件而同时启动旧容器与原生 AstrBot 实例。
 
-## 收编前必须重新盘点
+## 应持续核对的运行状态
 
 - 磁盘、分区、UEFI/BIOS、网络接口、IPv4/IPv6 及云厂商恢复路径；
 - 当前 EasyTier、反代、Vaultwarden、Komari 的单元、端口、数据路径和证书；
@@ -68,7 +68,6 @@
 - 将 AstrBot 专用用户、user unit、运行数据、凭据引用与恢复步骤纳入完整主机源码；
   先验证新的 NixOS 配置，再替换服务级过渡方案。
 
-## 目标
-
-创建 `hosts/repeater/`、`secrets/repeater.yaml` 和一份恢复文档后，才将其加入 Flake。
-在此之前，不向该主机推送不完整的系统配置；持续备份由 Hopper 的声明式受控导出作业承担。
+源码、密钥声明与恢复文档已纳入仓库；远程 `nixos-rebuild test` / `switch`、
+AstrBot 用户服务迁移和真实 QQ 验收仍须分别核对。构建成功不证明现网已切换。
+整机配置的验证与回退步骤见 [Repeater 迁移说明](../docs/repeater-migration.md)。

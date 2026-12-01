@@ -9,6 +9,7 @@
 {
   imports = [
     ./headless.nix
+    ./remote-desktop.nix
     ./services
   ];
 

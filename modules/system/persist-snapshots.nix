@@ -3,10 +3,10 @@
 # Description: Daily Btrfs snapshots of @persist subvolume for data protection
 # Scope: System
 # Notes:
-# - Snapshots are stored in /persist_snapshots
+# - 快照位于 Btrfs 顶层的 persist_snapshots 目录，清理范围仅限该目录中的时间戳子卷。
 # ---
 
-{ pkgs, ... }: {
+{ config, lib, pkgs, ... }: {
   # [Persist Backup Service]
   systemd.services.persist-snapshot = {
     description = "Snapshot @persist subvolume for data recovery";
@@ -14,23 +14,34 @@
     path = with pkgs; [ coreutils util-linux btrfs-progs ];
     script = ''
       set -euo pipefail
-      trap 'umount /btrfs_tmp 2>/dev/null || true' EXIT
+      export LC_ALL=C
 
       mkdir -p /btrfs_tmp
-      mount -t btrfs /dev/disk/by-uuid/c8f96d2d-8a97-4cbb-8a17-bb9de844060b /btrfs_tmp
+      # 使用 /persist 同一设备的顶层子卷，避免文件系统 UUID 冲突或默认子卷变化。
+      mount -t btrfs -o subvolid=5 ${lib.escapeShellArg config.fileSystems."/persist".device} /btrfs_tmp
+      trap 'umount /btrfs_tmp' EXIT
 
       timestamp=$(date "+%Y-%m-%d_%H:%M:%S")
-      mkdir -p /btrfs_tmp/persist_snapshots
-      btrfs subvolume snapshot -r /btrfs_tmp/@persist "/btrfs_tmp/persist_snapshots/$timestamp"
+      snapshot_dir=/btrfs_tmp/persist_snapshots
+      mkdir -p "$snapshot_dir"
+      btrfs subvolume snapshot -r /btrfs_tmp/@persist "$snapshot_dir/$timestamp"
 
-      # Keep only the last 30 snapshots
-      snapshot_count=$(ls -1 /btrfs_tmp/persist_snapshots | wc -l)
-      if [ "$snapshot_count" -gt 30 ]; then
-          ls -1 /btrfs_tmp/persist_snapshots | sort | head -n -30 | while read -r name; do
-              btrfs property set -ts "/btrfs_tmp/persist_snapshots/$name" ro false 2>/dev/null || true
-              btrfs subvolume delete "/btrfs_tmp/persist_snapshots/$name"
-          done
-      fi
+      # 至少保留最近 10 份，同时保留 7 天内全部快照（两者取并集）
+      min_keep=10
+      cutoff=$(date -d "7 days ago" "+%Y-%m-%d_%H:%M:%S")
+      snapshots=()
+      for path in "$snapshot_dir"/*; do
+        name="''${path##*/}"
+        if [[ "$name" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}:[0-9]{2}:[0-9]{2}$ ]] &&
+          btrfs subvolume show "$path" >/dev/null 2>&1; then
+          snapshots+=("$name")
+        fi
+      done
+      for ((i = 0; i < ''${#snapshots[@]} - min_keep; i++)); do
+        if [[ "''${snapshots[i]}" < "$cutoff" ]]; then
+          btrfs subvolume delete "$snapshot_dir/''${snapshots[i]}"
+        fi
+      done
     '';
   };
 

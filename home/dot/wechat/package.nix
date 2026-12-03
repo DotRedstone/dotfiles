@@ -34,6 +34,23 @@ let
     dpkg-deb -b package "$out"
   '';
 
+  # 微信局部 Fontconfig：屏蔽 Noto CJK / Sarasa / WQY / LXGWWenKai，防止 Qt6 FcFontList 绕过别名直接命中默认字体
+  wechatFontsConf = pkgs.writeText "wechat-fonts.conf" ''
+    <?xml version="1.0"?>
+    <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+    <fontconfig>
+      <include>/etc/fonts/fonts.conf</include>
+      <selectfont>
+        <rejectfont>
+          <glob>/nix/store/*noto-fonts-cjk*</glob>
+          <glob>/nix/store/*sarasa-gothic*</glob>
+          <glob>/nix/store/*wqy-*</glob>
+          <glob>*LXGWWenKai*</glob>
+        </rejectfont>
+      </selectfont>
+    </fontconfig>
+  '';
+
   wechat-uos = pkgs.callPackage (pkgs.path + "/pkgs/by-name/we/wechat-uos/package.nix") {
     # nixpkgs still pins 4.1.1.7. Keep the official Universal package on the
     # latest verified upstream release until nixpkgs catches up.
@@ -49,6 +66,7 @@ let
               export QT_ENABLE_HIGHDPI_SCALING=''${QT_ENABLE_HIGHDPI_SCALING:-0}
               export QT_SCALE_FACTOR=''${QT_SCALE_FACTOR:-1}
               export QT_USE_PORTAL=1
+              export FONTCONFIG_FILE="''${FONTCONFIG_FILE:-${wechatFontsConf}}"
             '' ]
             text
         else

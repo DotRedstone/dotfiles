@@ -13,6 +13,8 @@
       ".config/zen"
       ".config/com.follow.clash"
       ".local/share/com.follow.clash"
+      ".config/io.github.clash-verge-rev.clash-verge-rev"
+      ".local/share/io.github.clash-verge-rev.clash-verge-rev"
       ".xwechat"
       "xwechat_files"
       ".local/share/TelegramDesktop"

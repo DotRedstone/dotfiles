@@ -10,6 +10,7 @@
     ./ovis.nix
     ./skillshare.nix
     ./claude-code.nix
+    ./ccode.nix
     ./codex.nix
     ./cursor.nix
     ./pi.nix

@@ -25,4 +25,18 @@
       </match>
     </fontconfig>
   '';
+
+  # 将自定义 Agent（如 CCode）注册到 herdr-app 的新建菜单与程序识别表
+  xdg.configFile."herdr-app/programs.json".text = builtins.toJSON {
+    programs = {
+      ccode = {
+        name = "CCode";
+        icon = "icons/agent.svg";
+        tint = true;
+        tile = "#1c1d21";
+        color = "#ffffff";
+        run = [ "ccode" ];
+      };
+    };
+  };
 }

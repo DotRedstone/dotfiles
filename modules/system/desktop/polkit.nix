@@ -5,21 +5,10 @@
 # ---
 
 { pkgs, ... }: {
+  # polkit_gnome 自带 XDG autostart，由 systemd-xdg-autostart-generator 在图形会话内自动拉起，
+  # 无需再额外定义同功能的 systemd.user.services，避免双实例抢占认证代理注册。
   environment.systemPackages = [
     pkgs.polkit_gnome
     pkgs.kdePackages.kio-admin
   ];
-
-  # [Polkit Agent Service]
-  systemd.user.services.polkit-gnome-authentication-agent-1 = {
-    description = "polkit-gnome-authentication-agent-1";
-    wantedBy = [ "graphical-session.target" ];
-    serviceConfig = {
-      Type = "simple";
-      ExecStart = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
-      Restart = "on-failure";
-      RestartSec = 1;
-      TimeoutStopSec = 10;
-    };
-  };
 }

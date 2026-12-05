@@ -4,16 +4,17 @@
 # Scope: System
 # ---
 
-{ pkgs, inputs, ... }: {
+{ lib, pkgs, inputs, ... }: {
   imports = [ inputs.silent-sddm.nixosModules.default ];
+
+  services.xserver.enable = true;
 
   services.displayManager.sddm = {
     enable = true;
     autoNumlock = true;
-    wayland = {
-      enable = true;
-      compositor = "kwin";
-    };
+    # KWin 在登录界面初始化键盘输入时可能崩溃；仅登录界面使用 X11，
+    # 不改变用户选择的 Niri Wayland 会话。
+    wayland.enable = lib.mkForce false;
     extraPackages = [ pkgs.bibata-cursors ];
     settings = {
       General = {
@@ -36,13 +37,10 @@
     theme = "rei";
   };
 
-  # SDDM Wayland/KWin environment fixes
+  # 登录界面光标主题
   systemd.services.display-manager = {
     environment = {
-      KWIN_FORCE_SW_CURSOR = "1";
-      KWIN_DRM_USE_MODIFIERS = "0";
       XCURSOR_PATH = "/run/current-system/sw/share/icons";
-      QT_WAYLAND_SHELL_INTEGRATION = "layer-shell";
     };
   };
 }

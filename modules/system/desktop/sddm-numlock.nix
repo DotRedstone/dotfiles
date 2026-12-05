@@ -4,7 +4,7 @@
 # Scope: System
 # ---
 
-{ pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   sddmStateDir = "/var/lib/sddm";
@@ -18,7 +18,7 @@ let
     [Keyboard]
     NumLock=0
   '';
-in {
+in lib.mkIf config.services.displayManager.sddm.wayland.enable {
   # SDDM's NixOS autoNumlock option writes General/Numlock=on into sddm.conf,
   # which is enough for the X11 greeter path. The Wayland greeter starts KWin
   # as the sddm user instead, and KWin initializes keyboard state from that

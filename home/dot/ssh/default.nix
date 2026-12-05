@@ -4,7 +4,7 @@
 # Scope: Home Manager
 # ---
 
-{ config, inputs, ... }: {
+{ config, inputs, lib, pkgs, ... }: {
   imports = [ inputs.sops-nix.homeManagerModules.sops ];
 
   sops = {
@@ -66,9 +66,16 @@
     '';
   };
 
-  # [SSH Config Permissions Fix]
-  # Home Manager creates symlinks to nix store (perms 777), which SSH rejects.
-  # Force the config file to be a real copy with correct permissions.
+  # 部分 SSH 客户端拒绝指向 Nix store 的配置；每次激活后将生成的
+  # 配置原子替换为用户所有的 0600 普通文件，保留 SOPS Include。
   home.file.".ssh/config".force = true;
+  home.activation.sshConfigPermissions = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+    target="$HOME/.ssh/config"
+    if [ -L "$target" ] && [ -z "''${DRY_RUN_CMD:-}" ]; then
+      tmp="$(${pkgs.coreutils}/bin/mktemp "$target.XXXXXX")"
+      ${pkgs.coreutils}/bin/install -m 0600 "$target" "$tmp"
+      ${pkgs.coreutils}/bin/mv -T "$tmp" "$target"
+    fi
+  '';
   home.file.".ssh/sockets/.keep".text = "";
 }

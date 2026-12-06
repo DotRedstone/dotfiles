@@ -12,15 +12,15 @@
 }:
 
 let
-  version = "2026.12.4.1721";
+  version = "2026.12.6.812";
   sources = {
     aarch64-linux = {
       url = "https://github.com/misakano7545/workbuddy2api-panel/releases/download/v${version}/wb2api-panel-${version}-linux-arm64.zip";
-      hash = "sha256-uC3zWYh5HKT3HMey4VTTZy6hgR9nyE05mx46KkDYvdQ=";
+      hash = "sha256-y3mVALZcVkQ8Eio6Ip9KJAm1AyIjX5p0NL9Xh2J6VD4=";
     };
     x86_64-linux = {
       url = "https://github.com/misakano7545/workbuddy2api-panel/releases/download/v${version}/wb2api-panel-${version}-linux-amd64.zip";
-      hash = "sha256-jp6kqhzG29GPaSG8orfyZ60iaApKgocDxBVzoE8GMr8=";
+      hash = "sha256-gwlMh0htH3qEO4YOy4QqGUpC0bYvOfFU8bHPCrKZ/HE=";
     };
   };
   srcInfo = sources.${stdenv.hostPlatform.system}

@@ -75,6 +75,7 @@ nix flake check path:./servers
 - 交付时记录 worktree 路径、分支或提交、验证结果及部署状态。清理前确认独有提交和未提交改动已处理。
 - 纯文档、纯重构和行为改动分别提交。
 - 新 Nix 文件在被 Flake 引用但尚未暂存时，可使用 `git add -N`，或通过 `path:.` 验证，使求值过程能看到该文件。
+- Orca 常驻分区白名单：本仓库采用「总控主线 + 常驻职能分区」模式，长期保留 `main`（总控与合入）、`desktop`（本机桌面与系统配置）、`network`（网络与路由器）、`servers`（云服务器 Flake）；不按每台服务器常驻分叉，白名单外的 worktree 一律视为临时任务分支，合入后按 `orca-workspace` skill 规范清理。
 
 ## 文档约定
 

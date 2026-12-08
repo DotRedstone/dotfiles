@@ -65,6 +65,7 @@
     ./vscode
     ./dev
     ./antigravity
+    ./antigravity-tools
     ./harness
     ./security
 

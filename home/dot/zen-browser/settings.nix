@@ -68,6 +68,10 @@
     "media.hardwaremediakeys.enabled" = true;
     "dom.media.mediasession.enabled" = true;
 
+    # [Extensions]
+    # Zen 构建已关闭 MOZ_REQUIRE_SIGNING，允许通过策略安装本地打包的未签名扩展（如 google-qr-sms-helper）
+    "xpinstall.signatures.required" = false;
+
     # [Containers & Workspaces]
     "privacy.userContext.enabled" = true;
     "privacy.userContext.ui.enabled" = true;

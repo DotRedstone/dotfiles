@@ -4,7 +4,11 @@
 # Scope: Home Manager
 # ---
 
-{ ... }: {
+{ pkgs, ... }:
+let
+  googleQrSmsHelper = pkgs.callPackage ../camoufox/google-qr-sms-helper.nix { };
+in
+{
   programs.zen-browser.policies = {
     PasswordManagerEnabled = false;
     AutofillAddressEnabled = false;
@@ -30,6 +34,11 @@
       "{5efceaa7-f3a2-4e59-a54b-85319448e305}" = {
         install_url = "https://addons.mozilla.org/firefox/downloads/latest/immersive-translate/latest.xpi";
         installation_mode = "force_installed";
+      };
+      # Google QR 自动降级短信助手（允许在扩展管理中按需开关）
+      "${googleQrSmsHelper.addonId}" = {
+        install_url = "file://${googleQrSmsHelper}/${googleQrSmsHelper.xpiName}";
+        installation_mode = "normal_installed";
       };
     };
   };

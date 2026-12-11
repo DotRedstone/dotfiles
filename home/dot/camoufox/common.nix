@@ -4,7 +4,7 @@
 # Scope: Home Manager
 # ---
 
-{ pkgs, extensions ? [ ] }:
+{ pkgs, defaultExtensions ? [ ], extensions ? [ ] }:
 pkgs.writeText "camoufox_common.py" ''
 import asyncio
 import base64
@@ -70,6 +70,9 @@ LOCALE_ENV_MAP = {
     "zh-TW": "zh_TW.UTF-8",
     "zh-CN": "zh_CN.UTF-8",
 }
+DEFAULT_EXTENSIONS = [
+${pkgs.lib.concatMapStringsSep "\n" (ext: ''    ("${ext.xpiName}", "${ext}/${ext.xpiName}"),'') defaultExtensions}
+]
 BUNDLED_EXTENSIONS = [
 ${pkgs.lib.concatMapStringsSep "\n" (ext: ''    ("${ext.xpiName}", "${ext}/${ext.xpiName}"),'') extensions}
 ]
@@ -220,18 +223,11 @@ def _sha256_file(path: pathlib.Path) -> str:
     return h.hexdigest()
 
 
-def sync_extensions(profile_dir: pathlib.Path, enabled: bool = False) -> None:
-    if not BUNDLED_EXTENSIONS:
-        return
-    ext_dir = profile_dir / "extensions"
-    if not enabled:
-        for xpi_name, _ in BUNDLED_EXTENSIONS:
-            dst = ext_dir / xpi_name
-            if dst.exists():
-                dst.unlink()
+def _install_extension_list(ext_dir: pathlib.Path, items: list[tuple[str, str]]) -> None:
+    if not items:
         return
     ext_dir.mkdir(parents=True, exist_ok=True)
-    for xpi_name, src_str in BUNDLED_EXTENSIONS:
+    for xpi_name, src_str in items:
         src = pathlib.Path(src_str)
         dst = ext_dir / xpi_name
         if dst.exists() and _sha256_file(dst) == _sha256_file(src):
@@ -239,6 +235,20 @@ def sync_extensions(profile_dir: pathlib.Path, enabled: bool = False) -> None:
         tmp = ext_dir / f".{xpi_name}.tmp"
         shutil.copyfile(src, tmp)
         os.replace(tmp, dst)
+
+
+def sync_extensions(profile_dir: pathlib.Path, enabled: bool = False) -> None:
+    ext_dir = profile_dir / "extensions"
+    _install_extension_list(ext_dir, DEFAULT_EXTENSIONS)
+    if not BUNDLED_EXTENSIONS:
+        return
+    if not enabled:
+        for xpi_name, _ in BUNDLED_EXTENSIONS:
+            dst = ext_dir / xpi_name
+            if dst.exists():
+                dst.unlink()
+        return
+    _install_extension_list(ext_dir, BUNDLED_EXTENSIONS)
 
 
 def write_user_js(profile_dir: pathlib.Path, proxy_url: str | None, enable_extensions: bool = False) -> None:
@@ -252,11 +262,10 @@ def write_user_js(profile_dir: pathlib.Path, proxy_url: str | None, enable_exten
         'user_pref("network.dns.disableIPv6", true);',
         'user_pref("geo.enabled", false);',
     ]
+    if DEFAULT_EXTENSIONS or enable_extensions:
+        lines.append('user_pref("extensions.autoDisableScopes", 0);')
     if enable_extensions:
-        lines.extend([
-            'user_pref("xpinstall.signatures.required", false);',
-            'user_pref("extensions.autoDisableScopes", 0);',
-        ])
+        lines.append('user_pref("xpinstall.signatures.required", false);')
     if proxy_url:
         scheme, host, port, _, _ = validate_proxy_url(proxy_url)
         lines.append('user_pref("network.proxy.type", 1);')

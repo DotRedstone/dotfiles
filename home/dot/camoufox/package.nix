@@ -122,6 +122,12 @@ buildFHSEnv {
     zlib
   ];
 
+  extraBwrapArgs = [
+    "--ro-bind-try"
+    "/etc/1password"
+    "/etc/1password"
+  ];
+
   runScript = writeShellScript "camoufox-runner" ''
     export MOZ_ENABLE_WAYLAND="''${MOZ_ENABLE_WAYLAND:-1}"
     export FONTCONFIG_FILE="''${FONTCONFIG_FILE:-${unpacked}/fontconfig/linux/fonts-nix.conf}"

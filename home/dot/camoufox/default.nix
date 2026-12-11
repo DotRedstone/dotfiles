@@ -7,9 +7,11 @@
 { pkgs, ... }:
 let
   camoufox = pkgs.callPackage ./package.nix { };
+  onePasswordExtension = pkgs.callPackage ./onepassword-extension.nix { };
   googleQrSmsHelper = pkgs.callPackage ./google-qr-sms-helper.nix { };
   common = import ./common.nix {
     inherit pkgs;
+    defaultExtensions = [ onePasswordExtension ];
     extensions = [ googleQrSmsHelper ];
   };
   launcher = import ./launcher.nix { inherit pkgs camoufox common; };

@@ -12,4 +12,13 @@
     enable = true;
     polkitPolicyOwners = [ "dot" ];
   };
+
+  # 允许 Camoufox 与本机 1Password 桌面端通过 Native Messaging 联动解锁。
+  environment.etc."1password/custom_allowed_browsers" = {
+    text = ''
+      camoufox
+      camoufox-bin
+    '';
+    mode = "0755";
+  };
 }

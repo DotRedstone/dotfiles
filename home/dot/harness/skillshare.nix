@@ -8,11 +8,11 @@
 let
   skillshareCli = pkgs.stdenv.mkDerivation rec {
     pname = "skillshare";
-    version = "0.34.1";
+    version = "0.38.4";
 
     src = pkgs.fetchurl {
       url = "https://github.com/runkids/skillshare/releases/download/v${version}/skillshare_${version}_linux_amd64.tar.gz";
-      hash = "sha256-VvkBk0iD5aWqiJJTwHqkn+gJvtTb4MdmWOyHmwqkmJY=";
+      hash = "sha256-UXJqAESJ4/l2/YO9RcvjnBMqBCKu68iYx9QSNM4DUu8=";
     };
 
     nativeBuildInputs = [ pkgs.autoPatchelfHook ];

@@ -35,16 +35,16 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "uu-remote-linux";
-  version = "0.2.59";
+  version = "0.2.83";
 
   src = fetchFromGitHub {
     owner = "VallierDev";
     repo = "uu-remote-linux";
     rev = "v${version}";
-    hash = "sha256-kZrcZJMe7MGib6O187QtDrdrn0hoa1RnYai5p84B5z4=";
+    hash = "sha256-SM0M1fNAAQokIPZdXdzqpFktXzMTNPbqDG9GgDP6XXI=";
   };
 
-  cargoHash = "sha256-9o3tYixnI62YIRa6MBVoNzPBhn3MidUybDp70i7YnJQ=";
+  cargoHash = "sha256-itpN3cJ+2BtQaUxGoqAdtL7mKUqTFpc+cyQ/O8S+OcU=";
 
   buildFeatures = [ "wayland" ];
   cargoBuildFlags = [ "--bin" "uuremote-server" ];
@@ -69,9 +69,9 @@ rustPlatform.buildRustPackage rec {
   doCheck = false;
 
   postInstall = ''
-    install -Dm644 contrib/desktop/uu-remote-linux.svg \
+    install -Dm644 packaging/common/desktop/uu-remote-linux.svg \
       $out/share/icons/hicolor/scalable/apps/uu-remote-linux.svg
-    install -Dm644 contrib/desktop/uu-remote-linux.desktop \
+    install -Dm644 packaging/common/desktop/uu-remote-linux.desktop \
       $out/share/applications/uu-remote-linux.desktop
     substituteInPlace $out/share/applications/uu-remote-linux.desktop \
       --replace-fail "Exec=uuremote-server" "Exec=$out/bin/uuremote-server"

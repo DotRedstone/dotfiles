@@ -6,7 +6,7 @@
 
 { lib, pkgs, ... }:
 let
-  version = "1.11.1";
+  version = "1.11.4";
   runtimeLibraryPath = pkgs.lib.makeLibraryPath (with pkgs; [
     libayatana-appindicator
     libappindicator-gtk3
@@ -51,7 +51,7 @@ let
 
   src = pkgs.fetchurl {
     url = "https://github.com/Mystic-Stars/Axolotl/releases/download/v${version}/Axolotl.Launcher_${version}_amd64.deb";
-    hash = "sha256-KmHiP7jrlsMWLVO9TRQrvsy6eRuGxqrnxlCkBiL8TZ4=";
+    hash = "sha256-JrACdXvYMGwiaYXDoExpsS4bCb1wywmkGcKiOMsxVVE=";
   };
 
   axolotlLauncher = pkgs.stdenv.mkDerivation {

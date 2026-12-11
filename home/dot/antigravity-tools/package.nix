@@ -12,11 +12,11 @@
 let
   pname = "antigravity-tools";
   # 停留在稳定通道：5.0.5 正式版已包含账号切换后会话状态回退的修复。
-  version = "5.0.5";
+  version = "5.0.6";
 
   src = pkgs.fetchurl {
     url = "https://github.com/lbjlaq/Antigravity-Manager/releases/download/v${version}/Antigravity.Tools_${version}_amd64.AppImage";
-    hash = "sha256-AyNA5MQ/NiuR4oqBTur0RzMLuGGuRGgJbJ5PLdytv0M=";
+    hash = "sha256-QR1ov6/2/3aEVEeh3qhSOeGrsidgrilg+vGkc1F9g9w=";
   };
 
   extracted = pkgs.appimageTools.extract {

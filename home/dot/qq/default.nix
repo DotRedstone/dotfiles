@@ -4,10 +4,18 @@
 # Scope: Home Manager
 # ---
 
-{ pkgs, ... }: {
-  home.packages = [
-    (pkgs.qq.override {
-      commandLineArgs = "--password-store=gnome-libsecret";
-    })
-  ];
+{ pkgs, ... }:
+let
+  # nixpkgs 尚未同步 3.2.36，临时覆写官方最新 Linux deb；上游跟进后可移除 overrideAttrs。
+  qq = (pkgs.qq.override {
+    # 显式启用原生 Wayland 与 text-input-v3，避免未继承 NIXOS_OZONE_WL 时回退到 XWayland/XIM 导致快速打字漏字母。
+    commandLineArgs = "--password-store=gnome-libsecret --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true --wayland-text-input-version=3";
+  }).overrideAttrs (finalAttrs: old: {
+    version = "3.2.36-2026-12-02";
+    src = old.passthru.fetchqq
+      "https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.38/release/94678ac2/QQ_3.2.36_261202_amd64_01.deb"
+      "sha256-opS/qGqhxmBzSgYTAe4/45szSdcHzSf3u68Ms9ZiHsk=";
+  });
+in {
+  home.packages = [ qq ];
 }

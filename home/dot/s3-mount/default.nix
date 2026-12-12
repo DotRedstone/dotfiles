@@ -59,7 +59,7 @@ let
       --vfs-read-chunk-size-limit 256M \
       --vfs-read-ahead 128M \
       --vfs-write-back 5s \
-      --multi-thread-streams 8 \
+      --multi-thread-streams 16 \
       --multi-thread-cutoff 16M \
       --dir-cache-time 5m \
       --poll-interval 0 \
@@ -81,7 +81,7 @@ let
       --vfs-read-chunk-size-limit 256M \
       --vfs-read-ahead 128M \
       --vfs-write-back 5s \
-      --multi-thread-streams 8 \
+      --multi-thread-streams 16 \
       --multi-thread-cutoff 16M \
       --transfers 2 \
       --dir-cache-time 5m \

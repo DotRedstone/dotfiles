@@ -1,6 +1,6 @@
 # ---
 # Module: Codex CLI
-# Description: OpenAI Codex terminal coding agent from official musl release (coexists with codex-desktop GUI)
+# Description: OpenAI Codex terminal coding agent from official musl package (coexists with codex-desktop GUI)
 # Scope: Home Manager
 # ---
 
@@ -13,17 +13,21 @@ let
     inherit version;
 
     src = pkgs.fetchurl {
-      url = "https://github.com/openai/codex/releases/download/rust-v${version}/codex-x86_64-unknown-linux-musl.tar.gz";
-      hash = "sha256-vZg/KgUlzvc2KH6G7Mx0G1GGclLuqJHswpZ61sg+GRo=";
+      url = "https://github.com/openai/codex/releases/download/rust-v${version}/codex-package-x86_64-unknown-linux-musl.tar.gz";
+      hash = "sha256-OFrSO6blyD/s09uo4B8Dsao/htGD4IKKDnr4aZ8NuFA=";
     };
 
     sourceRoot = ".";
     dontStrip = true;
     dontPatchELF = true;
 
+    # 保留完整 codex-package 目录结构，使 codex 通过 /proc/self/exe 找到同级 codex-package.json 与 daemon 组件。
     installPhase = ''
       runHook preInstall
-      install -Dm755 codex-x86_64-unknown-linux-musl "$out/bin/codex"
+      mkdir -p "$out/lib/codex" "$out/bin"
+      cp -a bin codex-package.json codex-path codex-resources "$out/lib/codex/"
+      chmod +x "$out/lib/codex/bin/"* "$out/lib/codex/codex-path/rg" "$out/lib/codex/codex-resources/bwrap"
+      ln -s ../lib/codex/bin/codex "$out/bin/codex"
       runHook postInstall
     '';
 

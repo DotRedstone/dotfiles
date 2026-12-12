@@ -7,6 +7,16 @@
 { ... }: {
   dot.services.openlist.enable = true;
 
+  # 复用 Nginx 到 OpenList S3 网关的长连接，减少多线程分片下载与分片上传的本地握手开销。
+  services.nginx.upstreams.openlist_s3 = {
+    servers."127.0.0.1:5246" = { };
+    extraConfig = ''
+      keepalive 32;
+      keepalive_requests 10000;
+      keepalive_timeout 60s;
+    '';
+  };
+
   services.nginx.virtualHosts = {
     "openlist.bdot.in" = {
       serverAliases = [ "openlist-origin.bdot.in" ];
@@ -33,14 +43,15 @@
         add_header Cache-Control "no-transform" always;
       '';
       locations."/" = {
-        proxyPass = "http://127.0.0.1:5246";
+        proxyPass = "http://openlist_s3";
         extraConfig = ''
           proxy_http_version 1.1;
+          proxy_set_header Connection "";
           proxy_redirect off;
           proxy_buffering off;
           proxy_request_buffering off;
-          proxy_read_timeout 300s;
-          proxy_send_timeout 300s;
+          proxy_read_timeout 600s;
+          proxy_send_timeout 600s;
         '';
       };
     };

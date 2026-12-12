@@ -24,7 +24,14 @@
     # OpenList S3 协议网关（127.0.0.1:5246），通过 Cloudflare SaaS 优选回源提供服务
     "s3.bdot.in" = {
       serverAliases = [ "s3-origin.bdot.in" ];
-      extraConfig = "client_max_body_size 0;";
+      extraConfig = ''
+        client_max_body_size 0;
+
+        # S3 客户端使用 HEAD 的 Content-Length 校验上传后的对象大小。
+        gzip off;
+        gzip_static off;
+        add_header Cache-Control "no-transform" always;
+      '';
       locations."/" = {
         proxyPass = "http://127.0.0.1:5246";
         extraConfig = ''

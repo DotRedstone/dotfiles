@@ -12,6 +12,8 @@
 { config, pkgs, ... }:
 let
   mountPoint = "${config.home.homeDirectory}/Cloud";
+  s3MountPoint = "${config.home.homeDirectory}/Cloud-S3";
+  s3Conf = config.sops.templates."rclone-s3.conf".path;
   sshKeyFile = "${config.home.homeDirectory}/.ssh/id_ed25519";
   sftpPort = "2022";
 
@@ -55,6 +57,25 @@ let
       --dir-cache-time 5m \
       --poll-interval 0 \
       --volname "云盘"
+  '';
+
+  s3MountScript = pkgs.writeShellScript "rclone-s3-cf-mount-start" ''
+    set -eu
+    # 先卸载可能残留的失效 FUSE 挂载（ENOTCONN），否则 mkdir -p 会因 stat 失败提前退出。
+    /run/wrappers/bin/fusermount3 -uz "${s3MountPoint}" 2>/dev/null || true
+    mkdir -p "${s3MountPoint}"
+
+    exec ${pkgs.rclone}/bin/rclone mount gd-s3:gd "${s3MountPoint}" \
+      --config "${s3Conf}" \
+      --vfs-cache-mode full \
+      --vfs-cache-max-size 10G \
+      --vfs-cache-max-age 24h \
+      --vfs-read-ahead 64M \
+      --vfs-write-back 5s \
+      --transfers 1 \
+      --dir-cache-time 5m \
+      --poll-interval 0 \
+      --volname "云盘-S3"
   '';
 in
 {
@@ -107,6 +128,55 @@ in
       Restart = "on-failure";
       RestartSec = "5s";
       TimeoutStartSec = "2min";
+    };
+
+    Install = {
+      WantedBy = [ "default.target" ];
+    };
+  };
+
+  sops.templates."rclone-s3.conf" = {
+    mode = "0400";
+    content = ''
+      [gd-s3]
+      type = s3
+      provider = Other
+      access_key_id = ${config.sops.placeholder.s3_access_key_id}
+      secret_access_key = ${config.sops.placeholder.s3_secret_access_key}
+      region = us-east-1
+      endpoint = https://s3.bdot.in
+      force_path_style = true
+      sign_accept_encoding = false
+      disable_http2 = true
+      chunk_size = 16M
+      upload_cutoff = 16M
+      upload_concurrency = 2
+      no_check_bucket = true
+      list_version = 2
+    '';
+  };
+
+  systemd.user.services.rclone-s3-cf-mount = {
+    Unit = {
+      Description = "Mount self-hosted S3 cloud storage (CF) at ~/Cloud-S3";
+      After = [
+        "network-online.target"
+        "sops-nix.service"
+      ];
+      Wants = [ "network-online.target" ];
+      Requires = [ "sops-nix.service" ];
+    };
+
+    Service = {
+      Type = "notify";
+      Environment = [
+        "PATH=/run/wrappers/bin:${pkgs.fuse3}/bin:/run/current-system/sw/bin"
+      ];
+      ExecStart = "${s3MountScript}";
+      ExecStop = "/run/wrappers/bin/fusermount3 -u ${s3MountPoint}";
+      Restart = "on-failure";
+      RestartSec = "5s";
+      TimeoutStartSec = "5min";
     };
 
     Install = {

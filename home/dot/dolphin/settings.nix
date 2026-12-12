@@ -87,7 +87,6 @@ with open(os.path.join(global_dir, ".directory"), "w", encoding="utf-8") as f:
 places_path = os.path.expanduser("~/.local/share/user-places.xbel")
 items = [
     ("file:///home/dot", "主文件夹", "user-home-symbolic"),
-    ("file:///home/dot/Cloud", "云盘", "folder-cloud-symbolic"),
     ("file:///home/dot/Projects", "Projects", "folder-symbolic"),
     ("file:///home/dot/Downloads", "下载", "folder-download-symbolic"),
     ("file:///home/dot/Pictures", "图片", "folder-pictures-symbolic"),
@@ -122,7 +121,7 @@ xbel_content = f"""<?xml version="1.0" encoding="UTF-8"?>
   <metadata owner="http://www.kde.org">
    <kde_places_version>4</kde_places_version>
    <GroupState-Places-IsHidden>false</GroupState-Places-IsHidden>
-   <GroupState-Remote-IsHidden>true</GroupState-Remote-IsHidden>
+   <GroupState-Remote-IsHidden>false</GroupState-Remote-IsHidden>
    <GroupState-Devices-IsHidden>false</GroupState-Devices-IsHidden>
    <GroupState-RemovableDevices-IsHidden>false</GroupState-RemovableDevices-IsHidden>
    <GroupState-Tags-IsHidden>true</GroupState-Tags-IsHidden>

@@ -26,6 +26,14 @@
         sopsFile = ../../../secrets/noctalia.yaml;
       };
 
+      # S3 Cloud Mount
+      "s3_access_key_id" = {
+        sopsFile = ../../../secrets/s3-mount.yaml;
+      };
+      "s3_secret_access_key" = {
+        sopsFile = ../../../secrets/s3-mount.yaml;
+      };
+
       # VPS Info
       "vps/beacon" = {};
       "vps/conduit" = {};

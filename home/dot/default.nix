@@ -33,6 +33,7 @@
     # --- File Management & Networking ---
     ./yazi
     ./dolphin
+    ./s3-mount
     ./ssh
     ./box-proxy
     ./secrets

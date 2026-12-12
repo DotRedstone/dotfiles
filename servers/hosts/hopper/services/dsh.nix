@@ -63,9 +63,6 @@ let
     ++ lib.optionals (cfg.hostName != null) [
       "--public-url" "https://${cfg.hostName}/"
       "--trusted-host" cfg.hostName
-    ]
-    ++ lib.optionals remoteEnabled [
-      "--patch" "${remotePatchFile}"
     ];
 in {
   options.dot.hopper.dsh = {

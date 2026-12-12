@@ -55,10 +55,10 @@ let
       --vfs-cache-mode full \
       --vfs-cache-max-size 10G \
       --vfs-cache-max-age 24h \
-      --vfs-read-chunk-size 16M \
+      --vfs-read-chunk-size 8M \
       --vfs-read-chunk-size-limit 256M \
       --vfs-read-chunk-streams 8 \
-      --vfs-read-ahead 128M \
+      --vfs-read-ahead 32M \
       --vfs-write-back 5s \
       --multi-thread-streams 8 \
       --multi-thread-cutoff 16M \
@@ -79,10 +79,10 @@ let
       --vfs-cache-mode full \
       --vfs-cache-max-size 10G \
       --vfs-cache-max-age 24h \
-      --vfs-read-chunk-size 16M \
+      --vfs-read-chunk-size 8M \
       --vfs-read-chunk-size-limit 256M \
       --vfs-read-chunk-streams 8 \
-      --vfs-read-ahead 128M \
+      --vfs-read-ahead 32M \
       --vfs-write-back 5s \
       --multi-thread-streams 8 \
       --multi-thread-cutoff 16M \

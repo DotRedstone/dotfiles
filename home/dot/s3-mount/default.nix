@@ -45,8 +45,10 @@ in
       endpoint = https://s3.bdot.in
       force_path_style = true
       sign_accept_encoding = false
-      chunk_size = 32M
-      upload_cutoff = 32M
+      disable_http2 = true
+      chunk_size = 16M
+      upload_cutoff = 16M
+      upload_concurrency = 2
       no_check_bucket = true
       list_version = 2
     '';
@@ -72,6 +74,8 @@ in
       ExecStop = "/run/wrappers/bin/fusermount3 -u ${mountPoint}";
       Restart = "on-failure";
       RestartSec = "5s";
+      # 启动时会检查待回写文件的远端状态，避免恢复途中被默认超时打断。
+      TimeoutStartSec = "5min";
     };
 
     Install = {

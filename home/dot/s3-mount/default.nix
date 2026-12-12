@@ -15,8 +15,9 @@ let
   rcloneConf = config.sops.templates."rclone-s3.conf".path;
   mountScript = pkgs.writeShellScript "rclone-s3-mount-start" ''
     set -eu
-    mkdir -p "${mountPoint}"
+    # 先卸载可能残留的失效 FUSE 挂载（ENOTCONN），否则 mkdir -p 会因 stat 失败提前退出。
     /run/wrappers/bin/fusermount3 -uz "${mountPoint}" 2>/dev/null || true
+    mkdir -p "${mountPoint}"
     exec ${pkgs.rclone}/bin/rclone mount gd-s3: "${mountPoint}" \
       --config "${rcloneConf}" \
       --vfs-cache-mode full \

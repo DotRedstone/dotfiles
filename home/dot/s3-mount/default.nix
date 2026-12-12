@@ -6,45 +6,15 @@
 # - S3 凭据保存在 secrets/s3-mount.yaml，由 sops-nix 在内存 tmpfs 中渲染临时 rclone 配置，
 #   不向 Nix store 或 Git 写入明文密钥。
 # - 服务挂载到 ~/Cloud，Dolphin 侧边栏在 home/dot/dolphin/settings.nix 中引用同一路径。
-# - 本机通过 Hopper 的 SSH 转发访问 S3。OpenList 在内存中组装分片，回写按文件串行。
+# - OpenList 在内存中组装分片，回写按文件串行以限制服务端内存峰值。
 # ---
 
 { config, pkgs, ... }:
 let
   mountPoint = "${config.home.homeDirectory}/Cloud";
   rcloneConf = config.sops.templates."rclone-s3.conf".path;
-  tunnelAddress = "127.0.0.1:15246";
-  s3Endpoint = "http://${tunnelAddress}";
-  forward = "${tunnelAddress}:127.0.0.1:5246";
-  tunnelScript = pkgs.writeShellScript "rclone-s3-tunnel-start" ''
-    set -eu
-    ssh=(${pkgs.openssh}/bin/ssh -o BatchMode=yes -o ConnectTimeout=10)
-    if master=$("''${ssh[@]}" -O check hopper 2>&1); then
-      # 复用已建立的连接时，只管理本挂载的端口转发。
-      "''${ssh[@]}" -O forward -L "${forward}" hopper
-      cancelForward() {
-        if current=$("''${ssh[@]}" -O check hopper 2>&1) && [ "$current" = "$master" ]; then
-          "''${ssh[@]}" -O cancel -L "${forward}" hopper || true
-        fi
-      }
-      trap cancelForward EXIT
-      trap 'exit 0' INT TERM
-      while current=$("''${ssh[@]}" -O check hopper 2>&1) && [ "$current" = "$master" ]; do
-        ${pkgs.coreutils}/bin/sleep 5
-      done
-      exit 1
-    fi
-    exec "''${ssh[@]}" -NT -o ExitOnForwardFailure=yes -o ControlMaster=no -o ControlPath=none \
-      -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -L "${forward}" hopper
-  '';
   mountScript = pkgs.writeShellScript "rclone-s3-mount-start" ''
     set -eu
-    status=$(${pkgs.curl}/bin/curl --silent --show-error --retry 12 --retry-connrefused \
-      --retry-delay 1 --max-time 3 --output /dev/null --write-out '%{http_code}' "${s3Endpoint}/")
-    if [ "$status" != 403 ]; then
-      echo "OpenList S3 returned HTTP $status during startup" >&2
-      exit 1
-    fi
     mkdir -p "${mountPoint}"
     /run/wrappers/bin/fusermount3 -uz "${mountPoint}" 2>/dev/null || true
     exec ${pkgs.rclone}/bin/rclone mount gd-s3: "${mountPoint}" \
@@ -74,7 +44,7 @@ in
       access_key_id = ${config.sops.placeholder.s3_access_key_id}
       secret_access_key = ${config.sops.placeholder.s3_secret_access_key}
       region = us-east-1
-      endpoint = ${s3Endpoint}
+      endpoint = https://s3.bdot.in
       force_path_style = true
       sign_accept_encoding = false
       disable_http2 = true
@@ -86,37 +56,14 @@ in
     '';
   };
 
-  systemd.user.services.rclone-s3-tunnel = {
-    Unit = {
-      Description = "Forward OpenList S3 from Hopper over SSH";
-      After = [
-        "network-online.target"
-        "sops-nix.service"
-      ];
-      Wants = [ "network-online.target" ];
-      Requires = [ "sops-nix.service" ];
-      PartOf = [ "rclone-s3-mount.service" ];
-    };
-
-    Service = {
-      ExecStart = "${tunnelScript}";
-      Restart = "on-failure";
-      RestartSec = "5s";
-    };
-  };
-
   systemd.user.services.rclone-s3-mount = {
     Unit = {
       Description = "Mount self-hosted S3 cloud storage at ~/Cloud";
       After = [
         "network-online.target"
         "sops-nix.service"
-        "rclone-s3-tunnel.service"
       ];
-      Wants = [
-        "network-online.target"
-        "rclone-s3-tunnel.service"
-      ];
+      Wants = [ "network-online.target" ];
       Requires = [ "sops-nix.service" ];
     };
 

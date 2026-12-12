@@ -55,8 +55,12 @@ let
       --vfs-cache-mode full \
       --vfs-cache-max-size 10G \
       --vfs-cache-max-age 24h \
-      --vfs-read-ahead 64M \
+      --vfs-read-chunk-size 32M \
+      --vfs-read-chunk-size-limit 256M \
+      --vfs-read-ahead 128M \
       --vfs-write-back 5s \
+      --multi-thread-streams 8 \
+      --multi-thread-cutoff 16M \
       --dir-cache-time 5m \
       --poll-interval 0 \
       --volname "云盘"
@@ -73,9 +77,13 @@ let
       --vfs-cache-mode full \
       --vfs-cache-max-size 10G \
       --vfs-cache-max-age 24h \
-      --vfs-read-ahead 64M \
+      --vfs-read-chunk-size 32M \
+      --vfs-read-chunk-size-limit 256M \
+      --vfs-read-ahead 128M \
       --vfs-write-back 5s \
-      --transfers 1 \
+      --multi-thread-streams 8 \
+      --multi-thread-cutoff 16M \
+      --transfers 2 \
       --dir-cache-time 5m \
       --poll-interval 0 \
       --volname "云盘-S3"
@@ -98,7 +106,7 @@ in
     };
 
     Service = {
-      ExecStart = "${pkgs.openssh}/bin/ssh -N -T -o BatchMode=yes -o ExitOnForwardFailure=yes -o ControlMaster=no -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -L 127.0.0.1:${sftpPort}:127.0.0.1:${sftpPort} hopper";
+      ExecStart = "${pkgs.openssh}/bin/ssh -N -T -o BatchMode=yes -o ExitOnForwardFailure=yes -o ControlMaster=no -o Compression=no -c aes128-gcm@openssh.com -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -L 127.0.0.1:${sftpPort}:127.0.0.1:${sftpPort} hopper";
       Restart = "always";
       RestartSec = "3s";
     };
@@ -150,10 +158,9 @@ in
       endpoint = https://s3.bdot.in
       force_path_style = true
       sign_accept_encoding = false
-      disable_http2 = true
       chunk_size = 16M
       upload_cutoff = 16M
-      upload_concurrency = 2
+      upload_concurrency = 4
       no_check_bucket = true
       list_version = 2
     '';

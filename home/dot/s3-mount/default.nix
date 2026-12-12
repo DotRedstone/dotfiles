@@ -59,7 +59,7 @@ let
       --vfs-read-chunk-size-limit 256M \
       --vfs-read-ahead 128M \
       --vfs-write-back 5s \
-      --multi-thread-streams 16 \
+      --multi-thread-streams 8 \
       --multi-thread-cutoff 16M \
       --dir-cache-time 5m \
       --poll-interval 0 \
@@ -81,7 +81,7 @@ let
       --vfs-read-chunk-size-limit 256M \
       --vfs-read-ahead 128M \
       --vfs-write-back 5s \
-      --multi-thread-streams 16 \
+      --multi-thread-streams 8 \
       --multi-thread-cutoff 16M \
       --transfers 2 \
       --dir-cache-time 5m \
@@ -158,6 +158,7 @@ in
       endpoint = https://s3.bdot.in
       force_path_style = true
       sign_accept_encoding = false
+      disable_http2 = true
       chunk_size = 16M
       upload_cutoff = 16M
       upload_concurrency = 4

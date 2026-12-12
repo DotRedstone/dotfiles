@@ -20,6 +20,7 @@
     ./proxy-probe-ingress.nix
     ./proxy-preferred-probe.nix
     ./proxy-accounts.nix
+    ./rclone-sftp.nix
     ./redis.nix
     ./restic-backup.nix
     ./restic-client.nix

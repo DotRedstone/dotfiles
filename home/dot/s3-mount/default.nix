@@ -15,6 +15,28 @@ let
   rcloneConf = config.sops.templates."rclone-s3.conf".path;
   tunnelAddress = "127.0.0.1:15246";
   s3Endpoint = "http://${tunnelAddress}";
+  forward = "${tunnelAddress}:127.0.0.1:5246";
+  tunnelScript = pkgs.writeShellScript "rclone-s3-tunnel-start" ''
+    set -eu
+    ssh=(${pkgs.openssh}/bin/ssh -o BatchMode=yes -o ConnectTimeout=10)
+    if master=$("''${ssh[@]}" -O check hopper 2>&1); then
+      # 复用已建立的连接时，只管理本挂载的端口转发。
+      "''${ssh[@]}" -O forward -L "${forward}" hopper
+      cancelForward() {
+        if current=$("''${ssh[@]}" -O check hopper 2>&1) && [ "$current" = "$master" ]; then
+          "''${ssh[@]}" -O cancel -L "${forward}" hopper || true
+        fi
+      }
+      trap cancelForward EXIT
+      trap 'exit 0' INT TERM
+      while current=$("''${ssh[@]}" -O check hopper 2>&1) && [ "$current" = "$master" ]; do
+        ${pkgs.coreutils}/bin/sleep 5
+      done
+      exit 1
+    fi
+    exec "''${ssh[@]}" -NT -o ExitOnForwardFailure=yes -o ControlMaster=no -o ControlPath=none \
+      -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -L "${forward}" hopper
+  '';
   mountScript = pkgs.writeShellScript "rclone-s3-mount-start" ''
     set -eu
     status=$(${pkgs.curl}/bin/curl --silent --show-error --retry 12 --retry-connrefused \
@@ -77,7 +99,7 @@ in
     };
 
     Service = {
-      ExecStart = "${pkgs.openssh}/bin/ssh -NT -o BatchMode=yes -o ConnectTimeout=10 -o ExitOnForwardFailure=yes -o ControlMaster=no -o ControlPath=none -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -L ${tunnelAddress}:127.0.0.1:5246 hopper";
+      ExecStart = "${tunnelScript}";
       Restart = "on-failure";
       RestartSec = "5s";
     };

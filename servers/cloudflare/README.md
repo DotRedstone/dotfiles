@@ -10,3 +10,11 @@
 
 详细部署、回滚和路由器优选 IP 上传方法见
 [edge-worker/README.md](./edge-worker/README.md)。
+
+## OpenList S3
+
+`bdot.in` 区域的 Cache Rule `OpenList S3: preserve signed HTTP methods`
+对 `s3.bdot.in` 和 `s3-origin.bdot.in` 禁用边缘缓存。Cloudflare 会将符合缓存条件
+的 `HEAD` 请求转换为 `GET` 回源，导致已签名的 S3 请求验签失败。
+[Hopper 的 S3 反代](../hosts/hopper/storage/openlist.nix)关闭响应压缩，以保留
+客户端校验对象大小所需的 `Content-Length`。

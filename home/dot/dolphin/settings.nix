@@ -29,7 +29,7 @@ defaults = {
         "BrowseThroughArchives": "true",
         "AutoExpandFolders": "false",
         "OpenExternallyCalledFolderInNewTab": "true",
-        "ShowStatusBar": "Disabled",
+        "ShowStatusBar": "FullWidth",
         "AlwaysShowTabBar": "false",
         "RememberOpenedTabs": "false",
         "Version": "202",

@@ -29,6 +29,9 @@ let
     user = dot
     key_file = ${sshKeyFile}
     known_hosts_file = ${knownHostsFile}
+    shell_type = none
+    md5sum_command = none
+    sha1sum_command = none
     chunk_size = 255k
     concurrency = 64
   '';

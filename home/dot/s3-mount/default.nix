@@ -55,12 +55,14 @@ let
       --vfs-cache-mode full \
       --vfs-cache-max-size 10G \
       --vfs-cache-max-age 24h \
-      --vfs-read-chunk-size 32M \
+      --vfs-read-chunk-size 16M \
       --vfs-read-chunk-size-limit 256M \
+      --vfs-read-chunk-streams 8 \
       --vfs-read-ahead 128M \
       --vfs-write-back 5s \
       --multi-thread-streams 8 \
       --multi-thread-cutoff 16M \
+      --multi-thread-chunk-size 8M \
       --dir-cache-time 5m \
       --poll-interval 0 \
       --volname "云盘"
@@ -77,12 +79,14 @@ let
       --vfs-cache-mode full \
       --vfs-cache-max-size 10G \
       --vfs-cache-max-age 24h \
-      --vfs-read-chunk-size 32M \
+      --vfs-read-chunk-size 16M \
       --vfs-read-chunk-size-limit 256M \
+      --vfs-read-chunk-streams 8 \
       --vfs-read-ahead 128M \
       --vfs-write-back 5s \
       --multi-thread-streams 8 \
       --multi-thread-cutoff 16M \
+      --multi-thread-chunk-size 8M \
       --transfers 2 \
       --dir-cache-time 5m \
       --poll-interval 0 \

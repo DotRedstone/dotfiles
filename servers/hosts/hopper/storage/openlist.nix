@@ -7,16 +7,35 @@
 { ... }: {
   dot.services.openlist.enable = true;
 
-  services.nginx.virtualHosts."openlist.bdot.in" = {
-    serverAliases = [ "openlist-origin.bdot.in" ];
-    extraConfig = "client_max_body_size 0;";
-    locations."/" = {
-      proxyPass = "http://127.0.0.1:5244";
-      proxyWebsockets = true;
-      extraConfig = ''
-        proxy_buffering off;
-        proxy_request_buffering off;
-      '';
+  services.nginx.virtualHosts = {
+    "openlist.bdot.in" = {
+      serverAliases = [ "openlist-origin.bdot.in" ];
+      extraConfig = "client_max_body_size 0;";
+      locations."/" = {
+        proxyPass = "http://127.0.0.1:5244";
+        proxyWebsockets = true;
+        extraConfig = ''
+          proxy_buffering off;
+          proxy_request_buffering off;
+        '';
+      };
+    };
+
+    # OpenList S3 协议网关（127.0.0.1:5246），通过 Cloudflare SaaS 优选回源提供服务
+    "s3.bdot.in" = {
+      serverAliases = [ "s3-origin.bdot.in" ];
+      extraConfig = "client_max_body_size 0;";
+      locations."/" = {
+        proxyPass = "http://127.0.0.1:5246";
+        extraConfig = ''
+          proxy_http_version 1.1;
+          proxy_redirect off;
+          proxy_buffering off;
+          proxy_request_buffering off;
+          proxy_read_timeout 300s;
+          proxy_send_timeout 300s;
+        '';
+      };
     };
   };
 }

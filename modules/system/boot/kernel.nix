@@ -25,6 +25,15 @@
   boot.kernel.sysctl."net.ipv4.tcp_congestion_control" = "bbr";
   boot.kernel.sysctl."net.ipv4.tcp_fastopen" = 3;
 
+  # [Memory]
+  # 启用高优先级 zstd 内存压缩交换，减少多任务内存吃紧时落盘 swap 的卡顿；
+  # 休眠仍继续写入 hosts/warden/default.nix 指定的 32 GiB 磁盘 /swap/swapfile。
+  zramSwap = {
+    enable = true;
+    algorithm = "zstd";
+    memoryPercent = 25;
+  };
+
   # [SysRq]
   # 系统卡死时用于诊断和安全重启（曾在低电量休眠入口卡死，无日志落盘）：
   # DUMP 0x08（W 列出阻塞任务、C 触发崩溃并由 efi_pstore 保存内核日志）、

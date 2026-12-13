@@ -34,7 +34,10 @@ let
       --vfs-read-chunk-streams 8 \
       --vfs-read-ahead 32M \
       --vfs-write-back 5s \
-      --drive-chunk-size 64M \
+      --drive-chunk-size 16M \
+      --timeout 45s \
+      --contimeout 15s \
+      --low-level-retries 10 \
       --multi-thread-streams 8 \
       --multi-thread-cutoff 16M \
       --multi-thread-chunk-size 8M \
@@ -67,7 +70,7 @@ in
       root_folder_id = ${config.sops.placeholder.gdrive_root_folder_id}
       # rclone 需要非空 access_token 与过去时间 expiry 以在启动时自动用 refresh_token 换取新令牌。
       token = {"access_token":"expired","token_type":"Bearer","refresh_token":"${config.sops.placeholder.gdrive_refresh_token}","expiry":"2020-01-01T00:00:00Z"}
-      chunk_size = 64M
+      chunk_size = 16M
     '';
   };
 

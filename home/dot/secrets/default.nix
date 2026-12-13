@@ -34,6 +34,20 @@
         sopsFile = ../../../secrets/s3-mount.yaml;
       };
 
+      # Google Drive Cloud Mount
+      "gdrive_client_id" = {
+        sopsFile = ../../../secrets/gdrive-mount.yaml;
+      };
+      "gdrive_client_secret" = {
+        sopsFile = ../../../secrets/gdrive-mount.yaml;
+      };
+      "gdrive_refresh_token" = {
+        sopsFile = ../../../secrets/gdrive-mount.yaml;
+      };
+      "gdrive_root_folder_id" = {
+        sopsFile = ../../../secrets/gdrive-mount.yaml;
+      };
+
       # VPS Info
       "vps/beacon" = {};
       "vps/conduit" = {};

@@ -1,18 +1,18 @@
 # ---
-# Module: S3 Cloud Mount
-# Description: Declarative rclone FUSE mount for self-hosted S3 gateway (s3.bdot.in) with SOPS credentials
+# Module: Cloud Drive Mount
+# Description: Declarative rclone FUSE mount for native Google Drive with SOPS credentials
 # Scope: Home Manager
 # Notes:
-# - S3 凭据保存在 secrets/s3-mount.yaml，由 sops-nix 在内存 tmpfs 中渲染临时 rclone 配置，
-#   不向 Nix store 或 Git 写入明文密钥。
-# - 服务挂载到 ~/Cloud，由 KDE Solid 自动在 Dolphin 左侧「远程位置」栏显示。
-# - OpenList S3 网关经 Cloudflare NRT 双向优选直连，HTTP/1.1 多 TCP 并发配合 8M 分块。
+# - Google Drive OAuth 凭据保存在 secrets/gdrive-mount.yaml，由 sops-nix 渲染至 tmpfs，
+#   启动时复制到 $XDG_RUNTIME_DIR 供 rclone 在内存中刷新短期 access_token，不写入磁盘或 Nix store。
+# - 服务挂载到 ~/Cloud，由 KDE Solid 自动在 Dolphin 左侧「远程位置」栏显示，并原生上报真实 10 TiB 容量。
+# - 开启仅监听回环 127.0.0.1:5572 的 RC API，供同目录 progress-notifier.nix 推送桌面上传进度条通知。
 # ---
 
 { config, pkgs, ... }:
 let
   mountPoint = "${config.home.homeDirectory}/Cloud";
-  s3Conf = config.sops.templates."rclone-s3.conf".path;
+  gdriveTemplate = config.sops.templates."rclone-gdrive.conf".path;
 
   mountScript = pkgs.writeShellScript "rclone-s3-mount-start" ''
     set -eu
@@ -20,8 +20,12 @@ let
     /run/wrappers/bin/fusermount3 -uz "${mountPoint}" 2>/dev/null || true
     mkdir -p "${mountPoint}"
 
-    exec ${pkgs.rclone}/bin/rclone mount gd-s3:gd "${mountPoint}" \
-      --config "${s3Conf}" \
+    runtimeDir="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    runtimeConf="''${runtimeDir}/rclone-gdrive.conf"
+    ${pkgs.coreutils}/bin/install -m 0600 "${gdriveTemplate}" "''${runtimeConf}"
+
+    exec ${pkgs.rclone}/bin/rclone mount gd: "${mountPoint}" \
+      --config "''${runtimeConf}" \
       --vfs-cache-mode full \
       --vfs-cache-max-size 10G \
       --vfs-cache-max-age 24h \
@@ -30,12 +34,13 @@ let
       --vfs-read-chunk-streams 8 \
       --vfs-read-ahead 32M \
       --vfs-write-back 5s \
+      --drive-chunk-size 64M \
       --multi-thread-streams 8 \
       --multi-thread-cutoff 16M \
       --multi-thread-chunk-size 8M \
-      --transfers 2 \
+      --transfers 4 \
       --dir-cache-time 5m \
-      --poll-interval 0 \
+      --poll-interval 1m \
       --rc \
       --rc-addr 127.0.0.1:5572 \
       --rc-no-auth \
@@ -51,30 +56,24 @@ in
     pkgs.rclone
   ];
 
-  sops.templates."rclone-s3.conf" = {
+  sops.templates."rclone-gdrive.conf" = {
     mode = "0400";
     content = ''
-      [gd-s3]
-      type = s3
-      provider = Other
-      access_key_id = ${config.sops.placeholder.s3_access_key_id}
-      secret_access_key = ${config.sops.placeholder.s3_secret_access_key}
-      region = us-east-1
-      endpoint = https://s3.bdot.in
-      force_path_style = true
-      sign_accept_encoding = false
-      disable_http2 = true
-      chunk_size = 16M
-      upload_cutoff = 16M
-      upload_concurrency = 4
-      no_check_bucket = true
-      list_version = 2
+      [gd]
+      type = drive
+      scope = drive
+      client_id = ${config.sops.placeholder.gdrive_client_id}
+      client_secret = ${config.sops.placeholder.gdrive_client_secret}
+      root_folder_id = ${config.sops.placeholder.gdrive_root_folder_id}
+      # rclone 需要非空 access_token 与过去时间 expiry 以在启动时自动用 refresh_token 换取新令牌。
+      token = {"access_token":"expired","token_type":"Bearer","refresh_token":"${config.sops.placeholder.gdrive_refresh_token}","expiry":"2020-01-01T00:00:00Z"}
+      chunk_size = 64M
     '';
   };
 
   systemd.user.services.rclone-s3-mount = {
     Unit = {
-      Description = "Mount self-hosted S3 cloud storage (s3.bdot.in) at ~/Cloud";
+      Description = "Mount Google Drive natively at ~/Cloud";
       After = [
         "network-online.target"
         "sops-nix.service"

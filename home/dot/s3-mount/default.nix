@@ -36,10 +36,17 @@ let
       --transfers 2 \
       --dir-cache-time 5m \
       --poll-interval 0 \
+      --rc \
+      --rc-addr 127.0.0.1:5572 \
+      --rc-no-auth \
       --volname "云盘"
   '';
 in
 {
+  imports = [
+    ./progress-notifier.nix
+  ];
+
   home.packages = [
     pkgs.rclone
   ];

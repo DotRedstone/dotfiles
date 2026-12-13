@@ -11,7 +11,11 @@
 详细部署、回滚和路由器优选 IP 上传方法见
 [edge-worker/README.md](./edge-worker/README.md)。
 
-## OpenList S3
+## Google Drive S3 网关
+
+Hopper 上的 [rclone S3](../hosts/hopper/storage/rclone-s3.nix) 通过 `combine` 将
+Google Drive 根目录映射为 `gd` 桶，沿用原 S3 签名密钥和域名。OpenList 网页端
+仍使用独立的 `5244` 上游。以下 Cloudflare 规则名称保留原名。
 
 `s3.bdot.in` 通过 `bdot.in` 区域的 Cloudflare for SaaS（回源 `sg-origin.bdot.in`）提供
 全设备直连入口，DNS 记录为 `CNAME s3.bdot.in -> s3-cf.bdot.in`（`proxied=false`，TTL 60s），
@@ -24,3 +28,20 @@ CNAME 改回 `cdn.bdot.in`。
 的 `HEAD` 请求转换为 `GET` 回源，导致已签名的 S3 请求验签失败。
 [Hopper 的 S3 反代](../hosts/hopper/storage/openlist.nix)关闭响应压缩并启用上游
 `keepalive`，以保留客户端校验对象大小所需的 `Content-Length` 并提升并发分片吞吐。
+
+### 回写与回退
+
+[网关](../modules/services/rclone-s3.nix)仅在回环地址提供 S3 和 RC 管理接口。
+S3 完成响应表示写入本地缓存成功，Google Drive 回写可能仍在排队。
+`/var/cache/rclone-s3` 不在 Hopper 的 Restic 备份路径中，缓存容量限制为软上限。
+维护或回滚前暂停客户端写入，在 Hopper 上确认 `uploadsQueued`、
+`uploadsInProgress`、`erroredFiles` 均为零，并核对 Drive 上的关键对象。
+如有积压，保留缓存并排查磁盘空间和 Drive 连通性。
+
+```bash
+sudo curl -fsS -K /run/rclone-s3/rc.curl -X POST http://127.0.0.1:5573/vfs/stats
+df -h /var/cache/rclone-s3
+```
+
+若前一代仍使用 OpenList S3，可在上述检查完成后执行
+`sudo nixos-rebuild switch --rollback` 恢复原上游，无需修改 DNS。

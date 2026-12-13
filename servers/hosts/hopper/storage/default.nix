@@ -1,13 +1,13 @@
 # ---
 # Module: Hopper Storage Switchboard
-# Description: Unified entry point for OpenList, RustFS, and Rclone SFTP storage services
+# Description: 组装 OpenList、RustFS 和 rclone S3 存储服务
 # Scope: Host
 # ---
 
 { ... }: {
   imports = [
     ./openlist.nix
-    ./rclone-sftp.nix
+    ./rclone-s3.nix
     ./rustfs.nix
   ];
 }

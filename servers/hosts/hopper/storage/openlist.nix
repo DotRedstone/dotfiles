@@ -4,12 +4,12 @@
 # Scope: Host
 # ---
 
-{ ... }: {
+{ config, ... }: {
   dot.services.openlist.enable = true;
 
-  # 复用 Nginx 到 OpenList S3 网关的长连接，减少多线程分片下载与分片上传的本地握手开销。
-  services.nginx.upstreams.openlist_s3 = {
-    servers."127.0.0.1:5246" = { };
+  # 复用分片请求的上游连接，网页端仍使用 OpenList。
+  services.nginx.upstreams.rclone_s3 = {
+    servers."127.0.0.1:${toString config.dot.services.rcloneS3.port}" = { };
     extraConfig = ''
       keepalive 32;
       keepalive_requests 10000;
@@ -31,7 +31,6 @@
       };
     };
 
-    # OpenList S3 协议网关（127.0.0.1:5246），通过 Cloudflare SaaS 优选回源提供服务
     "s3.bdot.in" = {
       serverAliases = [ "s3-origin.bdot.in" ];
       extraConfig = ''
@@ -43,7 +42,7 @@
         add_header Cache-Control "no-transform" always;
       '';
       locations."/" = {
-        proxyPass = "http://openlist_s3";
+        proxyPass = "http://rclone_s3";
         extraConfig = ''
           proxy_http_version 1.1;
           proxy_set_header Connection "";

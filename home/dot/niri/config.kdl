@@ -340,3 +340,13 @@ layer-rule {
         saturation 1.1
     }
 }
+
+// [Switch Events]
+switch-events {
+    lid-close {
+        spawn "niri" "msg" "action" "power-off-monitors";
+    }
+    lid-open {
+        spawn "niri" "msg" "action" "power-on-monitors";
+    }
+}

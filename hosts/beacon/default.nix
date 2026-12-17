@@ -15,8 +15,8 @@
 
   nixpkgs.hostPlatform = "aarch64-darwin";
 
-  system.primaryUser = "agent";
-  users.users.agent.home = "/Users/agent";
+  system.primaryUser = "dot";
+  users.users.dot.home = "/Users/dot";
 
   nix.settings = {
     experimental-features = [ "nix-command" "flakes" ];

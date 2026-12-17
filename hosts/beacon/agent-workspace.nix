@@ -50,8 +50,8 @@ in
       ProgramArguments = [ "${ovis}/bin/ovis-server" "plugin" "start" ];
       EnvironmentVariables = {
         PATH = "${pkgs.herdr-core}/bin:${pkgs.git}/bin:${pkgs.openssh}/bin:/usr/bin:/bin";
-        HERDR_PLUGIN_CONFIG_DIR = "/Users/agent/.config/ovis";
-        HERDR_PLUGIN_STATE_DIR = "/Users/agent/.local/state/ovis";
+        HERDR_PLUGIN_CONFIG_DIR = "/Users/dot/.config/ovis";
+        HERDR_PLUGIN_STATE_DIR = "/Users/dot/.local/state/ovis";
         OVIS_RUNTIME = "herdr-core";
         OVIS_HC_BIN = "${pkgs.herdr-core}/bin/hc";
         HOST = "127.0.0.1";

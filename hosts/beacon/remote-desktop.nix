@@ -12,7 +12,7 @@
 {
   homebrew = {
     enable = true;
-    user = "agent";
+    user = "dot";
     casks = [ "rustdesk" ];
     onActivation.cleanup = "none";
   };

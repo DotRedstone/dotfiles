@@ -1,6 +1,6 @@
 # ---
 # Module: Beacon Home Entry
-# Description: 组装 agent 用户的命令行、开发环境与 Agent 工作区
+# Description: 组装 dot 用户的命令行、开发环境与 Agent 工作区
 # Scope: Home Manager
 # ---
 
@@ -13,8 +13,8 @@
   ];
 
   # [Home State]
-  home.username = "agent";
-  home.homeDirectory = "/Users/agent";
+  home.username = "dot";
+  home.homeDirectory = "/Users/dot";
   home.stateVersion = "24.11";
 
   # [CLI Packages]

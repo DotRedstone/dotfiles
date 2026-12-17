@@ -1,7 +1,7 @@
 # Beacon（Mac mini）配置
 
 本目录是根 Flake 的 `darwinConfigurations.beacon`，面向 Apple Silicon Mac mini
-上的现有 `agent` 用户。配置使用 `nix-darwin` 和 Home Manager；`beacon` 是 Flake
+上的现有 `dot` 用户。配置使用 `nix-darwin` 和 Home Manager；`beacon` 是 Flake
 输出名，不要求修改 macOS 当前主机名。
 
 ## 当前接管范围

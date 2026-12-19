@@ -66,6 +66,8 @@
       ];
     };
 
+    packages.${system}.warden-ui = nixpkgs.legacyPackages.${system}.callPackage ./home/dot/desktop-shells/warden/ui.nix { };
+
     # [Home - hms]
     homeConfigurations."dot@warden" = home-manager.lib.homeManagerConfiguration {
       pkgs = import nixpkgs {

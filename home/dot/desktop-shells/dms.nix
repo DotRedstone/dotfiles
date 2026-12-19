@@ -7,7 +7,7 @@
 # - Enabled by default via Install.WantedBy for graphical-session.target.
 # - Switch between shells at runtime via `desktop-shell <dms|clavis>`.
 
-{ pkgs, lib, config, ... }:
+{ pkgs, lib, config, inputs, ... }:
 let
   homeDir = config.home.homeDirectory;
 
@@ -46,19 +46,7 @@ let
   mkQtPluginPath = qtPkgs:
     lib.concatStringsSep ":" (map (o: "${o}/${pkgs.qt6.qtbase.qtPluginPrefix}") qtPkgs);
 
-  dmsRootSrc = pkgs.fetchFromGitHub {
-    owner = "duxlabs-dev";
-    repo = "dux-shell";
-    rev = "9f39bde26340fbe1972b58a4e35ccf66cb4bd2d9";
-    hash = "sha256-w2BtCMDjDjAmAKa831CsrPE/pYC0mAQDmor419YimKM=";
-  };
-
-  dankQmlCommon = pkgs.fetchFromGitHub {
-    owner = "duxlabs-dev";
-    repo = "dux-qml-common";
-    rev = "be3e16ca62866a749b34cfefe1aaed81cfe21e94";
-    hash = "sha256-A266EMSFs169/cqH+9elzMX/6N+ycuEBXFw4qXdTD7k=";
-  };
+  wardenUi = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.warden-ui;
 
   dmsQtPackages = with pkgs.kdePackages; [
     kirigami.unwrapped
@@ -85,12 +73,10 @@ let
     pkgs.brightnessctl
   ];
 
-  dmsNotificationPatch = pkgs.writeText "dms-patch-notifications.py" (builtins.readFile ./dms-patch-notifications.py);
-
-  dms-shell = (pkgs.buildGoModule.override { go = pkgs.go_1_27; }) {
-    pname = "dms-shell";
-    version = "2.0.0-git-9f39bde";
-    src = "${dmsRootSrc}/core";
+  dmsCore = (pkgs.buildGoModule.override { go = pkgs.go_1_27; }) {
+    pname = "dms-core";
+    inherit (wardenUi) version;
+    src = "${wardenUi.dmsRootSrc}/core";
     vendorHash = "sha256-TZVq/BHFu6brw8MMdGDZWUiZUxtjNjKRKxR8SSV7W50=";
 
     postPatch = ''
@@ -102,38 +88,13 @@ let
     ldflags = [
       "-s"
       "-w"
-      "-X 'main.Version=2.0.0-git-9f39bde'"
+      "-X 'main.Version=${wardenUi.version}'"
     ];
+  };
 
-    nativeBuildInputs = [
-      pkgs.makeWrapper
-      pkgs.python3
-    ];
-
-    postInstall = ''
-      mkdir -p $out/share/quickshell/dms
-      tar -C ${dmsRootSrc}/quickshell --mode=u+w --exclude-from=${dmsRootSrc}/scripts/shell-test-excludes.txt -cf - . \
-        | tar -C $out/share/quickshell/dms -xf -
-
-      rm -f $out/share/quickshell/dms/DCommon
-      tar -C ${dankQmlCommon} --mode=u+w --exclude-from=${dmsRootSrc}/scripts/shell-test-excludes.txt -cf - DCommon \
-        | tar -C $out/share/quickshell/dms -xf -
-
-      python3 ${dmsNotificationPatch} "$out/share/quickshell/dms"
-      ${pkgs.gnupatch}/bin/patch --batch --fuzz=0 -p1 -d "$out/share/quickshell/dms" < ${./warden/expressive.patch}
-
-      echo "2.0.0-git-9f39bde" > $out/share/quickshell/dms/VERSION
-
-      wrapProgram $out/bin/dms \
-        --add-flags "-c $out/share/quickshell/dms" \
-        --run 'export DMS_ORIG_NIXPKGS_QT6_QML_IMPORT_PATH="''${NIXPKGS_QT6_QML_IMPORT_PATH:-}"' \
-        --run 'export DMS_ORIG_QT_PLUGIN_PATH="''${QT_PLUGIN_PATH:-}"' \
-        --prefix PATH : "${lib.makeBinPath dmsRuntimeBins}" \
-        --prefix NIXPKGS_QT6_QML_IMPORT_PATH : "${mkQmlImportPath dmsQtPackages}" \
-        --prefix QML2_IMPORT_PATH : "${mkQmlImportPath dmsQtPackages}" \
-        --prefix QT_PLUGIN_PATH : "${mkQtPluginPath dmsQtPackages}"
-    '';
-
+  # 仅重新打包界面和入口脚本，修改组件无需重新编译 Go 核心。
+  dms-shell = pkgs.runCommand "dms-shell-${wardenUi.version}" {
+    nativeBuildInputs = [ pkgs.makeWrapper ];
     meta = {
       description = "Dux Modular Shell (DMS 2) for Wayland compositors";
       homepage = "https://duxlabs.dev";
@@ -141,7 +102,18 @@ let
       mainProgram = "dms";
       platforms = lib.platforms.linux;
     };
-  };
+  } ''
+    mkdir -p "$out/bin" "$out/share/quickshell"
+    ln -s ${wardenUi}/share/quickshell/dms "$out/share/quickshell/dms"
+    makeWrapper ${dmsCore}/bin/dms "$out/bin/dms" \
+      --add-flags "-c $out/share/quickshell/dms" \
+      --run 'export DMS_ORIG_NIXPKGS_QT6_QML_IMPORT_PATH="''${NIXPKGS_QT6_QML_IMPORT_PATH:-}"' \
+      --run 'export DMS_ORIG_QT_PLUGIN_PATH="''${QT_PLUGIN_PATH:-}"' \
+      --prefix PATH : "${lib.makeBinPath dmsRuntimeBins}" \
+      --prefix NIXPKGS_QT6_QML_IMPORT_PATH : "${mkQmlImportPath dmsQtPackages}" \
+      --prefix QML2_IMPORT_PATH : "${mkQmlImportPath dmsQtPackages}" \
+      --prefix QT_PLUGIN_PATH : "${mkQtPluginPath dmsQtPackages}"
+  '';
 
   dmsLauncher = pkgs.writeShellScript "dms-launcher" ''
     # 从 systemd credential 读入 DeepSeek API key，仅注入给 dms 外壳及其插件，

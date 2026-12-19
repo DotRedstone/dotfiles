@@ -1,0 +1,56 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+
+// 只从 Theme 的基础色和用户偏好派生。不要回读由此文件接管的属性。
+QtObject {
+    required property var palette
+
+    // 与合成器和 DMS 的固定圆角、圆角强度设置一致。
+    function corner(dp) {
+        return palette.fixedRadius >= 0 ? palette.fixedRadius : Math.round(dp * palette.shapeScale);
+    }
+
+    function buttonRadius(width, height, size, pressed, round) {
+        const limit = Math.max(0, Math.min(width, height) / 2);
+        if (pressed && palette.shapeMorph)
+            return Math.min(limit, corner(size <= 40 ? 10 : size <= 56 ? 14 : 18));
+        if (round && palette.pillControls)
+            return palette.fullRadius(width, height);
+        return Math.min(limit, corner(size <= 40 ? 14 : size <= 56 ? 18 : 24));
+    }
+
+    // 内外轮廓分开，避免分组列表的每一行都变成独立胶囊。
+    readonly property real cornerRadiusM: corner(16)
+    readonly property real cornerRadiusL: corner(20)
+    readonly property real cornerRadiusLIncreased: corner(24)
+    readonly property real windowRadius: corner(28)
+    readonly property real groupedListOuterRadius: corner(22)
+    readonly property real groupedListInnerRadius: Math.min(corner(6), Math.round(6 * palette.shapeScale))
+    readonly property real cardRadius: corner(24)
+    readonly property real fieldRadius: corner(16)
+    readonly property real menuItemRadius: corner(14)
+    readonly property real chipRadius: corner(12)
+    readonly property real tooltipRadius: corner(10)
+    readonly property real switchRestRadius: corner(12)
+
+    // 选中项和轨道各自使用成对的莫奈容器色与前景色。
+    readonly property color hostSurface: palette.surfaceContainerLow
+    readonly property color fieldSurface: palette.chipSurface
+    readonly property color selectedContainer: palette.primaryContainer
+    readonly property color selectedText: palette.onPrimaryContainer
+    readonly property real stateLayerHover: 0.08
+    readonly property real stateLayerFocus: 0.12
+    readonly property real stateLayerPressed: 0.12
+    readonly property real stateLayerDrag: 0.16
+
+    // 不改变控件的命中区域，兼容插件给出的固定高度。
+    readonly property real sliderHandleWidth: 6
+    readonly property real sliderHandleWidthPressed: 4
+    readonly property real sliderHandleGap: 5
+    readonly property real sliderTrackHeight: 20
+    readonly property real switchThumbUnselected: 18
+    readonly property real switchOutlineWidth: 1
+    readonly property int fontWeightMedium: palette.shiftedFontWeight(Font.DemiBold)
+    readonly property int iconWeight: 450
+    readonly property int filledIconWeight: 550
+}

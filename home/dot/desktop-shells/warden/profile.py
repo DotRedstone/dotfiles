@@ -52,10 +52,11 @@ def create_profile(directory, target):
         if (bar.get("enabled", True) and bar.get("position", 0) == 0
                 and not bar.get("island") and not bar.get("dot")):
             customize_bar(bar, profile["barConfigs"][0])
+            profile["barConfigs"] = bars
             break
     else:
-        raise ValueError("No enabled top bar found, keeping existing DMS settings")
-    profile["barConfigs"] = bars
+        # 侧栏、底栏和独立岛只应用公共样式，不创建或替换用户的栏位。
+        del profile["barConfigs"], profile["frameEnabled"]
     for tile in settings.get("controlCenterWidgets", []):
         if isinstance(tile, dict) and widget_id(tile).startswith(("plugin_", "builtin_")):
             # 由 DMS 在新布局下方为插件重新分配位置。

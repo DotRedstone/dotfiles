@@ -38,6 +38,9 @@ jobs:
       - name: Build Warden UI and test both plugin APIs
         run: |
           ui=$(nix build --no-write-lock-file --no-link --print-out-paths .#warden-ui)
+          # 即使使用 offscreen 平台，QtGui 也会在导入时链接 EGL 和 XKB。
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1
           python3 -m venv "$RUNNER_TEMP/warden-qt"
           "$RUNNER_TEMP/warden-qt/bin/python" -m pip install --only-binary=:all: PySide6-Essentials==6.10.2
           "$RUNNER_TEMP/warden-qt/bin/python" scripts/test-warden-ui.py "$ui"

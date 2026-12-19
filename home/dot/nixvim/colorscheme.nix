@@ -13,39 +13,32 @@
         local palette_path = vim.fn.expand("~/.cache/nvim_colors.lua")
         if vim.fn.filereadable(palette_path) == 1 then
           local ok, palette = pcall(dofile, palette_path)
-          if ok and type(palette) == "table" then
+          if ok and type(palette) == "table" and type(palette.base) == "string"
+              and palette.base:match("^#%x%x%x%x%x%x$") then
             return palette
           end
         end
         return {}
       end
 
-      local function detect_system_theme()
-        local theme_file = vim.fn.expand("~/.local/state/quickshell/user/generated/colors.json")
-        if vim.fn.filereadable(theme_file) ~= 1 then
-          return false
+      -- DMS 与 Noctalia 都会更新这份调色板，背景色与高亮必须来自同一次渲染。
+      local function background_for(base)
+        if not base then
+          return "dark"
         end
-
-        local ok, decoded = pcall(vim.json.decode, table.concat(vim.fn.readfile(theme_file), "\n"))
-        if not ok or type(decoded) ~= "table" or type(decoded.background) ~= "string" then
-          return false
-        end
-
-        local hex = decoded.background:gsub("#", "")
-        if #hex < 6 then
-          return false
-        end
-
-        local r = tonumber(hex:sub(1, 2), 16) or 0
-        local g = tonumber(hex:sub(3, 4), 16) or 0
-        local b = tonumber(hex:sub(5, 6), 16) or 0
-        local brightness = (r * 299 + g * 587 + b * 114) / 1000
-        vim.o.background = brightness > 128 and "light" or "dark"
-        return true
+        local r = tonumber(base:sub(2, 3), 16)
+        local g = tonumber(base:sub(4, 5), 16)
+        local b = tonumber(base:sub(6, 7), 16)
+        return (r * 299 + g * 587 + b * 114) > 128000 and "light" or "dark"
       end
 
+      local applied_palette
       _G.apply_noctalia_catppuccin = function()
         local custom_palette = read_noctalia_palette()
+        if applied_palette and (not custom_palette.base or vim.deep_equal(custom_palette, applied_palette)) then
+          return
+        end
+        applied_palette = vim.deepcopy(custom_palette)
 
         require("catppuccin").setup({
           background = {
@@ -148,9 +141,7 @@
           end,
         })
 
-        if not detect_system_theme() then
-          vim.o.background = "dark"
-        end
+        vim.o.background = background_for(custom_palette.base)
 
         vim.cmd.colorscheme(vim.o.background == "light" and "catppuccin-latte" or "catppuccin-mocha")
 
@@ -184,12 +175,14 @@
 
     extraConfigLuaPost = ''
       local noctalia_theme_group = vim.api.nvim_create_augroup("dot_noctalia_theme", { clear = true })
+      -- Matugen 在编辑器外部写文件，BufWritePost 单独使用收不到这类更新。
+      vim.api.nvim_create_autocmd("FocusGained", {
+        group = noctalia_theme_group,
+        callback = function() _G.apply_noctalia_catppuccin() end,
+      })
       vim.api.nvim_create_autocmd("BufWritePost", {
         group = noctalia_theme_group,
-        pattern = {
-          vim.fn.expand("~/.cache/nvim_colors.lua"),
-          vim.fn.expand("~/.local/state/quickshell/user/generated/colors.json"),
-        },
+        pattern = vim.fn.expand("~/.cache/nvim_colors.lua"),
         callback = function() _G.apply_noctalia_catppuccin() end,
       })
     '';

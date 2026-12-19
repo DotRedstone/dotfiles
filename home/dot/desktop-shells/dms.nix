@@ -11,6 +11,10 @@
 let
   homeDir = config.home.homeDirectory;
 
+  wardenMd3 = pkgs.writeShellScriptBin "warden-md3" ''
+    exec ${pkgs.python3}/bin/python3 ${./warden}/profile.py "$@"
+  '';
+
   dmsPrepareBindings = pkgs.writeShellScript "dms-prepare-bindings" ''
     set -eu
     PATH="${lib.makeBinPath [ pkgs.coreutils pkgs.diffutils ]}" \
@@ -116,6 +120,7 @@ let
         | tar -C $out/share/quickshell/dms -xf -
 
       python3 ${dmsNotificationPatch} "$out/share/quickshell/dms"
+      ${pkgs.gnupatch}/bin/patch --batch --fuzz=0 -p1 -d "$out/share/quickshell/dms" < ${./warden/expressive.patch}
 
       echo "2.0.0-git-9f39bde" > $out/share/quickshell/dms/VERSION
 
@@ -149,6 +154,7 @@ in
   # [Packages]
   home.packages = [
     dms-shell
+    wardenMd3
     pkgs.quickshell
   ];
 
@@ -170,7 +176,10 @@ in
       Environment = [ "QS_DISABLE_CRASH_HANDLER=1" ];
       # 仅把 DeepSeek API key 以 credential 形式注入给 dms，不再全局广播。
       LoadCredential = "deepseek_api_key:${config.sops.secrets."deepseek_api_key".path}";
-      ExecStartPre = "${dmsPrepareBindings}";
+      ExecStartPre = [
+        "${dmsPrepareBindings}"
+        "-${wardenMd3}/bin/warden-md3 init"
+      ];
       ExecStart = "${dmsLauncher}";
       ExecStartPost = [ "${dmsTraySync}" ];
       Restart = "on-failure";

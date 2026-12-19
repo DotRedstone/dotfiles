@@ -1,0 +1,182 @@
+--- a/Modules/DBar/BarSection.qml
++++ b/Modules/DBar/BarSection.qml
+@@ -13,6 +13,20 @@
+     property var surfaceContext: barContent?.surfaceContext ?? null
+     property var widgetsModel: barContent?.[section + "WidgetsModel"] ?? null
+     property var components: barContent?.allComponents ?? null
++    // 两侧分区随内容收缩，中间分区占满顶栏，需单独取实际内容范围。
++    property real islandStart: 0
++    property real islandExtent: implicitWidth
++    Rectangle {
++        visible: root.barConfig?.wardenIslands === true && !root.isVertical && width > 0
++        z: -1
++        x: root.islandStart
++        width: root.islandExtent
++        height: root.barThickness
++        anchors.verticalCenter: parent.verticalCenter
++        radius: height / 2
++        color: Theme.withAlpha(Theme.hostSurface, 0.97)
++    }
++
+     property bool noBackground: barConfig?.noBackground ?? false
+     required property var axis
+     property string section: "center"
+--- a/Modules/DBar/CenterSection.qml
++++ b/Modules/DBar/CenterSection.qml
+@@ -13,6 +13,8 @@
+     property real contentStart: 0
+     property real contentSize: 0
+     readonly property var bounds: barContent?.centerBounds ?? null
++    islandStart: contentStart
++    islandExtent: contentSize
+     entryRepeater: centerRepeater
+     onLayoutRequested: layoutTimer.restart()
+
+--- a/Modules/DBar/Widgets/LauncherButton.qml
++++ b/Modules/DBar/Widgets/LauncherButton.qml
+@@ -1,5 +1,6 @@
+ import QtQuick
+ import qs.Common
++import qs.DCommon.Widgets as Material
+ import qs.Modules.Plugins
+ import qs.Services
+ import qs.Widgets
+@@ -20,7 +21,27 @@
+             implicitWidth: root.contentThickness
+             implicitHeight: root.contentThickness
+
++            Material.DMaterialShape {
++                id: blossom
++                anchors.centerIn: parent
++                visible: root.barConfig?.wardenIslands === true
++                width: logo.size
++                height: width
++                shape: "cookie12"
++                color: Theme.primary
++
++                Rectangle {
++                    anchors.centerIn: parent
++                    width: parent.width * 0.32
++                    height: width
++                    radius: width / 2
++                    color: Theme.hostSurface
++                }
++            }
++
+             LauncherLogo {
++                id: logo
++                visible: !blossom.visible
+                 anchors.centerIn: parent
+                 mode: root.opt("launcherLogoMode")
+                 size: Theme.barIconSize(root.barThickness, root.opt("launcherLogoSizeOffset"), root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
+--- a/Modules/ControlCenter/Widgets/CcTile.qml
++++ b/Modules/ControlCenter/Widgets/CcTile.qml
+@@ -79,13 +79,16 @@
+     readonly property bool tall: height >= CcMetrics.gridRowUnit * 2
+     readonly property bool hasIconBox: (showExpand || opensPage || expanded) && !compact
+     readonly property bool showsActive: active && interactive
++    readonly property bool wardenTile: widgetData?.wardenTile === true && !compact && !small && !bare && !tall
+     readonly property real restRadius: {
++        if (wardenTile)
++            return Math.min(width / 2, bodyHeight / 2, showsActive ? bodyHeight / 2 : Theme.cornerRadiusL);
+         if (showsActive && Theme.shapeMorph)
+             return Math.min(CcMetrics.tileActiveRadius, width / 2, bodyHeight / 2);
+         return tall ? Math.min(CcMetrics.tallTileRadius, width / 2, height / 2) : CcMetrics.pillRadius(width, bodyHeight);
+     }
+     property bool acceptsInput: interactive && enabled
+-    readonly property bool bodyActive: showsActive && !hasIconBox && !bare
++    readonly property bool bodyActive: showsActive && (wardenTile || !hasIconBox) && !bare
+     readonly property color bodyColor: {
+         if (bare)
+             return "transparent";
+--- a/Modules/DDash/Overview/MediaOverviewCard.qml
++++ b/Modules/DDash/Overview/MediaOverviewCard.qml
+@@ -22,7 +22,8 @@
+     readonly property bool compact: height < DashMetrics.heightForRows(2)
+     readonly property bool narrow: width - pad * 2 < DashMetrics.overviewTransportWidth
+     readonly property bool tiny: compact && width - pad * 2 < DashMetrics.overviewTransportWidth + Theme.iconButtonSize
+-    readonly property bool showArtwork: !compact && !narrow && height >= DashMetrics.heightForRows(3)
++    property real artworkMinHeight: DashMetrics.heightForRows(3)
++    readonly property bool showArtwork: !compact && !narrow && height >= artworkMinHeight
+     readonly property string titleText: MprisController.stableTitle || I18n.tr("Unknown Track")
+     readonly property string artistText: MprisController.stableArtist || I18n.tr("Unknown Artist")
+     readonly property string artUrl: TrackArtService.resolvedArtUrl
+--- a/Modules/ControlCenter/Models/WidgetModel.qml
++++ b/Modules/ControlCenter/Models/WidgetModel.qml
+@@ -2,6 +2,7 @@
+
+ import QtQuick
+ import qs.Common
++import qs.Modules.DDash.Overview as Overview
+ import qs.Services
+ import qs.Modules.ControlCenter
+ import qs.Modules.ControlCenter.BuiltinPlugins
+@@ -137,11 +138,39 @@
+         BrightnessSliderRow {}
+     }
+
++    readonly property Component wardenMediaTile: Component {
++        Item {
++            id: mediaHost
++
++            // 由 CcTileLoader 绑定网格属性，播放控制和封面沿用仪表盘的媒体卡片。
++            property var widgetData: ({})
++            property var widgetDef: null
++            property var host: null
++            property bool live: false
++            property bool interactive: true
++            property real columns: 8
++            property real rows: 4
++            property bool compact: false
++            readonly property real bodyRadius: card.restRadius
++
++            Overview.MediaOverviewCard {
++                id: card
++                anchors.fill: parent
++                live: mediaHost.live
++                interactive: mediaHost.interactive
++                clickable: false
++                artworkMinHeight: 0
++            }
++        }
++    }
++
+     function componentForWidget(widgetData) {
+         const id = widgetData.id || "";
+         if (id.startsWith("builtin_") || id.startsWith("plugin_"))
+             return pluginTile;
+         switch (id) {
++        case "wardenMedia":
++            return wardenMediaTile;
+         case "wifi":
+             return networkTile;
+         case "bluetooth":
+@@ -200,6 +229,15 @@
+
+     readonly property var baseWidgetDefinitions: [
+         {
++            "id": "wardenMedia",
++            "text": I18n.tr("Media"),
++            "description": "",
++            "icon": "music_note",
++            "type": "info",
++            "category": "system",
++            "enabled": true
++        },
++        {
+             "id": "user",
+             "text": I18n.tr("User"),
+             "description": I18n.tr("Profile"),
+--- a/Modules/ControlCenter/utils/widgets.js
++++ b/Modules/ControlCenter/utils/widgets.js
+@@ -108,6 +108,10 @@
+         "maxH": rows,
+         "step": ControlCenter.CcMetrics.gridStep
+     };
++    if (widget?.id === "wardenMedia") {
++        spec.w = Math.min(8, columns);
++        spec.h = 4;
++    }
+     if (widget?.id === "user")
+         spec.w = (Number.isFinite(columns) ? columns : ControlCenter.CcMetrics.defaultColumns) - ACTION_IDS.length;
+     if (BUTTON_IDS.includes(widget?.id))

@@ -1,0 +1,112 @@
+{
+  "currentThemeName": "dynamic",
+  "currentThemeCategory": "dynamic",
+  "matugenSeedColor": "",
+  "runDmsMatugenTemplates": true,
+  "runUserMatugenTemplates": true,
+  "generateThemeAtStartup": true,
+  "interfaceStyle": "expressive",
+  "m3ElevationEnabled": true,
+  "controlCenterTileColorMode": "primary",
+  "buttonColorMode": "primary",
+  "widgetColorMode": "default",
+  "hostSurfaceColor": "default",
+  "chipSurfaceColor": "default",
+  "cardSurfaceColor": "default",
+  "widgetBackgroundColor": "default",
+  "frameEnabled": false,
+  "dashOptions": {
+    "media": {"albumArtAccent": false, "albumArtBackdrop": false}
+  },
+  "controlCenterColumns": 8,
+  "controlCenterWidgets": [
+    {"id": "user", "enabled": true, "w": 6, "h": 1, "shape": "cookie12"},
+    {"id": "settings", "enabled": true, "w": 1, "h": 1, "small": true},
+    {"id": "power", "enabled": true, "w": 1, "h": 1, "small": true},
+    {"id": "wifi", "enabled": true, "w": 4, "h": 1, "wardenTile": true},
+    {"id": "bluetooth", "enabled": true, "w": 4, "h": 1, "wardenTile": true},
+    {"id": "doNotDisturb", "enabled": true, "w": 4, "h": 1, "wardenTile": true},
+    {"id": "nightMode", "enabled": true, "w": 4, "h": 1, "wardenTile": true},
+    {"id": "brightnessSlider", "enabled": true, "w": 8, "h": 1, "small": true},
+    {"id": "volumeSlider", "enabled": true, "w": 8, "h": 1, "small": true},
+    {"id": "wardenMedia", "enabled": true, "w": 8, "h": 4},
+    {"id": "darkMode", "enabled": true, "w": 2, "h": 1},
+    {"id": "idleInhibitor", "enabled": true, "w": 2, "h": 1},
+    {"id": "lock", "enabled": true, "w": 2, "h": 1},
+    {"id": "edit", "enabled": true, "w": 2, "h": 1}
+  ],
+  "barConfigs": [
+    {
+      "position": 0,
+      "barLengthMode": "full",
+      "spacing": 8,
+      "barLengthPadding": 10,
+      "innerPadding": 4,
+      "attachToScreenEdge": false,
+      "squareCorners": false,
+      "followInterfaceStyle": false,
+      "transparency": 0,
+      "noBackground": false,
+      "widgetOutlineEnabled": false,
+      "widgetStyle": "pills",
+      "widgetFollowInterfaceStyle": false,
+      "widgetTransparency": 0,
+      "widgetPadding": 8,
+      "barInsetPadding": 6,
+      "leftWidgets": [
+        "launcherButton",
+        {
+          "id": "workspaceSwitcher",
+          "enabled": true,
+          "workspaceIndicatorStyle": "pills",
+          "showWorkspaceIndex": false,
+          "showWorkspaceApps": false
+        },
+        {
+          "id": "focusedWindow",
+          "enabled": true,
+          "focusedWindowCompactMode": true,
+          "focusedWindowShowIcon": true
+        }
+      ],
+      "centerWidgets": [
+        {
+          "id": "clock",
+          "enabled": true,
+          "clockCompactMode": false,
+          "clockDateOrder": "dateFirst"
+        },
+        "weather"
+      ],
+      "rightWidgets": [
+        {
+          "id": "systemTray",
+          "enabled": true,
+          "trayAutoOverflow": true,
+          "trayMaxVisibleItems": 2
+        },
+        "keyboard_layout_name",
+        "notificationButton",
+        {
+          "id": "controlCenterButton",
+          "enabled": true,
+          "showNetworkIcon": true,
+          "showAudioIcon": true,
+          "showBatteryIcon": false,
+          "showBluetoothIcon": false
+        },
+        {
+          "id": "battery",
+          "enabled": true,
+          "showBatteryPercent": true
+        }
+      ],
+      "wardenIslands": true,
+      "borderEnabled": false,
+      "shadowIntensity": 0,
+      "bottomGap": 4,
+      "gothCornersEnabled": false,
+      "surfaceColor": "default"
+    }
+  ]
+}

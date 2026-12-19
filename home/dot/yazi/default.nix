@@ -39,13 +39,9 @@
   };
 
   # [Dependencies]
-  # Tools for image/archive/code previewing within yazi
+  # 文件识别和归档工具由 cli-tools 提供。
   home.packages = with pkgs; [
-    file
-    jq
     poppler      # PDF preview
-    unzip
-    p7zip        # 7z preview
     ffmpegthumbnailer # Video thumb
   ];
 }

@@ -79,15 +79,12 @@ let
 in
 {
   home.packages = with pkgs; [
-    # [Kernel Build]
-    gcc
+    # gcc、make、gdb 和 Python 由同级开发模块提供，归档与文件工具由 cli-tools 提供。
     binutils
-    gnumake
     bc
     flex
     bison
     perl
-    python3
     kernelPkgConfig
     openssl
     openssl.dev
@@ -97,12 +94,9 @@ in
     ncurses.dev
     pahole
     cpio
-    rsync
     zstd
-    xz
     gzip
     bzip2
-    file
     dtc
 
     # [Virtualization]
@@ -114,7 +108,6 @@ in
 
     # [Kernel Diagnostics]
     perf
-    gdb
     trace-cmd
     strace
   ];

@@ -7,7 +7,7 @@
 { pkgs, ... }: {
   # [Global Toolchain]
   environment.systemPackages = with pkgs; [
-    neovim git wget curl unzip 
+    neovim git wget unzip
     python3 # Critical for Noctalia scripts
     kitty
   ];

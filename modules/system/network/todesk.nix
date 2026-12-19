@@ -4,7 +4,6 @@
 # Scope: System
 # ---
 
-{ pkgs, ... }: {
+{ ... }: {
   services.todesk.enable = true;
-  environment.systemPackages = [ pkgs.todesk ];
 }

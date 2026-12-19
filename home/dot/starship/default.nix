@@ -4,7 +4,7 @@
 # Scope: Home Manager
 # ---
 
-{ config, lib, ... }: {
+{ ... }: {
 
   programs.starship = {
     enable = true;

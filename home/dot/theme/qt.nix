@@ -7,6 +7,10 @@
 { config, pkgs, ... }:
 
 let
+  wayland = {
+    QT_QPA_PLATFORM = "wayland;xcb";
+    QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
+  };
   qt5PluginPath = "${config.home.profileDirectory}/${pkgs.qt5.qtbase.qtPluginPrefix}";
   qt6PluginPath = "${config.home.profileDirectory}/${pkgs.qt6.qtbase.qtPluginPrefix}";
 
@@ -16,7 +20,7 @@ let
     custom_palette=true
     icon_theme=Papirus-Dark
     standard_dialogs=default
-    style=Fusion
+    style=${config.qt.style.name}
 
     [Fonts]
     fixed="Maple Mono NF,11,-1,5,50,0,0,0,0,0"
@@ -39,6 +43,8 @@ let
   '';
 in
 {
+  home.sessionVariables = wayland;
+
   qt = {
     enable = true;
     platformTheme.name = "qt5ct";
@@ -52,10 +58,10 @@ in
     qtctCommon "${config.home.homeDirectory}/.config/qt6ct/colors/noctalia.conf";
 
   xdg.configFile."environment.d/10-qt-theme.conf".text = ''
-    QT_QPA_PLATFORM=wayland;xcb
-    QT_QPA_PLATFORMTHEME=qt5ct
-    QT_STYLE_OVERRIDE=Fusion
-    QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+    QT_QPA_PLATFORM=${wayland.QT_QPA_PLATFORM}
+    QT_QPA_PLATFORMTHEME=${config.home.sessionVariables.QT_QPA_PLATFORMTHEME}
+    QT_STYLE_OVERRIDE=${config.qt.style.name}
+    QT_WAYLAND_DISABLE_WINDOWDECORATION=${wayland.QT_WAYLAND_DISABLE_WINDOWDECORATION}
     QT_PLUGIN_PATH=${qt5PluginPath}:${qt6PluginPath}
   '';
 }

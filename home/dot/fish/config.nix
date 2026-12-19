@@ -4,7 +4,39 @@
 # Scope: Home Manager
 # ---
 
-{ pkgs, ... }: {
+{ pkgs, lib, ... }:
+let
+  privateHosts = [ "conduit" "hopper" ];
+  hosts = privateHosts ++ [ "repeater" ];
+  hostNames = lib.concatStringsSep " " hosts;
+  deployment = ''
+    if not set -q argv[1]; or not contains -- "$argv[1]" ${hostNames}
+        echo "用法: <命令> <${hostNames}> [--switch] [额外参数]" >&2
+        return 2
+    end
+    set -l host $argv[1]
+    set -e argv[1]
+    set -l action test
+    if test "$argv[1]" = --switch
+        set action switch
+        set -e argv[1]
+    end
+
+    set -l flake "$HOME/.dotfiles/servers"
+    if contains -- "$host" ${lib.concatStringsSep " " privateHosts}
+        if not set -q DOTFILES_SERVER_OVERLAY; or not string match -q '/*' -- "$DOTFILES_SERVER_OVERLAY"
+            echo "请将 DOTFILES_SERVER_OVERLAY 设为私有 overlay 的绝对路径" >&2
+            return 2
+        end
+        set flake "$DOTFILES_SERVER_OVERLAY"
+    end
+    if not test -f "$flake/flake.nix"
+        echo "找不到 $flake/flake.nix" >&2
+        return 2
+    end
+    echo "==> $action $host ($flake)"
+  '';
+in {
   programs.fish = {
     enable = true;
 
@@ -31,60 +63,36 @@
       bind -M insert jk "set fish_bind_mode default; commandline -f backward-char force-repaint"
 
       # [Server Deployment Completions]
-      complete -c deploy-server -f -a "hopper conduit target" -d "受管服务器"
-      complete -c rebuild-server -f -a "hopper conduit target" -d "受管服务器"
+      complete -c deploy-server -f -a "${hostNames}" -d "受管服务器"
+      complete -c rebuild-server -f -a "${hostNames}" -d "受管服务器"
     '';
 
     # [Functions]
     functions = {
       deploy-server = {
         description = "Deploy configuration to remote server using nh";
-        body = ''
-          if test (count $argv) -lt 1
-              echo "用法: deploy-server <server> [额外参数]"
-              echo "受管服务器: hopper, conduit, target"
-              return 1
-          end
-
-          set -l host $argv[1]
-          set -l extra $argv[2..-1]
-
-          echo "==> 正在使用 nh 推送配置至 $host..."
-          nh os switch ~/.dotfiles/servers \
-              -H $host \
-              --target-host "dot@$host" \
-              --build-host "dot@$host" \
-              -d never \
-              -e passwordless \
-              $extra
+        body = deployment + ''
+          nh os $action "path:$flake" -H $host \
+              --target-host "dot@$host" --build-host "dot@$host" \
+              -d never -e passwordless $argv
         '';
       };
 
       rebuild-server = {
         description = "Deploy configuration to remote server using nixos-rebuild";
-        body = ''
-          if test (count $argv) -lt 1
-              echo "用法: rebuild-server <server> [额外参数]"
-              echo "受管服务器: hopper, conduit, target"
-              return 1
-          end
-
-          set -l host $argv[1]
-          set -l extra $argv[2..-1]
-
-          echo "==> 正在使用 nixos-rebuild 推送至 $host..."
-          nixos-rebuild switch \
-              --flake "path:$HOME/.dotfiles/servers#$host" \
-              --target-host "dot@$host" \
-              --build-host "dot@$host" \
-              --elevate sudo \
-              $extra
+        body = deployment + ''
+          nixos-rebuild $action --flake "path:$flake#$host" \
+              --target-host "dot@$host" --build-host "dot@$host" \
+              --elevate sudo $argv
         '';
       };
     };
 
     # [Abbreviations]
-    shellAbbrs = {
+    shellAbbrs = builtins.listToAttrs (map (host: {
+      name = "nrs-${host}";
+      value = "deploy-server ${host}";
+    }) hosts) // {
       # --- Modern Replacements ---
       ns   = "nix search nixpkgs";
       cat  = "bat --paging=never --color=never --decorations=never";
@@ -168,9 +176,6 @@
 
       # --- Server Deployment (nh) ---
       nrss        = "deploy-server";
-      nrs-hopper  = "deploy-server hopper";
-      nrs-conduit = "deploy-server conduit";
-      nrs-target  = "deploy-server target";
 
       # --- Home Manager (nh/hms) ---
       hms = "nh home switch ~/.dotfiles";

@@ -33,3 +33,8 @@ jobs:
           nix eval --no-write-lock-file --raw .#nixosConfigurations.warden.config.system.build.toplevel.drvPath
           nix eval --no-write-lock-file --raw '.#homeConfigurations."dot@warden".activationPackage.drvPath'
           nix eval --no-write-lock-file --raw .#darwinConfigurations.beacon.system.drvPath
+      - name: Check Niri shortcuts and Matugen template paths
+        shell: bash
+        run: |
+          nix eval --no-write-lock-file --raw '.#homeConfigurations."dot@warden".config.xdg.configFile."matugen/config.toml".text' |
+            python3 scripts/check-desktop.py

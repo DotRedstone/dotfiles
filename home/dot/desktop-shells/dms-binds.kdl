@@ -1,0 +1,10 @@
+binds {
+    Mod+B hotkey-overlay-title="剪贴板" { spawn "dms" "ipc" "call" "clipboardPlus" "toggle"; }
+    Mod+I hotkey-overlay-title="桌面中枢" { spawn "dms" "ipc" "call" "dash" "toggle" ""; }
+    Mod+N hotkey-overlay-title="通知" { spawn "dms" "ipc" "call" "notifications" "toggle"; }
+    Mod+P hotkey-overlay-title="电源" { spawn "dms" "ipc" "call" "powermenu" "toggle"; }
+    Mod+R hotkey-overlay-title="启动器" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
+    Mod+Shift+N hotkey-overlay-title="控制中心" { spawn "dms" "ipc" "call" "control-center" "toggle"; }
+    Mod+Shift+P hotkey-overlay-title="冻结画面标注" { spawn "dms" "screenshot"; }
+    Mod+Shift+Slash hotkey-overlay-title="DMS 快捷键面板" { spawn "dms" "ipc" "call" "keybinds" "toggle" "niri"; }
+}

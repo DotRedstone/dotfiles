@@ -5,7 +5,7 @@
 # ---
 # Notes:
 # - Enabled by default via Install.WantedBy for graphical-session.target.
-# - Switch between shells at runtime via `desktop-shell <dms|noctalia|clavis>`.
+# - Switch between shells at runtime via `desktop-shell <dms|clavis>`.
 
 { pkgs, lib, config, ... }:
 let
@@ -65,22 +65,9 @@ let
         "${homeDir}/.local/state/noctalia/community-templates/obsidian/obsidian.css" \
         > "${homeDir}/.cache/dms/templates/obsidian.css"
     fi
-    mkdir -p "${homeDir}/.config/niri/dms"
-    touch "${homeDir}/.config/niri/dms/wpblur.kdl" "${homeDir}/.config/niri/dms/windowrules.kdl"
-    if [ ! -s "${homeDir}/.config/niri/dms/binds.kdl" ] || ! ${pkgs.gnugrep}/bin/grep -q 'spawn "dms"' "${homeDir}/.config/niri/dms/binds.kdl" 2>/dev/null; then
-      cat > "${homeDir}/.config/niri/dms/binds.kdl" << 'EOF'
-binds {
-    Mod+B hotkey-overlay-title="剪贴板" { spawn "dms" "ipc" "call" "clipboardPlus" "toggle"; }
-    Mod+I hotkey-overlay-title="桌面中枢" { spawn "dms" "ipc" "call" "dash" "toggle" ""; }
-    Mod+N hotkey-overlay-title="通知" { spawn "dms" "ipc" "call" "notifications" "toggle"; }
-    Mod+P hotkey-overlay-title="电源" { spawn "dms" "ipc" "call" "powermenu" "toggle"; }
-    Mod+R hotkey-overlay-title="启动器" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
-    Mod+Shift+N hotkey-overlay-title="控制中心" { spawn "dms" "ipc" "call" "control-center" "toggle"; }
-    Mod+Shift+P hotkey-overlay-title="冻结画面标注" { spawn "dms" "screenshot"; }
-    Mod+Shift+Slash hotkey-overlay-title="DMS 快捷键面板" { spawn "dms" "ipc" "call" "keybinds" "toggle" "niri"; }
-}
-EOF
-    fi
+    PATH="${lib.makeBinPath [ pkgs.coreutils pkgs.diffutils ]}" \
+      ${pkgs.bash}/bin/bash ${./switch-binds.sh} dms "${homeDir}/.config/niri/dms" \
+      ${./dms-binds.kdl} ${./clavis-binds.kdl}
   '';
 
   dmsTraySync = pkgs.writeShellScript "dms-tray-sync" ''

@@ -24,6 +24,7 @@ jobs:
           ./scripts/check-repo-hygiene.sh
           ./scripts/test-repo-hygiene.sh
           python3 scripts/test-dms-migration.py
+          python3 scripts/test-warden-md3.py
       - uses: cachix/install-nix-action@2126ae7fc54c9df00dd18f7f18754393182c73cd # v31.9.1
       - name: Parse Nix files including server modules
         run: git ls-files -z '*.nix' | xargs -0 -n1 -P2 nix-instantiate --parse > /dev/null

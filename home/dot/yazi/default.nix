@@ -14,7 +14,7 @@
 
     # [Configuration]
     settings = {
-      manager = {
+      mgr = {
         show_hidden = true;
         sort_by = "natural";
         sort_sensitive = false;
@@ -32,7 +32,7 @@
     # [Keybindings]
     # Keep it minimal, matching Warden's ethos
     keymap = {
-      manager.prepend_keymap = [
+      mgr.prepend_keymap = [
         { on = [ "g" "d" ]; run = "cd ~/.dotfiles"; desc = "Go to dotfiles"; }
       ];
     };

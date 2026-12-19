@@ -7,6 +7,7 @@
 | 模块入口 | `default.nix` |
 | DMS 2 (Dux Shell) 打包与默认服务 | `dms.nix` |
 | [Warden MD3 布局与回退](../../../docs/dms.md#warden-md3-布局) | `warden/layout.json`、`warden/profile.py`、`warden/expressive.patch` |
+| Warden UI 构建和公共组件样式 | [ui.nix](./warden/ui.nix)、[WardenStyle.qml](./warden/WardenStyle.qml)、[install-ui.py](./warden/install-ui.py) |
 | DMS 通知和托盘补丁 | [dms-patch-notifications.py](./dms-patch-notifications.py) |
 | DMS 深浅色向 Antigravity 的同步 | `dms-color-scheme.nix` |
 | [DMS 主题](../../../docs/dms.md)与应用模板 | `dms-templates.nix`、`templates/` |
@@ -14,9 +15,22 @@
 | 快捷键模板及备份恢复 | `switch-binds.sh`、`dms-binds.kdl`、`clavis-binds.kdl` |
 | 运行时外壳切换命令 (`desktop-shell`) | `switcher.nix` |
 
-升级 Dux Shell 时先复制目标版本的 `quickshell/` 到临时目录，再把副本路径传给
-`python3 dms-patch-notifications.py`。脚本会原地改写文件，找不到替换目标时立即失败。
-随后执行 `patch --batch --fuzz=0 -p1 -d <副本路径> < warden/expressive.patch`，检查顶栏分区、控制中心与媒体卡片是否仍兼容。构建阶段在安装目录按相同顺序应用补丁。
+## 维护 Warden UI
+
+`warden/ui.nix` 固定 Dux Shell 与 DCommon 的版本，依次应用通知补丁、布局补丁和公共组件样式。
+`dms.nix` 复用同一版本的 Go 源码，单独编译后端，再把界面库接入启动脚本。
+改动视觉规则时先检查 `WardenStyle.qml`，再检查 `install-ui.py` 中的组件绑定。
+上游属性或匹配数量变动会让构建失败，升级时应逐项核对。
+
+在仓库根目录运行以下命令可独立构建界面并验证两代插件入口。
+离屏测试使用 PySide6 Essentials 6.10.2，在临时目录模拟 Quickshell 宿主和字体，
+编译组件并加载代表性控件。实际弹窗定位、焦点、输入法和多屏行为仍需在图形会话中检查。
+
+```bash
+ui=$(nix build --no-link --print-out-paths .#warden-ui)
+python3 scripts/test-warden-ui.py "$ui"
+python3 scripts/test-warden-md3.py
+```
 
 ## 隔离与安全边界
 

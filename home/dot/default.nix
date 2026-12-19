@@ -54,6 +54,7 @@
     ./multimedia
     ./piclist
     ./rustdesk
+    ./remmina
     ./uu-remote
     ./codex
     ./univpn

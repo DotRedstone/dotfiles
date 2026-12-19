@@ -29,6 +29,8 @@
       ".config/obs-studio"
       ".config/dconf"
       ".config/rustdesk"
+      ".config/remmina"
+      ".local/share/remmina"
       ".config/google-chrome"
       ".local/share/zathura"
 

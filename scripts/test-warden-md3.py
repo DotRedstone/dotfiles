@@ -33,6 +33,7 @@ class WardenProfile(unittest.TestCase):
         self.command("init")
         profile = json.loads(self.active.read_text())
         self.assertFalse(self.settings.exists())
+        self.assertTrue(profile["wardenUiEnabled"])
         self.assertEqual(profile["currentThemeName"], "dynamic")
         self.assertEqual(profile["matugenSeedColor"], "")
         self.assertNotRegex(self.active.read_text(), r"#[0-9a-fA-F]{6}")
@@ -97,9 +98,20 @@ class WardenProfile(unittest.TestCase):
         self.assertFalse(self.active.exists())
         self.assertTrue(self.disabled.is_file())
 
+    def test_style_without_top_bar(self):
+        self.settings.parent.mkdir()
+        original = '{"barConfigs":[{"island":true},{"dot":true},{"position":1}]}'
+        self.settings.write_text(original)
+        self.command("init")
+        profile = json.loads(self.active.read_text())
+        self.assertTrue(profile["wardenUiEnabled"])
+        self.assertNotIn("barConfigs", profile)
+        self.assertNotIn("frameEnabled", profile)
+        self.assertEqual(self.settings.read_text(), original)
+
     def test_unusable_config(self):
         self.settings.parent.mkdir()
-        for data in ("{", '{"barConfigs":[{"island":true},{"dot":true},{"position":1}]}'):
+        for data in ("{", '{"barConfigs":null}'):
             self.settings.write_text(data)
             self.command("init", success=False)
             self.assertEqual(self.settings.read_text(), data)

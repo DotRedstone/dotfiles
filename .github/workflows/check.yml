@@ -35,6 +35,12 @@ jobs:
           nix eval --no-write-lock-file --raw .#nixosConfigurations.warden.config.system.build.toplevel.drvPath
           nix eval --no-write-lock-file --raw '.#homeConfigurations."dot@warden".activationPackage.drvPath'
           nix eval --no-write-lock-file --raw .#darwinConfigurations.beacon.system.drvPath
+      - name: Build Warden UI and test both plugin APIs
+        run: |
+          ui=$(nix build --no-write-lock-file --no-link --print-out-paths .#warden-ui)
+          python3 -m venv "$RUNNER_TEMP/warden-qt"
+          "$RUNNER_TEMP/warden-qt/bin/python" -m pip install --only-binary=:all: PySide6-Essentials==6.10.2
+          "$RUNNER_TEMP/warden-qt/bin/python" scripts/test-warden-ui.py "$ui"
       - name: Check Niri shortcuts and Matugen template paths
         shell: bash
         run: |

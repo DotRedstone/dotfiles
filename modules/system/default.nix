@@ -6,20 +6,20 @@
 
 { ... }: {
   imports = [
-    ./nix.nix           # Flake & Package settings
-    ./boot.nix          # Rollback & Bootloader
-    ./persistence.nix   # Warden Vault
+    ./nix               # Flake & Package settings
+    ./boot              # Rollback & Bootloader
+    ./persistence       # Warden Vault
     ./persist-snapshots.nix # Persist Data Protection
     ./coredump.nix      # Coredump storage limits
-    ./users.nix         # dot's Identity
-    ./i18n.nix          # Locale & Input
+    ./users             # dot's Identity
+    ./i18n              # Locale & Input
     ./input-automation.nix # Wayland virtual input
-    ./hardware.nix      # Power, Audio, Bluetooth
-    ./network.nix       # Connectivity
-    ./desktop.nix       # Niri & Graphics
+    ./hardware          # Power, Audio, Bluetooth
+    ./network           # Connectivity
+    ./desktop           # Niri & Graphics
     ./chrome.nix        # Chrome policy defaults
     ./fonts.nix         # Typography
-    ./virtualization.nix# Docker & KVM
+    ./virtualization    # Docker & KVM
     ./gaming            # Steam & Gaming platforms
     ./dev.nix           # Development tools
     ./1password.nix     # 1Password GUI & CLI

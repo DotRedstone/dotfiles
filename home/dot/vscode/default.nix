@@ -29,7 +29,6 @@
         eamodio.gitlens                   # Advanced Git insights
         usernamehw.errorlens              # Inline diagnostics
         alefragnani.project-manager       # Workspace switching
-        github.copilot-chat               # AI Pair Programming
 
         # Language Support
         ms-python.python

@@ -4,23 +4,18 @@
 # Scope: Home Manager
 # ---
 
-{ pkgs, lib, ... }: {
-  # [Session Variables]
-  home.sessionVariables = {
+{ pkgs, lib, ... }:
+let
+  defaults = {
     BROWSER = "zen";
     DEFAULT_BROWSER = "zen";
     FILEMANAGER = "dolphin";
     GTK_USE_PORTAL = "1";
     QT_USE_PORTAL = "1";
   };
-
-  systemd.user.sessionVariables = {
-    BROWSER = "zen";
-    DEFAULT_BROWSER = "zen";
-    FILEMANAGER = "dolphin";
-    GTK_USE_PORTAL = "1";
-    QT_USE_PORTAL = "1";
-  };
+in {
+  home.sessionVariables = defaults;
+  systemd.user.sessionVariables = defaults;
 
   # [Desktop Entries]
   # Provide zen.desktop alias pointing to zen %U for tools that look for generic zen.desktop

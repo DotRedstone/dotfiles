@@ -38,12 +38,6 @@
       package = customPapirus; 
     };
 
-    cursorTheme = { 
-      name = "Bibata-Modern-Classic"; 
-      package = pkgs.bibata-cursors; 
-      size = 24; 
-    };
-
     font = {
       name = "Maple Mono NF";
       size = 11;

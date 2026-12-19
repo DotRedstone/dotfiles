@@ -1,18 +1,18 @@
 # ---
 # Module: Secrets (Vault)
-# Description: Redstone-grade encryption management
+# Description: Warden 的 SOPS 入口及桌面密钥映射
 # Scope: Home Manager
 # ---
 
-{ inputs, config, pkgs, ... }: {
+{ inputs, config, ... }: {
   imports = [
     inputs.sops-nix.homeManagerModules.sops
   ];
 
   sops = {
     age.keyFile = "${config.home.homeDirectory}/.config/sops/age/keys.txt";
-    
-    defaultSopsFile = ../../../secrets.yaml; 
+
+    defaultSopsFile = ../../../secrets.yaml;
 
     secrets = {
       # Noctalia API Keys
@@ -32,20 +32,6 @@
       };
       "s3_secret_access_key" = {
         sopsFile = ../../../secrets/s3-mount.yaml;
-      };
-
-      # Google Drive Cloud Mount
-      "gdrive_client_id" = {
-        sopsFile = ../../../secrets/gdrive-mount.yaml;
-      };
-      "gdrive_client_secret" = {
-        sopsFile = ../../../secrets/gdrive-mount.yaml;
-      };
-      "gdrive_refresh_token" = {
-        sopsFile = ../../../secrets/gdrive-mount.yaml;
-      };
-      "gdrive_root_folder_id" = {
-        sopsFile = ../../../secrets/gdrive-mount.yaml;
       };
 
       # VPS Info

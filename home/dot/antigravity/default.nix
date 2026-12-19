@@ -8,12 +8,12 @@
 
 let
   antigravity = inputs.antigravity-nix.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-no-fhs;
-  chineseLocalizationVersion = "2.39.0-6460267027103744";
+  chineseLocalizationVersion = "2.41.1-6030960702128128";
   chineseLocalization = pkgs.fetchFromGitHub {
     owner = "Silas-02";
     repo = "antigravity-desktop-cn";
-    rev = "1197f0480013a3122dc228d34f1d7ac85badd6df";
-    hash = "sha256-AbNpZUXYn/T2G83WQWeJ9NdDAyN1CFHoJr6WBRa1mHw=";
+    rev = "b320cee5baa5480614ba3b2e57bd9b0b897545a9";
+    hash = "sha256-sf7AVIl5MpURBvwp1ZrFuAVxp/u8wDrm7GftSY2QG5E=";
   };
   localizedAntigravity = assert lib.assertMsg
     (antigravity.version == chineseLocalizationVersion)
@@ -21,7 +21,7 @@ let
   antigravity.overrideAttrs (old: {
     nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.nodejs ];
     postInstall = (old.postInstall or "") + ''
-      # The upstream localization project targets this pinned 2.39.0 client.
+      # The upstream localization project targets this pinned 2.41.1 client.
       # Patch a build-local copy so the immutable Nix store stays reproducible.
       localization_resources="$out/lib/google-antigravity2/resources"
       localization_tmp="$(mktemp -d)"

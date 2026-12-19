@@ -51,7 +51,7 @@ let
 
   src = pkgs.fetchurl {
     url = "https://github.com/Mystic-Stars/Axolotl/releases/download/v${version}/Axolotl.Launcher_${version}_amd64.deb";
-    hash = "sha256-JrACdXvYMGwiaYXDoExpsS4bCb1wywmkGcKiOMsxVVE=";
+    hash = "sha256-faWIV+fmFYDW8OtbK6aYb5qPt9kGRdHCfyaSFnef/GA=";
   };
 
   axolotlLauncher = pkgs.stdenv.mkDerivation {

@@ -10,7 +10,7 @@
 | --- | --- |
 | 桌面会话、窗口、快捷键 | `niri/` |
 | 桌面外壳（DMS 2 / Clavis 打包与切换） | [`desktop-shells/README.md`](./desktop-shells/README.md) |
-| Noctalia 视觉系统、插件与动态主题（按需使用） | [`noctalia/README.md`](./noctalia/README.md) |
+| DMS 动态主题与应用接入 | [主题说明](../../docs/dms.md) |
 | 输入法和 Rime | [`fcitx5/README.md`](./fcitx5/README.md) |
 | Neovim / NixVim | [`nixvim/README.md`](./nixvim/README.md) |
 | 浏览器 | `firefox/`、`chrome/`、`zen-browser/` |
@@ -32,7 +32,7 @@ Warden 使用 Herdr Core 和 Herdr Desktop 管理终端会话。Ovis 由 `ovis.s
 
 - 所有 `.nix` 模块保留标准头部；`default.nix` 只作为 switchboard。
 - 应用专属环境变量、桌面条目、补丁和启动包装留在该应用目录，不写入全局模块。
-- Noctalia 生成的状态、浏览器 profile、插件 materialization 和密钥解密文件都属于运行时数据，不提交。
+- DMS 生成的状态、浏览器 profile、插件 materialization 和密钥解密文件都属于运行时数据，不提交。
 - 修改本树后运行：
 
   ```bash

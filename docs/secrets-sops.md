@@ -12,7 +12,7 @@
 | 位置 | 用途 | 使用方 |
 | :--- | :--- | :--- |
 | `secrets.yaml`（仓库根） | 主机地址：`vps/<name>` | `home/dot/secrets/` 声明，`home/dot/ssh/` 引用 |
-| `secrets/noctalia.yaml` | 桌面应用凭据（如 AI Key） | 桌面 Home Manager 模块 |
+| `secrets/desktop.yaml` | 桌面应用凭据（如 AI Key） | 桌面 Home Manager 模块 |
 | `secrets/s3-mount.yaml` | S3 挂载凭据 | 桌面 Home Manager 模块 |
 | `servers/secrets/<host>.yaml` | 单台服务器的密钥 | `servers/` 独立 Flake |
 
@@ -28,7 +28,7 @@
 
 | 密钥名称 | 对应功能 |
 | :--- | :--- |
-| `gemini_api_key` | Noctalia Assistant Panel 插件使用的 AI 密钥 |
+| `deepseek_api_key` | 通过用户服务的 LoadCredential 提供给 DMS |
 | `vps/beacon` | Mac mini 远程地址 |
 | `vps/conduit` | 节点服务器远程地址 |
 | `vps/hopper` | 备份服务器远程地址 |
@@ -61,4 +61,4 @@
 
 相关链接：
 - [持久化存储](./impermanence.md)
-- [Noctalia 视觉系统](./noctalia.md)
+- [DMS 视觉系统](./dms.md)

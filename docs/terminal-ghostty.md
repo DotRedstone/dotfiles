@@ -36,14 +36,14 @@ Ghostty 是系统的默认终端。选择它替代 WezTerm 的主要原因是滚
 ## 与旧 WezTerm 配置的差异
 
 - **无内置多路复用**：WezTerm 的 `ssh_domains` 与 mux server 在 Ghostty 中没有对应物。远程节点仍通过 `~/.ssh/config` 中的别名直接 `ssh <别名>` 连接，会话保持由 `zellij` 负责。
-- **配色来源不变**：`ghostty_noctalia` matugen 模板由 `desktop-shells/dms.nix` 生成，与 DMS 主题使用同一组颜色令牌，随壁纸动态同步。
+- **配色来源不变**：DMS 内置的 `dmsghostty` 模板为 Ghostty 生成配色，与 DMS 主题使用同一组颜色令牌，随壁纸动态同步。
 
 ## 维护原则
 
 - **Live Reload**: `~/.config/ghostty/config` 通过 `mkOutOfStoreSymlink` 指向本仓库的 `home/dot/ghostty/config`，修改后新开窗口即生效，**无需**运行 `hms`。
-- **配色同步**: 主题文件 `~/.config/ghostty/themes/Noctalia` 由 DMS 的 matugen 模板生成，不要手工编辑；颜色令牌在 `desktop-shells/dms.nix` 中维护。
+- **配色同步**: 主题文件 `~/.config/ghostty/themes/dankcolors` 由 DMS 的 matugen 模板生成，不要手工编辑；在 DMS 设置中调整终端调色板。
 - **配置校验**: 改动后可用 `ghostty +validate-config` 验证，该命令会拒绝未知字段。
 
 相关链接：
-- [Noctalia 视觉系统](./noctalia.md)
+- [DMS 视觉系统](./dms.md)
 - [密钥管理](./secrets-sops.md)

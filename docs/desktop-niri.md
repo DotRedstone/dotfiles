@@ -8,7 +8,7 @@ Niri 是 Warden 的窗口管理器。主配置位于
 
 Niri 的 `spawn-at-startup` 同步 D-Bus/systemd 环境并启动 `xembedsniproxy`。
 默认桌面外壳由用户级 `dms.service` 启动；`desktop-shell` 可在 DMS 2 与
-Clavis Shell 之间切换。Noctalia 保留为独立按需服务，不属于该切换器。
+Clavis Shell 之间切换。
 外壳快捷键通过 `dms/binds.kdl` 动态切换；排查启动或快捷键时应同时检查
 Niri 主配置与该文件。首次登录时，配色、快捷键、模糊和窗口规则文件可以暂缺。
 `Mod + Shift + P` 只由当前外壳定义，生成绑定前可用 `Print` 截图。
@@ -82,4 +82,4 @@ OCR 通过管道在本机处理截图，不写入 PNG 临时文件；当前快�
 | `Mod + Alt + 1..0` | 将窗口移至工作区 1..10 |
 
 截图快捷键见下节。相关说明见 [桌面外壳](../home/dot/desktop-shells/README.md)、
-[Noctalia 视觉系统](./noctalia.md) 和 [输入法配置](./fcitx5-rime.md)。
+[DMS 视觉系统](./dms.md) 和 [输入法配置](./fcitx5-rime.md)。

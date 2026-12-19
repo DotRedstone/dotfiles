@@ -1,7 +1,7 @@
 # Chrome 动态主题
 
-DMS 或 Noctalia 渲染 `colors.json.template` 后，会调用 `chrome-theme-injector`。
-脚本从 `~/.cache/chrome-noctalia-theme/colors.json` 读取强调色与窗口背景，
+DMS 渲染 `colors.json.template` 后，会调用 `chrome-theme-injector`。
+脚本从 `~/.cache/chrome-dms-theme/colors.json` 读取强调色与窗口背景，
 优先更新 Google Chrome 的默认配置，找不到时使用 Chromium 的默认配置。
 写入原生配色时会清除旧的扩展主题选择。
 

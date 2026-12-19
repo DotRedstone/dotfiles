@@ -9,8 +9,8 @@
 - **主机 (Host)**: `warden` (Redmi Book Pro 16 2024)
 - **辅助主机 (Darwin)**: [`beacon`](./hosts/beacon/README.md) (Apple Silicon Mac mini，`nix-darwin` 无头节点)
 - **用户 (User)**: `dot`
-- **桌面环境**: [Niri](./docs/desktop-niri.md) + [DMS 2](./home/dot/desktop-shells/README.md)（[Noctalia](./docs/noctalia.md) 保留为按需外壳与视觉系统）
-- **输入法**: [Fcitx5 + Rime Ice](./docs/fcitx5-rime.md)（主题由 [Noctalia 模板](./docs/fcitx5-noctalia.md)渲染）
+- **桌面环境**: [Niri](./docs/desktop-niri.md) + [DMS 2](./home/dot/desktop-shells/README.md)（Clavis 按需使用）
+- **输入法**: [Fcitx5 + Rime Ice](./docs/fcitx5-rime.md)（主题由 [DMS 模板](./docs/fcitx5-dms.md)渲染）
 - **存储方案**: [Btrfs + Impermanence](./docs/impermanence.md) (无状态根目录)
 - **通知系统**: [QQ 原生通知，WeChat 使用自定义通知桥](./docs/notifications.md)
 
@@ -35,7 +35,7 @@ WSL 的源码、镜像构建和日常更新统一在 [nixos-wsl](https://github.
   - [架构概览](./docs/architecture.md)
   - [日常维护](./docs/maintenance.md)
   - [Niri 桌面配置](./docs/desktop-niri.md)
-  - [Noctalia 视觉系统](./docs/noctalia.md)
+  - [DMS 视觉系统](./docs/dms.md)
   - [输入法配置](./docs/fcitx5-rime.md)
   - [持久化存储](./docs/impermanence.md)
   - [密钥管理](./docs/secrets-sops.md)
@@ -43,6 +43,6 @@ WSL 的源码、镜像构建和日常更新统一在 [nixos-wsl](https://github.
   - [通知链路](./docs/notifications.md)
   - [终端 (Ghostty)](./docs/terminal-ghostty.md)
   - [编辑器 (NixVim)](./docs/editor-nixvim.md)
-  - [本机 Mihomo 与 Noctalia](./docs/mihomo.md)
+  - [本机 Mihomo 服务](./docs/mihomo.md)
   - [用户级 Mihomo 代理与独立 Chrome](./docs/box-proxy.md)
   - [应用列表](./docs/apps.md)

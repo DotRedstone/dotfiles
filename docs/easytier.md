@@ -67,4 +67,4 @@ EASYTIER_EXTRA_ARGS="--hostname my-nixos --rpc-portal 127.0.0.1:15888"
 
 ## 后续集成
 
-后续 Noctalia 插件将通过调用 `easytier-status` 来展示连接状态，并提供开关功能。插件本身不会保存或处理组网密钥。
+在终端运行 `easytier-status` 检查连接状态。

@@ -1,6 +1,6 @@
 # 输入法配置 (Fcitx5 & Rime)
 
-输入法配置采用了高度原子化的模块设计，确保 Fcitx5 框架、Rime 引擎与 Noctalia 主题之间解耦。
+输入法配置采用了高度原子化的模块设计，确保 Fcitx5 框架、Rime 引擎与 DMS 主题之间解耦。
 
 ## 模块职责
 
@@ -11,7 +11,7 @@
 | `config/hotkeys.nix` | Fcitx5 触发键与切换键定义 |
 | `rime/schema.nix` | Rime 方案选择与分页设置 |
 | `rime/patches/` | Rime 原子化补丁集 (按键绑定、处理器、模式识别) |
-| `theme.nix` | 引入 Noctalia 动态生成的主题包 |
+| `theme.nix` | 引入 DMS 动态生成的主题包 |
 
 ## Rime 行为补丁 (Patches)
 
@@ -25,9 +25,9 @@
   - `Shift`: 提交原始编码 (`commit_code`)。
 - **CapsLock 行为**: 在 Fcitx5 中设为 `None`，完全交由 Rime 处理中英文切换。
 
-## Noctalia Fcitx5 主题同步
+## DMS Fcitx5 主题同步
 
-Noctalia 提供两种主要的输入法主题系列，以应对不同的环境：
+DMS 提供两种主要的输入法主题系列，以应对不同的环境：
 
 1. **Mellow 系列 (Rounded)**: 圆角透明设计，推荐用于原生 Wayland 应用；不建议用于 WeChat/XWayland。
 2. **Inflex 系列 (Rectangular)**: 直角设计。**XWayland 应用安全方案**（如微信）。
@@ -39,5 +39,5 @@ WeChat UOS 在 XWayland/fcitx4 兼容模式下无法正确处理透明圆角背�
 - **禁忌**: 严禁重新向 Inflex 主题中引入透明圆角背景。
 
 相关链接：
-- [Noctalia 视觉系统](./noctalia.md)
+- [DMS 视觉系统](./dms.md)
 - [微信集成说明](./wechat.md)

@@ -7,7 +7,8 @@
 | 模块入口 | `default.nix` |
 | DMS 2 (Dux Shell) 打包与默认服务 | `dms.nix` |
 | DMS 通知和托盘补丁 | [dms-patch-notifications.py](./dms-patch-notifications.py) |
-| DMS 深浅色向 Antigravity、VS Code 系编辑器的同步 | `dms-color-scheme.nix` |
+| DMS 深浅色向 Antigravity 的同步 | `dms-color-scheme.nix` |
+| [DMS 主题](../../../docs/dms.md)与应用模板 | `dms-templates.nix`、`templates/` |
 | Clavis Shell、`key-cli`、`qt6-m3shapes` 打包与按需服务 | `clavis.nix` |
 | 快捷键模板及备份恢复 | `switch-binds.sh`、`dms-binds.kdl`、`clavis-binds.kdl` |
 | 运行时外壳切换命令 (`desktop-shell`) | `switcher.nix` |
@@ -19,7 +20,6 @@
 ## 隔离与安全边界
 
 - 登录会话通过 `Install.WantedBy` 默认启动 `dms.service`。`clavis-shell.service` 为按需服务，避免多个外壳同时抢占通知服务（`org.freedesktop.Notifications`）或顶栏区域。
-- `noctalia.service` 已退出切换器管理范围，仅作为独立按需服务保留；其视觉系统（颜色令牌与用户模板）仍被各应用主题引用。
 - 切换命令 `desktop-shell` 会先停止其余外壳服务并由 systemd 回收对应服务的进程，随后启动目标外壳并同步系统托盘（`StatusNotifierItem`）。
 
 切到 Clavis 时，将当前快捷键保存为 `binds.dms.kdl`，再写入

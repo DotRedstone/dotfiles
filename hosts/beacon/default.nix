@@ -18,9 +18,8 @@
   system.primaryUser = "dot";
   users.users.dot.home = "/Users/dot";
 
-  nix.settings = {
-    experimental-features = [ "nix-command" "flakes" ];
-  };
+  # Determinate Nix 自行管理 nix-daemon 与 nix.conf，禁用 nix-darwin 接管以免激活冲突
+  nix.enable = false;
 
   system.stateVersion = 5;
 }

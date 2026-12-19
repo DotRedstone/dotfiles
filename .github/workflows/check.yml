@@ -23,6 +23,7 @@ jobs:
             modules/system/boot/rotate-root.sh home/dot/desktop-shells/switch-binds.sh
           ./scripts/check-repo-hygiene.sh
           ./scripts/test-repo-hygiene.sh
+          python3 scripts/test-dms-migration.py
       - uses: cachix/install-nix-action@2126ae7fc54c9df00dd18f7f18754393182c73cd # v31.9.1
       - name: Parse Nix files including server modules
         run: git ls-files -z '*.nix' | xargs -0 -n1 -P2 nix-instantiate --parse > /dev/null
@@ -37,4 +38,4 @@ jobs:
         shell: bash
         run: |
           nix eval --no-write-lock-file --raw '.#homeConfigurations."dot@warden".config.xdg.configFile."matugen/config.toml".text' |
-            python3 scripts/check-desktop.py
+            nix shell --inputs-from . nixpkgs#matugen -c python3 scripts/check-desktop.py

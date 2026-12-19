@@ -1,5 +1,9 @@
 """Check Warden's Niri bindings and the evaluated Matugen config from stdin."""
+import json
 import re
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
 import sys
 import tomllib
 from pathlib import Path
@@ -31,21 +35,47 @@ def bindings(path, inherited):
 
 def check_templates(templates):
     outputs = {}
-    local_count = 0
+    if not templates:
+        sys.exit("Matugen 未加载用户模板")
     for name, template in templates.items():
         output = Path(template["output_path"])
         if output in outputs:
             sys.exit(f"{name} 与 {outputs[output]} 同时写入 {output}")
         outputs[output] = name
         source = Path(template["input_path"])
-        if ".dotfiles" in source.parts:
-            local_count += 1
-            local = ROOT.joinpath(*source.parts[source.parts.index(".dotfiles") + 1:])
-            if not local.is_file():
-                sys.exit(f"{name}: 找不到模板 {local}")
-    if not local_count:
-        sys.exit("Matugen 未加载仓库中的用户模板")
-    print(f"Matugen 共 {len(outputs)} 个输出，其中 {local_count} 个使用仓库模板")
+        if not source.is_file() or source.parent.name != "store":
+            sys.exit(f"{name}: 输入必须是随 Nix 发布的模板 {source}")
+        if "noctalia" in str(template).lower():
+            sys.exit(f"{name}: 仍依赖旧外壳")
+
+    # 只渲染，绝不运行用户配置的钩子或写入真实配置目录。
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        for mode in ("dark", "light"):
+            config = root / "config.toml"
+            lines = ["[config]"]
+            targets = {}
+            for i, (name, template) in enumerate(templates.items()):
+                target = root / f"{mode}-{i}"
+                targets[name] = target
+                lines.extend([f"[templates.test_{i}]",
+                              "input_path = " + json.dumps(template["input_path"]),
+                              "output_path = " + json.dumps(str(target))])
+            config.write_text("\n".join(lines) + "\n")
+            subprocess.run(["matugen", "-c", config, "-m", mode, "color", "hex", "#6750A4"],
+                           check=True, cwd=root)
+            for name, target in targets.items():
+                text = target.read_text()
+                if not text.strip() or "{{colors." in text or "<* if" in text:
+                    sys.exit(f"{mode} / {name}: 未完成渲染")
+                suffix = Path(templates[name]["output_path"]).suffix
+                if suffix == ".json":
+                    json.loads(text)
+                elif suffix == ".toml":
+                    tomllib.loads(text)
+                elif suffix == ".svg":
+                    ET.fromstring(text)
+    print(f"Matugen 深浅色渲染通过，共 {len(outputs)} 个用户模板")
 
 
 if __name__ == "__main__":

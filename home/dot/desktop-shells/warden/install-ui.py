@@ -1,14 +1,30 @@
 """在 DMS 的安装副本中替换公共组件的视觉实现，保留类型路径与交互接口。"""
 
+import json
 from pathlib import Path
 import re
 import shutil
 import sys
 
+import plugin_controls
+
 
 ROOT = Path(sys.argv[1])
 COMMON = ROOT / "DCommon/Common"
 WIDGETS = ROOT / "DCommon/Widgets"
+
+
+def widget_api():
+    # 上游使用四空格缩进。比较根对象的声明，不比较默认值或内部子控件。
+    declaration = re.compile(
+        r"^    (?:(?:readonly|required|default) )?"
+        r"(?:property [\w<>.]+ \w+|signal \w+.*|function \w+\(.*?\))", re.MULTILINE
+    )
+    api = {}
+    for folder in (WIDGETS, ROOT / "Widgets", ROOT / "Modules/Plugins"):
+        for path in folder.glob("*.qml"):
+            api[path.relative_to(ROOT)] = set(declaration.findall(path.read_text()))
+    return api
 
 
 def edit(path, edits):
@@ -38,14 +54,60 @@ def bindings(path, defaults, owner):
     edit(path, edits)
 
 
-shutil.copyfile(Path(__file__).with_name("WardenStyle.qml"), COMMON / "WardenStyle.qml")
+original_api = widget_api()
+source = Path(__file__).parent
+shutil.copyfile(source / "WardenStyle.qml", COMMON / "WardenStyle.qml")
+settings = ROOT / "Modules/Settings"
+shutil.copyfile(source / "WardenSettings.qml", settings / "WardenSettings.qml")
+edit(settings / "ThemeSurfacesTab.qml", [
+    ('    SettingsCard {\n        tab: "theme"\n        title: I18n.tr("Appearance")',
+     '    WardenSettings {}\n\n    SettingsCard {\n        tab: "theme"\n        title: I18n.tr("Appearance")'),
+])
+
+# 设置搜索依赖随上游源码发布的静态索引，单独注册界面控件还不能搜到它。
+edit(ROOT / "Services/SettingsSearchService.qml", [
+    ("readonly property var conditionMap: ({", """readonly property var conditionMap: ({
+            "wardenAvailable": () => Theme.wardenAvailable,"""),
+])
+index = ROOT / "translations/settings_search_index.json"
+entries = json.loads(index.read_text())
+appearance, = (entry for entry in entries if entry["section"] == "surfaceAppearance")
+entries.append({
+    **appearance, "section": "wardenAppearance", "label": "Warden UI", "icon": "palette",
+    "conditionKey": "wardenAvailable",
+    "keywords": ["warden", "md3", "monet", "islands", "plugins", "浮岛", "莫奈", "插件样式", "字重"],
+})
+index.write_text(json.dumps(entries, ensure_ascii=False))
+
+labels = {
+    "Use Warden controls across the desktop and plugins": ("统一桌面和插件样式", "統一桌面和外掛樣式"),
+    "Keep the bar and control center layout when disabled.": ("关闭后保留顶栏和控制中心布局。", "關閉後保留頂欄和控制中心配置。"),
+    "Selection color": ("选中项配色", "選取項目配色"),
+    "Use a wallpaper color for tabs, menus and sliders.": ("标签、菜单和滑块随壁纸取色。", "分頁、選單和滑桿依桌布取色。"),
+    "Tertiary color": ("第三色", "第三色"),
+    "Bolder labels and icons": ("加粗标签和图标", "加粗標籤和圖示"),
+    "Bar island opacity": ("顶栏浮岛不透明度", "頂欄浮島不透明度"),
+}
+for i, locale in enumerate(("zh_CN", "zh_TW")):
+    catalog = ROOT / f"translations/poexports/{locale}.json"
+    translations = json.loads(catalog.read_text())
+    for term, pair in labels.items():
+        translations.setdefault(term, {}).setdefault(term, pair[i])
+    catalog.write_text(json.dumps(translations, ensure_ascii=False))
 
 # 新版布局有独立开关。既有的三段浮岛片段没有这个键，仍可直接升级。
 edit(ROOT / "Common/settings/SettingsSpec.js", [
-    ("var LOCAL_SPEC = {", "var LOCAL_SPEC = {\n    wardenUiEnabled: { def: null },"),
+    ("var LOCAL_SPEC = {", """var LOCAL_SPEC = {
+    wardenUiEnabled: { def: null },
+    wardenSelectionRole: { def: "primary" },
+    wardenStrongLabels: { def: true },
+    wardenIslandOpacity: { def: 97 },"""),
 ])
 edit(ROOT / "Common/SettingsData.qml", [
     ("    property var barConfigs:", """    property var wardenUiEnabled: Spec.SPEC.wardenUiEnabled.def
+    property string wardenSelectionRole: Spec.SPEC.wardenSelectionRole.def
+    property bool wardenStrongLabels: Spec.SPEC.wardenStrongLabels.def
+    property int wardenIslandOpacity: Spec.SPEC.wardenIslandOpacity.def
     property var barConfigs:"""),
 ])
 theme = ROOT / "Common/Theme.qml"
@@ -53,10 +115,15 @@ style = COMMON / "Style.qml"
 edit(theme, [
     ("    id: root\n", """    id: root
 
-    readonly property DCommon.WardenStyle wardenTokens: DCommon.WardenStyle { palette: root }
-    readonly property var warden: typeof SettingsData !== "undefined"
-        && (SettingsData.wardenUiEnabled ?? SettingsData.barConfigs?.some(bar => bar?.wardenIslands === true))
-        ? wardenTokens : null
+    readonly property bool wardenHasIslands: SettingsData.barConfigs?.some(bar => bar?.wardenIslands === true) ?? false
+    readonly property bool wardenAvailable: wardenHasIslands || SettingsData.wardenUiEnabled != null
+    readonly property real wardenIslandAlpha: Math.max(60, Math.min(100, SettingsData.wardenIslandOpacity)) / 100
+    readonly property DCommon.WardenStyle wardenTokens: DCommon.WardenStyle {
+        palette: root
+        selectionRole: SettingsData.wardenSelectionRole
+        strongLabels: SettingsData.wardenStrongLabels
+    }
+    readonly property var warden: (SettingsData.wardenUiEnabled ?? wardenHasIslands) ? wardenTokens : null
 """),
     ("SettingsData.hostSurfaceCustomColor, surface)",
      "SettingsData.hostSurfaceCustomColor, warden?.hostSurface ?? surface)"),
@@ -153,3 +220,15 @@ edit(menu, [
     ("selected ? Theme.onTertiaryContainer :", "selected ? (Theme.warden?.selectedText ?? Theme.onTertiaryContainer) :"),
     ("selected ? Theme.tertiaryContainer :", "selected ? (Theme.warden?.selectedContainer ?? Theme.tertiaryContainer) :"),
 ])
+
+plugin_controls.install(ROOT, edit)
+
+
+updated_api = widget_api()
+if "    property bool checked" not in original_api[Path("DCommon/Widgets/DToggle.qml")]:
+    raise ValueError("无法识别 DToggle.checked，请核对上游接口和声明解析规则")
+for path, declarations in original_api.items():
+    missing = declarations - updated_api[path]
+    if missing:
+        raise ValueError(f"{path}: 组件声明丢失或变更 {sorted(missing)}")
+print(f"保留 {len(original_api)} 个组件文件中的 {sum(map(len, original_api.values()))} 条声明")

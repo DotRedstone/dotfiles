@@ -15,7 +15,7 @@
 +        height: root.barThickness
 +        anchors.verticalCenter: parent.verticalCenter
 +        radius: height / 2
-+        color: Theme.withAlpha(Theme.hostSurface, 0.97)
++        color: Theme.withAlpha(Theme.hostSurface, Theme.wardenIslandAlpha)
 +    }
 +
      property bool noBackground: barConfig?.noBackground ?? false

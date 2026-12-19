@@ -4,6 +4,8 @@ import QtQuick
 // 只从 Theme 的基础色和用户偏好派生。不要回读由此文件接管的属性。
 QtObject {
     required property var palette
+    property string selectionRole: "primary"
+    property bool strongLabels: true
 
     // 与合成器和 DMS 的固定圆角、圆角强度设置一致。
     function corner(dp) {
@@ -36,8 +38,10 @@ QtObject {
     // 选中项和轨道各自使用成对的莫奈容器色与前景色。
     readonly property color hostSurface: palette.surfaceContainerLow
     readonly property color fieldSurface: palette.chipSurface
-    readonly property color selectedContainer: palette.primaryContainer
-    readonly property color selectedText: palette.onPrimaryContainer
+    readonly property color selectedContainer: selectionRole === "secondary" ? palette.secondaryContainer
+        : selectionRole === "tertiary" ? palette.tertiaryContainer : palette.primaryContainer
+    readonly property color selectedText: selectionRole === "secondary" ? palette.onSecondaryContainer
+        : selectionRole === "tertiary" ? palette.onTertiaryContainer : palette.onPrimaryContainer
     readonly property real stateLayerHover: 0.08
     readonly property real stateLayerFocus: 0.12
     readonly property real stateLayerPressed: 0.12
@@ -50,7 +54,7 @@ QtObject {
     readonly property real sliderTrackHeight: 20
     readonly property real switchThumbUnselected: 18
     readonly property real switchOutlineWidth: 1
-    readonly property int fontWeightMedium: palette.shiftedFontWeight(Font.DemiBold)
-    readonly property int iconWeight: 450
-    readonly property int filledIconWeight: 550
+    readonly property int fontWeightMedium: palette.shiftedFontWeight(strongLabels ? Font.DemiBold : Font.Medium)
+    readonly property int iconWeight: strongLabels ? 450 : 400
+    readonly property int filledIconWeight: strongLabels ? 550 : 500
 }

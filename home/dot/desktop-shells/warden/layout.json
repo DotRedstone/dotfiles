@@ -1,5 +1,8 @@
 {
   "wardenUiEnabled": true,
+  "wardenSelectionRole": "primary",
+  "wardenStrongLabels": true,
+  "wardenIslandOpacity": 97,
   "currentThemeName": "dynamic",
   "currentThemeCategory": "dynamic",
   "matugenSeedColor": "",

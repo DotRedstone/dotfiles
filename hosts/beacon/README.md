@@ -10,9 +10,11 @@
 | --- | --- |
 | `default.nix` | 平台、现有用户和 Nix 基础设置 |
 | `headless.nix` | 保持系统不休眠与断电恢复后自动启动 |
-| `home.nix` | 组装命令行、开发环境与 Agent 工作区，不接管现有 Git 或 Zsh 配置 |
+| `home.nix` | 组装 `dot` 用户的共享环境与个人 Agent 工作区，不接管现有 Git 或 Zsh 配置 |
+| `home-common.nix` | 为 `dot` 与 `dawn` 共享命令行工具与开发语言环境 |
 | `development.nix` | Python、Node.js、Go、Rust、Java 21、C/C++ 工具链与 direnv |
-| `agent-workspace.nix` | Herdr Core 与固定版本 Ovis 的本机用户服务 |
+| `agent-workspace.nix` | Herdr Core、固定版本 Ovis 用户服务与 Claude Code CLI |
+| `agents.nix` | 通过 Homebrew 安装 Codex、OpenCode、Pi、Cursor CLI、Antigravity 与 Skillshare |
 | `remote-desktop.nix` | 通过 Homebrew 安装共享桌面应用并启用 macOS 屏幕共享 (VNC) |
 | `services/` | 保存待迁移的 Minecraft 与 Ollama 模块，默认均关闭 |
 
@@ -50,6 +52,15 @@ Python 项目可先执行 `uv sync`，平时用 `uv run` 运行命令。如果�
 自动找到 `.venv` 中的命令，可在项目的 `.envrc` 中写 `PATH_add .venv/bin`；
 有 Nix `devShell` 的项目再加 `use flake`。Conda 特有的非 Python 原生包应在
 相应项目的 `devShell` 中明确声明，不直接把现有 Conda 环境删除。
+
+### `dawn`（标准用户）补充环境边界
+
+`dawn` 通过 `home-common.nix` 共享基础命令行与 `development.nix` 工具链，但不具备管理员权限，也无法写 `/opt/homebrew` 或运行 `darwin-rebuild`。在 `dawn` 下补环境应按以下顺序处理（专门的 Agent 挂载目录与提示词位于 Mac 的 `/Users/dawn/env/`）：
+
+1. **Python / Node 等语言依赖**：在项目目录内使用 `uv`（`uv venv`、`uv pip install`、`uv python install`）或项目局部包管理器解决，不修改只读的全局 `python3`。
+2. **临时或项目级原生工具**：使用 `nix shell nixpkgs#<pkg>` 或项目自己的 `flake.nix`（`nix develop` / `direnv`）。
+3. **用户级常用 CLI**：使用 `nix profile install nixpkgs#<pkg>` 安装到 `dawn` 自己的 `~/.nix-profile`。
+4. **全局工具链或 GUI 应用**：需纳入 `hosts/beacon/` 统一声明时，由 `dot` 侧修改并执行 `darwin-rebuild switch --flake ~/.dotfiles#beacon`。
 
 ## 验证与首次部署
 

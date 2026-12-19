@@ -31,8 +31,9 @@ EasyTier 运行状态。它每天先写入 Hopper 的 `conduit` 仓库，随后�
 Restic 仓库、镜像至 R2，R2 每月抽样校验。此前从 R2 选择性还原 Vaultwarden 数据库的
 恢复演练仍然有效。
 
-`target` 已收编并接入独立仓库：当前备份 EasyTier 持久状态；其游戏端口转发规则来自 Nix
-配置，本身不需要作为运行时数据备份。
+[`target` 已退役](../inventory/target.md)，已从服务器 Flake 移除。Hopper 仍声明了其
+Restic 写入公钥、历史仓库的 R2 镜像、校验和清理任务。核对已部署的授权与快照保留期限后，
+分别处理写入权限和历史归档，避免清理任务误删需要保留的快照。
 
 数据库不直接复制在线数据目录。MongoDB 的备份/恢复角色会由 NixOS 单元在备份前校正，
 其口令不进入进程命令行或仓库快照。
@@ -80,11 +81,11 @@ Hopper 已预置仅 SFTP 的 `restic` 接收账户：它被 chroot 到专用仓�
 
 不要让多台源服务器共享同一个 Restic 仓库或 SSH 私钥。
 
-## Repeater 收编前的边界
+## Repeater 备份迁移边界
 
-目前不能为 `repeater` 直接部署一份残缺的 NixOS 配置：那会有停止正在运行的
-Vaultwarden 或 Komari 的风险。Hopper 的受控导出已经每日生成新快照，但它是过渡方案。
-完成硬件、网络和服务源码收编后，再将同一套“短暂停写 → 备份数据库与附件 → 立即启动”
+[`repeater` 已纳入 Flake](../inventory/README.md)，远程激活仍待核对。
+先保留 Hopper 的受控导出。确认实机 Vaultwarden 和 Komari 的服务与数据路径后，
+再将同一套“短暂停写 → 备份数据库与附件 → 立即启动”
 逻辑迁回 Repeater 的 `resticClient`，并撤除 Hopper 的拉取密钥。
 
 ## 仍需补上的第三副本

@@ -8,7 +8,7 @@
   # [Global Toolchain]
   environment.systemPackages = with pkgs; [
     neovim git wget unzip
-    python3 # Critical for Noctalia scripts
+    python3 # Critical for desktop scripts
     kitty
   ];
 }

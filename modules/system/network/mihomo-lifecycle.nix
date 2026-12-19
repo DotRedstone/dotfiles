@@ -4,7 +4,7 @@
 # Scope: System
 # ---
 # Notes:
-# - This is the host-side privilege boundary used by the independent Noctalia plugin.
+# - This is the host-side privilege boundary used by the local CLI.
 # - It intentionally cannot enable, disable, mask, or target any service other than mihomo.service.
 
 { pkgs, ... }:

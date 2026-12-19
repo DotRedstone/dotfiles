@@ -21,11 +21,20 @@ Item {
         value: "white"
     }
     property color primaryContainer: "blue"
+    property color secondaryContainer: "green"
+    property color tertiaryContainer: "orange"
+    property color onSecondaryContainer
+    property color onTertiaryContainer
+    Binding { target: root; property: "onSecondaryContainer"; value: "white" }
+    Binding { target: root; property: "onTertiaryContainer"; value: "black" }
+    property alias selectionRole: tokenSet.selectionRole
+    property alias strongLabels: tokenSet.strongLabels
+    readonly property color selectedText: tokens.selectedText
     property color surfaceContainerLow: "pink"
     property color chipSurface: "silver"
     function fullRadius(w, h) { return Math.min(w, h) / 2; }
     function shiftedFontWeight(w) { return w; }
-    readonly property DC.WardenStyle tokens: DC.WardenStyle { palette: root }
+    readonly property DC.WardenStyle tokens: DC.WardenStyle { id: tokenSet; palette: root }
     readonly property var warden: active ? tokens : null
     Component.onCompleted: DC.Style.theme = root
 

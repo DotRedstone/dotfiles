@@ -19,12 +19,14 @@
 
 `warden/ui.nix` 固定 Dux Shell 与 DCommon 的版本，依次应用通知补丁、布局补丁和公共组件样式。
 `dms.nix` 复用同一版本的 Go 源码，单独编译后端，再把界面库接入启动脚本。
-改动视觉规则时先检查 `WardenStyle.qml`，再检查 `install-ui.py` 中的组件绑定。
-上游属性或匹配数量变动会让构建失败，升级时应逐项核对。
+`WardenStyle.qml` 定义视觉规则，`WardenSettings.qml` 提供界面样式设置。
+`install-ui.py` 连接主题属性、设置搜索和翻译，`plugin_controls.py` 调整插件表单、弹窗和标签。
+构建时按上游的缩进约定比较补丁前后的根属性、信号和函数声明。匹配失败时先核对上游变动。
 
 在仓库根目录运行以下命令可独立构建界面并验证两代插件入口。
-离屏测试使用 PySide6 Essentials 6.10.2，在临时目录模拟 Quickshell 宿主和字体，
-编译组件并加载代表性控件。实际弹窗定位、焦点、输入法和多屏行为仍需在图形会话中检查。
+离屏测试使用 PySide6 Essentials 6.10.2，在临时目录模拟 Quickshell 宿主、字体和插件存储。
+测试编译原始构建产物，加载代表性控件，在三种窗口宽度下检查文字排版、键盘操作和保存次数。
+选择项测试用替身提供下拉框信号，实际 Wayland 弹出层、输入法和多屏行为仍需在图形会话中检查。
 
 ```bash
 ui=$(nix build --no-link --print-out-paths .#warden-ui)

@@ -4,7 +4,7 @@
 # Scope: Home Manager
 # ---
 # Notes:
-# - Default-disabled; run on demand via `desktop-shell noctalia`.
+# - Default-disabled; start independently via `systemctl --user start noctalia.service`.
 # - Keep Niri startup responsible for compositor helpers only; systemd owns the shell lifetime.
 # - ExecStartPre only removes Noctalia's runtime sockets, not user data or generated config.
 # - Kill only the shell process on restart so apps launched through Noctalia are not torn down.

@@ -10,7 +10,8 @@ Niri 的 `spawn-at-startup` 同步 D-Bus/systemd 环境并启动 `xembedsniproxy
 默认桌面外壳由用户级 `dms.service` 启动；`desktop-shell` 可在 DMS 2 与
 Clavis Shell 之间切换。Noctalia 保留为独立按需服务，不属于该切换器。
 外壳快捷键通过 `dms/binds.kdl` 动态切换；排查启动或快捷键时应同时检查
-Niri 主配置与该文件。
+Niri 主配置与该文件。首次登录时，配色、快捷键、模糊和窗口规则文件可以暂缺。
+`Mod + Shift + P` 只由当前外壳定义，生成绑定前可用 `Print` 截图。
 
 ## 全局视觉规范
 

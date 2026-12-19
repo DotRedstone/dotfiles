@@ -6,10 +6,15 @@
 | --- | --- |
 | 模块入口 | `default.nix` |
 | DMS 2 (Dux Shell) 打包与默认服务 | `dms.nix` |
+| DMS 通知和托盘补丁 | [dms-patch-notifications.py](./dms-patch-notifications.py) |
 | DMS 深浅色向 Antigravity、VS Code 系编辑器的同步 | `dms-color-scheme.nix` |
 | Clavis Shell、`key-cli`、`qt6-m3shapes` 打包与按需服务 | `clavis.nix` |
 | 快捷键模板及备份恢复 | `switch-binds.sh`、`dms-binds.kdl`、`clavis-binds.kdl` |
 | 运行时外壳切换命令 (`desktop-shell`) | `switcher.nix` |
+
+升级 Dux Shell 时先复制目标版本的 `quickshell/` 到临时目录，再把副本路径传给
+`python3 dms-patch-notifications.py`。脚本会原地改写文件，找不到替换目标时立即失败。
+构建阶段在安装目录执行相同补丁。
 
 ## 隔离与安全边界
 

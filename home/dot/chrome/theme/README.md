@@ -1,12 +1,13 @@
-# Chrome Noctalia 主题注入
+# Chrome 动态主题
 
-此模块将 Noctalia 生成的颜色写入 Chrome 的 Preferences 文件。
+DMS 或 Noctalia 渲染 `colors.json.template` 后，会调用 `chrome-theme-injector`。
+脚本从 `~/.cache/chrome-noctalia-theme/colors.json` 读取强调色与窗口背景，
+优先更新 Google Chrome 的默认配置，找不到时使用 Chromium 的默认配置。
+写入原生配色时会清除旧的扩展主题选择。
 
-## 工作原理
-1. Noctalia 的 `user-templates.toml` 会根据 `colors.json.template` 模板生成 `~/.cache/chrome-noctalia-theme/colors.json` 文件。
-2. 每次颜色更新后，`chrome-theme-injector` 脚本会自动运行。
-3. 脚本会解析 JSON 中的十六进制颜色，并将其转换为 Chrome Preferences 所需的格式，直接写入配置文件。
+默认保留运行中的浏览器。即使 `SingletonLock` 是悬空链接，也按正在使用处理。
+如果换色时浏览器开着，可以完全退出后运行 `chrome-theme-injector`，再打开浏览器。
+脚本先在同目录写入临时文件，替换 Preferences 前再次检查锁。
 
-## 注意事项
-- 此操作会强制重启 Chrome 进程。
-- 建议保持 `settings.json` 中的 `wallhavenApiKey` 为空，使用 sops 管理。
+`CHROME_THEME_RESTART=1` 仅尝试重启显式传入对应 `--user-data-dir` 的浏览器。
+未匹配到目标进程或未等到锁释放时会放弃写入。

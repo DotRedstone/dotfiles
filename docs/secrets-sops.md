@@ -11,9 +11,12 @@
 
 | 位置 | 用途 | 使用方 |
 | :--- | :--- | :--- |
-| `secrets.yaml`（仓库根） | 主机地址：`vps/<name>` | 桌面 `home/dot/ssh/`、`home/dot/secrets/` |
+| `secrets.yaml`（仓库根） | 主机地址：`vps/<name>` | `home/dot/secrets/` 声明，`home/dot/ssh/` 引用 |
 | `secrets/noctalia.yaml` | 桌面应用凭据（如 AI Key） | 桌面 Home Manager 模块 |
+| `secrets/s3-mount.yaml` | S3 挂载凭据 | 桌面 Home Manager 模块 |
 | `servers/secrets/<host>.yaml` | 单台服务器的密钥 | `servers/` 独立 Flake |
+
+旧 Google Drive 挂载已停用。保留加密源文件，Home Manager 不再生成对应的 `gdrive_*` 文件。
 
 两条约束：
 
@@ -26,7 +29,7 @@
 | 密钥名称 | 对应功能 |
 | :--- | :--- |
 | `gemini_api_key` | Noctalia Assistant Panel 插件使用的 AI 密钥 |
-| `vps/beacon` | 香港服务器远程地址 |
+| `vps/beacon` | Mac mini 远程地址 |
 | `vps/conduit` | 节点服务器远程地址 |
 | `vps/hopper` | 备份服务器远程地址 |
 | `vps/repeater` | 辅助服务器地址 |

@@ -4,7 +4,7 @@
 # Scope: Home Manager
 # ---
 # Notes:
-# - Appends to matugen/config.toml with mkAfter; DMS only reads [templates.*] before [config].
+# - Appends to matugen/config.toml with mkAfter; keep all [templates.*] sections contiguous.
 # - Editor themes are copied only into existing noctalia.noctaliatheme-* extension directories.
 
 { pkgs, lib, config, ... }:

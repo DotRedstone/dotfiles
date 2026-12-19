@@ -41,10 +41,10 @@
 
 ## 配色方案
 
-NixVim 的配色通过 Noctalia 模板系统同步。
+DMS 和 Noctalia 共用 NixVim 的配色模板。
 - 模板文件: `home/dot/nixvim/colors.lua.template`
 - 渲染路径: `~/.cache/nvim_colors.lua`
-- 该文件会被 NixVim 自动加载以确保编辑器配色与全局桌面一致。
+- 启动、重新获得焦点或在编辑器内保存调色板时，按 `base` 的亮度选择 Latte 或 Mocha。调色板未变化时跳过重载。
 
 相关链接：
 - [Noctalia 视觉系统](./noctalia.md)

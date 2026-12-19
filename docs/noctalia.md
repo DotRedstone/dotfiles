@@ -2,9 +2,10 @@
 
 > **当前状态**：桌面外壳默认是 DMS 2（`dms.service`），`noctalia.service` 为
 > 独立按需服务，不属于 `desktop-shell` 切换器。Noctalia 的 MD3 颜色令牌与
-> `user-templates.toml` 仍被各应用主题引用，但因运行时外壳不再常驻，
-> Noctalia 用户模板只在该服务运行时重新渲染；DMS 2 的主题模板由
-> [桌面 Shell 模块](../home/dot/desktop-shells/README.md)独立维护。
+> `user-templates.toml` 由两者共用。[桌面 Shell 模块](../home/dot/desktop-shells/README.md)
+> 将用户模板转换为 Matugen 配置，DMS 开启用户模板后即可同步应用配色。
+> Telegram、OBS 等社区模板还依赖 `~/.local/state/noctalia/community-templates/`，
+> 新装系统时应检查这些文件是否齐全。
 
 Noctalia 的视觉样式管理中心基于 Material Design 3 (MD3) 规范构建。
 
@@ -20,7 +21,7 @@ Noctalia 的视觉样式管理中心基于 Material Design 3 (MD3) 规范构建�
 ### 受控应用列表
 | 应用 | 模板路径 | 输出路径 |
 | :--- | :--- | :--- |
-| **Starship** | `home/dot/starship/starship.toml.template` | `~/.cache/starship.toml` |
+| **Starship** | `home/dot/starship/starship.toml.template` | `~/.config/starship.toml` |
 | **Zellij** | `home/dot/zellij/config.kdl.template` | `~/.cache/zellij.kdl` |
 | **NixVim** | `home/dot/nixvim/colors.lua.template` | `~/.cache/nvim_colors.lua` |
 | **Fcitx5** | `home/dot/fcitx5/templates/...` | `~/.local/share/fcitx5/themes/...` |

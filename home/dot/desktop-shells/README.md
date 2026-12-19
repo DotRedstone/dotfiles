@@ -6,6 +6,7 @@
 | --- | --- |
 | 模块入口 | `default.nix` |
 | DMS 2 (Dux Shell) 打包与默认服务 | `dms.nix` |
+| [Warden MD3 布局与回退](../../../docs/dms.md#warden-md3-布局) | `warden/layout.json`、`warden/profile.py`、`warden/expressive.patch` |
 | DMS 通知和托盘补丁 | [dms-patch-notifications.py](./dms-patch-notifications.py) |
 | DMS 深浅色向 Antigravity 的同步 | `dms-color-scheme.nix` |
 | [DMS 主题](../../../docs/dms.md)与应用模板 | `dms-templates.nix`、`templates/` |
@@ -15,7 +16,7 @@
 
 升级 Dux Shell 时先复制目标版本的 `quickshell/` 到临时目录，再把副本路径传给
 `python3 dms-patch-notifications.py`。脚本会原地改写文件，找不到替换目标时立即失败。
-构建阶段在安装目录执行相同补丁。
+随后执行 `patch --batch --fuzz=0 -p1 -d <副本路径> < warden/expressive.patch`，检查顶栏分区、控制中心与媒体卡片是否仍兼容。构建阶段在安装目录按相同顺序应用补丁。
 
 ## 隔离与安全边界
 

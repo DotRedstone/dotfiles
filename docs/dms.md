@@ -3,6 +3,36 @@
 `dms.service` 随图形会话启动，负责通知、顶栏和 Matugen 调色板。Clavis 是独立的备用外壳，
 切换方法见[桌面外壳](../home/dot/desktop-shells/README.md)。切到 Clavis 后，应用沿用最后一次生成的配色。
 
+## Warden MD3 布局
+
+应用 Home Manager 后，`dms.service` 首次启动时用 [布局预设](../home/dot/desktop-shells/warden/layout.json)
+生成 `~/.config/dms/config.d/90-warden-md3.json`。运行 `warden-md3 status` 可查看状态和路径。
+DMS 设置面板可以继续编辑该文件，之后的启动和 Home Manager 更新都保留本地调整。
+
+- 左侧放启动器、工作区和当前窗口，中间放时钟和天气，右侧放托盘、输入法、通知和系统状态。
+  预设只调整第一条启用的普通顶栏，沿用屏幕分配、自动隐藏和第三方插件。已有布局只有侧栏、底栏或独立岛时，初始化会跳过，原桌面仍可启动。
+- 控制中心用两列排布网络、蓝牙、勿扰和夜灯。打开时使用主色胶囊，关闭时使用圆角矩形。
+  下方是亮度、音量、媒体卡片和快捷操作。点铅笔可调整位置和大小。
+- 初始主题为 Dynamic，固定种子为空，取色方案和深浅模式沿用个人偏好。媒体卡片显示专辑封面，
+  默认关闭封面取色和封面背景。更换壁纸后，可在顶栏启动器、已开启的开关和应用里核对颜色。
+
+DMS 按文件名顺序覆盖同名顶层设置。布局片段保存整组顶栏、控制中心和仪表盘选项，
+原有 `settings.json` 保留。若另有排序更靠后的片段定义同一项，以后者为准。
+
+### 切回原布局
+
+先停止 DMS，防止设置面板在切换时回写。关闭操作将文件保留为 `.json.disabled`，
+后续启动不会自动启用。把下面的 `off` 换成 `on` 可恢复上次编辑的 Warden 布局。
+
+```bash
+systemctl --user stop dms
+warden-md3 off
+systemctl --user start dms
+```
+
+回退到没有这个预设的旧版 Home Manager 前，也先关闭布局。若旧版已生效且没有
+`warden-md3` 命令，先停止 DMS，将上面的 JSON 文件移出 `config.d`，然后启动 DMS。
+
 ## 谁生成哪些文件
 
 DMS 将内置模板与 `~/.config/matugen/config.toml` 合并。输入文件随 Nix 配置发布，
@@ -56,4 +86,5 @@ niri validate
 nix eval --no-write-lock-file --raw '.#homeConfigurations."dot@warden".config.xdg.configFile."matugen/config.toml".text' |
   nix shell --inputs-from . nixpkgs#matugen -c python3 scripts/check-desktop.py
 python3 scripts/test-dms-migration.py
+python3 scripts/test-warden-md3.py
 ```

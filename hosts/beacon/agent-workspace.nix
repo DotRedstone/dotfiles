@@ -40,7 +40,11 @@ let
   '';
 in
 {
-  home.packages = [ pkgs.herdr-core ovis ];
+  home.packages = [
+    pkgs.herdr-core
+    ovis
+    pkgs.claude-code
+  ];
 
   launchd.agents.ovis = {
     enable = true;

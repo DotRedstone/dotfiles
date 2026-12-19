@@ -139,6 +139,11 @@
           home-manager.useGlobalPkgs = true;
           home-manager.useUserPackages = true;
           home-manager.users.dot = import ./hosts/beacon/home.nix;
+          home-manager.users.dawn = {
+            imports = [ ./hosts/beacon/home-common.nix ];
+            home.username = "dawn";
+            home.homeDirectory = "/Users/dawn";
+          };
         }
       ];
       specialArgs = { inherit inputs; };

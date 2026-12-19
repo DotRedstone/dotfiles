@@ -1,13 +1,13 @@
 # ---
 # Module: Kitty Theming
-# Description: Transparency, window decorations, and Noctalia integration
+# Description: Transparency, window decorations, and DMS integration
 # Scope: Home Manager
 # ---
 
 { ... }: {
   programs.kitty.settings = {
     # [Color Theme]
-    include = "themes/noctalia.conf";
+    include = "dank-theme.conf";
 
     # [Window Transparency]
     # Complements Niri's compositor-level opacity

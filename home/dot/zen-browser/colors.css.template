@@ -1,7 +1,11 @@
-/* ---
- * Module: Zen Browser - Noctalia Color Interface
- * Description: Injects Noctalia primary color into Zen Browser's native accent color variable
- * --- */
+/* Shared by the browser UI and privileged pages. */
 :root {
-  --zen-primary-color: {{colors.primary.default.hex}} !important;
+  --base: {{colors.surface.default.hex}};
+  --surface: {{colors.surface_container.default.hex}};
+  --text: {{colors.on_surface.default.hex}};
+  --primary: {{colors.primary.default.hex}};
+  --outline: {{colors.outline.default.hex}};
+  --hl_low: {{colors.surface_container_high.default.hex}};
+  --hl_med: {{colors.surface_container_highest.default.hex}};
+  --hl_high: {{colors.primary_container.default.hex}};
 }

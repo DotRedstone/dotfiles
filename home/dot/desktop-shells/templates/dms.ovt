@@ -1,0 +1,20 @@
+@OBSThemeMeta {
+    name: 'DMS';
+    id: 'dot.warden.DMS';
+    extends: 'com.obsproject.Yami';
+    author: 'dot';
+    dark: '<* if {{ is_dark_mode }} *>true<* else *>false<* endif *>';
+}
+
+@OBSThemeVars {
+    --grey1: {{colors.outline.default.hex}};
+    --grey2: {{colors.outline_variant.default.hex}};
+    --grey3: {{colors.surface_container_highest.default.hex}};
+    --grey4: {{colors.surface_container_high.default.hex}};
+    --grey5: {{colors.surface_container.default.hex}};
+    --grey6: {{colors.surface.default.hex}};
+    --grey7: {{colors.surface_container_low.default.hex}};
+    --grey8: {{colors.surface_container_lowest.default.hex}};
+    --text: {{colors.on_surface.default.hex}};
+    --primary: {{colors.primary.default.hex}};
+}

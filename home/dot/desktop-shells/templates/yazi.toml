@@ -1,0 +1,27 @@
+[mgr]
+cwd = { fg = "{{colors.primary.default.hex}}" }
+find_keyword = { fg = "{{colors.tertiary.default.hex}}", bold = true }
+border_style = { fg = "{{colors.outline.default.hex}}" }
+
+[indicator]
+parent = { fg = "{{colors.on_secondary_container.default.hex}}", bg = "{{colors.secondary_container.default.hex}}" }
+current = { fg = "{{colors.on_primary_container.default.hex}}", bg = "{{colors.primary_container.default.hex}}", bold = true }
+preview = { underline = true }
+
+[mode]
+normal_main = { fg = "{{colors.on_primary.default.hex}}", bg = "{{colors.primary.default.hex}}", bold = true }
+normal_alt = { fg = "{{colors.on_surface.default.hex}}", bg = "{{colors.surface_container_high.default.hex}}" }
+select_main = { fg = "{{colors.on_tertiary.default.hex}}", bg = "{{colors.tertiary.default.hex}}", bold = true }
+unset_main = { fg = "{{colors.on_error.default.hex}}", bg = "{{colors.error.default.hex}}", bold = true }
+
+[status]
+overall = { fg = "{{colors.on_surface.default.hex}}", bg = "{{colors.surface_container.default.hex}}" }
+progress_normal = { fg = "{{colors.primary.default.hex}}" }
+progress_error = { fg = "{{colors.error.default.hex}}" }
+
+[filetype]
+rules = [
+  { url = "*/", fg = "{{colors.primary.default.hex}}", bold = true },
+  { mime = "image/*", fg = "{{colors.tertiary.default.hex}}" },
+  { mime = "video/*", fg = "{{colors.secondary.default.hex}}" },
+]

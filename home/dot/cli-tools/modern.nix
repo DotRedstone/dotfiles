@@ -10,7 +10,7 @@
     fd          # Modern find
     ripgrep     # Modern grep
     xh          # Modern curl
-    btop        # System monitor (Managed by Noctalia)
+    btop        # System monitor (Managed by DMS)
     
     # Aesthetics
     cbonsai

@@ -1,6 +1,6 @@
 # ---
 # Module: Chrome - Native Theme Injector
-# Description: Injects Noctalia colors directly into Chrome's native Preferences
+# Description: Injects DMS colors directly into Chrome's native Preferences
 # Scope: Home Manager
 # Notes:
 # - Chrome 在 Linux 上只认 Preferences 里的 browser.theme.* 这组 pref，没有其它

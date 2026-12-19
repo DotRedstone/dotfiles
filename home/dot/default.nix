@@ -4,12 +4,9 @@
 # Scope: Home Manager
 # ---
 
-{ inputs, ... }: {
+{ ... }: {
   # [Imports]
   imports = [
-    # --- External Modules ---
-    inputs.noctalia.homeModules.default
-
     # --- Shell & Terminal ---
     ./fish
     ./starship
@@ -19,7 +16,6 @@
     
     # --- Desktop & System UI ---
     ./niri
-    ./noctalia
     ./desktop-shells
     ./default-apps
     ./activitywatch

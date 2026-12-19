@@ -22,7 +22,7 @@
       };
       
       color = {
-        theme = ''"noctalia"'';
+        theme = ''"dms"'';
       };
       
       smoothing = {

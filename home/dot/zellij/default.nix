@@ -1,6 +1,6 @@
 # ---
 # Module: Zellij
-# Description: Terminal workspace with Noctalia dynamic theme integration
+# Description: Terminal workspace with DMS dynamic theme integration
 # Scope: Home Manager
 # ---
 
@@ -9,7 +9,7 @@
   programs.zellij.enable = true;
 
   # [Dynamic Configuration Link]
-  # Symlink to noctalia-generated cache for real-time theme updates
+  # Symlink to dms-generated cache for real-time theme updates
   xdg.configFile."zellij/config.kdl".source =
     config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.cache/zellij.kdl";
 

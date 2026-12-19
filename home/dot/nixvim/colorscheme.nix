@@ -1,6 +1,6 @@
 # ---
 # Module: NixVim - Colorscheme
-# Description: Catppuccin theme configuration with Noctalia dynamic palette integration
+# Description: Catppuccin theme configuration with DMS dynamic palette integration
 # Scope: Home Manager
 # ---
 
@@ -9,7 +9,7 @@
     colorschemes.catppuccin.enable = true;
 
     extraConfigLuaPre = ''
-      local function read_noctalia_palette()
+      local function read_dms_palette()
         local palette_path = vim.fn.expand("~/.cache/nvim_colors.lua")
         if vim.fn.filereadable(palette_path) == 1 then
           local ok, palette = pcall(dofile, palette_path)
@@ -21,7 +21,7 @@
         return {}
       end
 
-      -- DMS 与 Noctalia 都会更新这份调色板，背景色与高亮必须来自同一次渲染。
+      -- DMS 会更新这份调色板，背景色与高亮必须来自同一次渲染。
       local function background_for(base)
         if not base then
           return "dark"
@@ -33,8 +33,8 @@
       end
 
       local applied_palette
-      _G.apply_noctalia_catppuccin = function()
-        local custom_palette = read_noctalia_palette()
+      _G.apply_dms_catppuccin = function()
+        local custom_palette = read_dms_palette()
         if applied_palette and (not custom_palette.base or vim.deep_equal(custom_palette, applied_palette)) then
           return
         end
@@ -170,20 +170,20 @@
         end
       end
 
-      _G.apply_noctalia_catppuccin()
+      _G.apply_dms_catppuccin()
     '';
 
     extraConfigLuaPost = ''
-      local noctalia_theme_group = vim.api.nvim_create_augroup("dot_noctalia_theme", { clear = true })
+      local dms_theme_group = vim.api.nvim_create_augroup("dot_dms_theme", { clear = true })
       -- Matugen 在编辑器外部写文件，BufWritePost 单独使用收不到这类更新。
       vim.api.nvim_create_autocmd("FocusGained", {
-        group = noctalia_theme_group,
-        callback = function() _G.apply_noctalia_catppuccin() end,
+        group = dms_theme_group,
+        callback = function() _G.apply_dms_catppuccin() end,
       })
       vim.api.nvim_create_autocmd("BufWritePost", {
-        group = noctalia_theme_group,
+        group = dms_theme_group,
         pattern = vim.fn.expand("~/.cache/nvim_colors.lua"),
-        callback = function() _G.apply_noctalia_catppuccin() end,
+        callback = function() _G.apply_dms_catppuccin() end,
       })
     '';
   };

@@ -12,9 +12,8 @@ font-family = Symbols Nerd Font Mono
 font-size = 12
 
 # [Theme]
-# 由 desktop-shells/dms.nix 的 ghostty_noctalia 模板生成，与 WezTerm 的
-# colors/Noctalia.toml 取自同一组颜色令牌。主题缺失时 Ghostty 只告警不退出。
-theme = Noctalia
+# DMS 内置 Ghostty 配色，随终端调色板刷新。
+theme = dankcolors
 
 # [Window Chrome]
 # 对齐 ui.lua：window_decorations = "NONE"、enable_tab_bar = false，

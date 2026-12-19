@@ -1,6 +1,6 @@
 # ---
 # Module: ActivityWatch Services
-# Description: Runs local ActivityWatch screen-time collection for Noctalia summaries
+# Description: Runs local ActivityWatch screen-time collection for DMS summaries
 # Scope: Home Manager
 # Notes:
 # - ActivityWatch data is sensitive; do not add its data directory to persistence without a separate review.

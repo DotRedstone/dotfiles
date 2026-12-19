@@ -5,23 +5,6 @@
 # ---
 
 { lib, ... }:
-# let
-#   # 1. Fetch Mellow themes
-#   mellowThemes = pkgs.fetchFromGitHub {
-#     owner = "sanweiya";
-#     repo = "fcitx5-mellow-themes";
-#     rev = "a66028fe22daa81df20e7aac1575918347b60a40";
-#     sha256 = "0zg2c42lqbng8kb36w5basjj52jmk9ra050kzh011czp25k8k59m";
-#   };
-#
-#   # 2. Fetch Inflex themes
-#   inflexThemes = pkgs.fetchFromGitHub {
-#     owner = "sanweiya";
-#     repo = "fcitx5-inflex-themes";
-#     rev = "master";
-#     sha256 = "12rngpcv3ly2d38vcvi9gja5rdfgy2rjhndf0g3y8jp7pn49dh43";
-#   };
-# in
 let
   staticThemes = lib.listToAttrs (
     map
@@ -42,20 +25,20 @@ let
           source = ./ori-theme/OriLight;
         }
         {
-          name = "noctalia-mellow";
-          source = ./custom-themes/noctalia-mellow;
+          name = "dms-mellow";
+          source = ./custom-themes/dms-mellow;
         }
         {
-          name = "noctalia-mellow-dark";
-          source = ./custom-themes/noctalia-mellow-dark;
+          name = "dms-mellow-dark";
+          source = ./custom-themes/dms-mellow-dark;
         }
         {
-          name = "noctalia-inflex";
-          source = ./custom-themes/noctalia-inflex;
+          name = "dms-inflex";
+          source = ./custom-themes/dms-inflex;
         }
         {
-          name = "noctalia-inflex-dark";
-          source = ./custom-themes/noctalia-inflex-dark;
+          name = "dms-inflex-dark";
+          source = ./custom-themes/dms-inflex-dark;
         }
       ]
   );
@@ -109,11 +92,11 @@ in
 
   home.file = {
     # Keep generated theme directories as normal writable directories for
-    # Noctalia user templates.
-    ".local/share/fcitx5/themes/noctalia-mellow-sync/.hm-keep".text = "";
-    ".local/share/fcitx5/themes/noctalia-mellow-dark-sync/.hm-keep".text = "";
-    ".local/share/fcitx5/themes/noctalia-inflex-sync/.hm-keep".text = "";
-    ".local/share/fcitx5/themes/noctalia-inflex-dark-sync/.hm-keep".text = "";
+    # DMS user templates.
+    ".local/share/fcitx5/themes/dms-mellow-sync/.hm-keep".text = "";
+    ".local/share/fcitx5/themes/dms-mellow-dark-sync/.hm-keep".text = "";
+    ".local/share/fcitx5/themes/dms-inflex-sync/.hm-keep".text = "";
+    ".local/share/fcitx5/themes/dms-inflex-dark-sync/.hm-keep".text = "";
   }
   // staticThemes;
 }

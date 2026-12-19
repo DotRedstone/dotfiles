@@ -1,6 +1,6 @@
 # ---
 # Module: GTK Configuration
-# Description: Standardizes GTK3/4 behavior and links to Noctalia-generated CSS
+# Description: Standardizes GTK3/4 behavior for DMS
 # Scope: Home Manager
 # ---
 
@@ -46,7 +46,7 @@
 
 
   # [Interface Preference]
-  # color-scheme is owned at runtime by the desktop shell (DMS / Noctalia).
+  # color-scheme is owned at runtime by the desktop shell (DMS).
   dconf.settings = {
     "org/gnome/desktop/interface" = {
       gtk-theme = "adw-gtk3-dark";

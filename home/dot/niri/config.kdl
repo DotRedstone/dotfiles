@@ -243,7 +243,7 @@ input {
 }
 
 // 首次登录时外壳尚未启动，主题与外壳配置可能还未生成。
-include "./noctalia.kdl" optional=true
+include "dms/colors.kdl" optional=true
 
 // DMS Include Configs
 include "dms/binds.kdl" optional=true
@@ -328,7 +328,7 @@ window-rule {
 
 // [Layer Rules]
 layer-rule {
-    match namespace="^noctalia-panel$"
+    match namespace="^dms:(bar|dankisland)$"
 
     background-effect {
         blur true

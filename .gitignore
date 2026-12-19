@@ -31,3 +31,6 @@ data/
 work/
 __pycache__/
 *.pyc
+
+# 旧外壳曾将运行时状态写到仓库内，迁移后也不要提交这些文件。
+/home/dot/noctalia/config/

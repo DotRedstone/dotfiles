@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/theme.json",
-  "name": "noctalia",
+  "name": "dms",
   "theme": {
     "primary": "{{colors.primary.default.hex}}",
     "secondary": "{{colors.secondary.default.hex}}",

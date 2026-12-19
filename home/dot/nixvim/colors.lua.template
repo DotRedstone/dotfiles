@@ -1,4 +1,4 @@
--- Noctalia Generated Colors for Neovim
+-- DMS Generated Colors for Neovim
 return {
   base = "{{colors.surface.default.hex}}",
   mantle = "{{colors.surface_container.default.hex}}",

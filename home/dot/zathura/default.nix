@@ -17,7 +17,7 @@
       statusbar-v-padding = 10;
     };
     extraConfig = ''
-      include noctaliarc
+      include dmsrc
     '';
   };
 }

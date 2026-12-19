@@ -121,7 +121,7 @@ let
     fi
 
     if [ "$locked" = "yes" ]; then
-      niri msg action power-on-monitors >/dev/null 2>&1 || noctalia msg dpms-on >/dev/null 2>&1 || true
+      niri msg action power-on-monitors >/dev/null 2>&1 || true
       exit 0
     fi
 
@@ -137,7 +137,7 @@ let
       ${pkgs.systemd}/bin/loginctl lock-sessions >/dev/null 2>&1 || true
     fi
     ${pkgs.coreutils}/bin/sleep 0.8
-    niri msg action power-off-monitors >/dev/null 2>&1 || noctalia msg dpms-off >/dev/null 2>&1 || true
+    niri msg action power-off-monitors >/dev/null 2>&1 || true
   '';
 
 in

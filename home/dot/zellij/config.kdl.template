@@ -1,6 +1,6 @@
-// Noctalia MD3 Theme Definitions
+// DMS MD3 Theme Definitions
 themes {
-    noctalia {
+    dms {
         fg "{{colors.on_surface.default.hex}}"
         bg "{{colors.surface.default.hex}}"
         black "{{colors.surface_variant.default.hex}}"
@@ -15,7 +15,7 @@ themes {
     }
 }
 
-theme "noctalia"
+theme "dms"
 default_layout "compact"
 
 ui {

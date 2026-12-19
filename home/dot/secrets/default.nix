@@ -15,15 +15,9 @@
     defaultSopsFile = ../../../secrets.yaml;
 
     secrets = {
-      # Noctalia API Keys
-      "gemini_api_key" = {
-        sopsFile = ../../../secrets/noctalia.yaml;
-      };
-      "wallhaven_api_key" = {
-        sopsFile = ../../../secrets/noctalia.yaml;
-      };
+      # DMS
       "deepseek_api_key" = {
-        sopsFile = ../../../secrets/noctalia.yaml;
+        sopsFile = ../../../secrets/desktop.yaml;
       };
 
       # S3 Cloud Mount

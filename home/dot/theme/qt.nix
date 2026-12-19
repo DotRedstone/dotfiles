@@ -52,10 +52,10 @@ in
   };
 
   xdg.configFile."qt5ct/qt5ct.conf".text =
-    qtctCommon "${config.home.homeDirectory}/.config/qt5ct/colors/noctalia.conf";
+    qtctCommon "${config.home.homeDirectory}/.config/qt5ct/colors/matugen.conf";
 
   xdg.configFile."qt6ct/qt6ct.conf".text =
-    qtctCommon "${config.home.homeDirectory}/.config/qt6ct/colors/noctalia.conf";
+    qtctCommon "${config.home.homeDirectory}/.config/qt6ct/colors/matugen.conf";
 
   xdg.configFile."environment.d/10-qt-theme.conf".text = ''
     QT_QPA_PLATFORM=${wayland.QT_QPA_PLATFORM}

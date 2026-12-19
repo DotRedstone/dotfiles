@@ -1,6 +1,6 @@
 # ---
 # Module: Dolphin Theme Sync
-# Description: Generates ~/.config/kdeglobals dynamically matching Noctalia palette
+# Description: Generates ~/.config/kdeglobals dynamically matching DMS palette
 # Scope: Home Manager
 # ---
 
@@ -22,7 +22,7 @@ def hex_to_rgb(hex_str, alpha=None):
         return f"{r},{g},{b}"
     return f"128,128,128,{alpha}" if alpha is not None else "128,128,128"
 
-colors_file = os.path.expanduser("~/.cache/dolphin-noctalia-theme/colors.json")
+colors_file = os.path.expanduser("~/.cache/dolphin-dms-theme/colors.json")
 wal_file = os.path.expanduser("~/.cache/wal/colors.json")
 
 data = None
@@ -75,8 +75,8 @@ variant_fg = hex_to_rgb(data.get("on_surface_variant", "#c9c5d0" if is_dark else
 outline = hex_to_rgb(data.get("outline", "#938f99" if is_dark else "#787680"))
 
 content = f"""[General]
-ColorScheme=noctalia
-Name=noctalia
+ColorScheme=dms
+Name=dms
 TerminalApplication=ghostty
 TerminalService=com.mitchellh.ghostty.desktop
 font=Maple Mono NF,11,-1,5,50,0,0,0,0,0
@@ -89,7 +89,7 @@ LastUsedCustomAccentColor={primary}
 accentColorFromWallpaper=false
 
 [KDE]
-colorScheme=noctalia
+colorScheme=dms
 widgetStyle=Breeze
 ShowIconsInMenuItems=true
 ShowIconsOnPushButtons=true
@@ -183,7 +183,7 @@ inactiveForeground={outline}
 
 scheme_dir = os.path.expanduser("~/.local/share/color-schemes")
 os.makedirs(scheme_dir, exist_ok=True)
-with open(os.path.join(scheme_dir, "noctalia.colors"), "w", encoding="utf-8") as f:
+with open(os.path.join(scheme_dir, "dms.colors"), "w", encoding="utf-8") as f:
     f.write(content)
 
 kde_globals_path = os.path.expanduser("~/.config/kdeglobals")
@@ -192,7 +192,7 @@ with open(kde_globals_path, "w", encoding="utf-8") as f:
 
 dolphin_dir = os.path.expanduser("~/.config/dolphin")
 os.makedirs(dolphin_dir, exist_ok=True)
-qss_content = f"""/* Dolphin Noctalia Stylesheet */
+qss_content = f"""/* Dolphin DMS Stylesheet */
 KFilePlacesView, QListView#placesView, DolphinPlacesView {{
     background-color: transparent;
     border: none;
@@ -250,7 +250,7 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
 with open(os.path.join(dolphin_dir, "dolphin.qss"), "w", encoding="utf-8") as f:
     f.write(qss_content)
 
-print("Updated ~/.local/share/color-schemes/noctalia.colors, ~/.config/kdeglobals and ~/.config/dolphin/dolphin.qss")
+print("Updated ~/.local/share/color-schemes/dms.colors, ~/.config/kdeglobals and ~/.config/dolphin/dolphin.qss")
 EOF
   '';
 in {

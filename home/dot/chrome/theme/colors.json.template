@@ -1,5 +1,5 @@
 {
-  "name": "Noctalia Chrome",
+  "name": "DMS Chrome",
   "ntpLink": "{{colors.primary.default.hex}}",
   "frame": "{{colors.surface.default.hex}}",
   "frameInactive": "{{colors.surface_variant.default.hex}}",

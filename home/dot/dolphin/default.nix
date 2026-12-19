@@ -1,6 +1,6 @@
 # ---
 # Module: Dolphin
-# Description: Feature-rich dual-pane KDE file manager with Breeze 6 & Noctalia theme
+# Description: Feature-rich dual-pane KDE file manager with Breeze 6 & DMS theme
 # Scope: Home Manager
 # ---
 

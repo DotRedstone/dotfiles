@@ -4,13 +4,14 @@
 # Scope: Home Manager
 # ---
 
-{ ... }: {
+{ config, ... }: {
   programs.zen-browser.profiles.dot = {
     userChrome = ''
       /* ==========================================================================
-         Zen Browser - Noctalia Dynamic Theme Integration
+         Zen Browser - DMS Dynamic Theme Integration
          ========================================================================== */
-      @import url("/home/dot/.cache/noctalia/zen-browser/zen-userChrome.css");
+      @import url("file://${config.xdg.configHome}/dms/zen.css");
+      @import url("file://${config.xdg.configHome}/dms/zen-palette.css");
 
       /* ==========================================================================
          Sidebar & Navigation Contrast Enhancements
@@ -293,9 +294,9 @@
 
     userContent = ''
       /* ==========================================================================
-         Zen Browser - Noctalia Dynamic Content Integration
+         Zen Browser - DMS Dynamic Content Integration
          ========================================================================== */
-      @import url("/home/dot/.cache/noctalia/zen-browser/zen-userContent.css");
+      @import url("file://${config.xdg.configHome}/dms/zen-palette.css");
 
       /* ==========================================================================
          Web Terminal & Monospace Typography Harmonization

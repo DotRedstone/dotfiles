@@ -233,19 +233,6 @@
     },
     "nixpkgs_3": {
       "locked": {
-        "lastModified": 1796840808,
-        "narHash": "sha256-/BtPGTioJrhfoKmAmXocXl74Wx/yhWGm0HCiJ/Fvmmk=",
-        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
-        "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1139489.a349d4b3ce42/nixexprs.tar.zst"
-      },
-      "original": {
-        "type": "tarball",
-        "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst"
-      }
-    },
-    "nixpkgs_4": {
-      "locked": {
         "lastModified": 1792116957,
         "narHash": "sha256-EjZqHKObBfIOeHZnMRVV87HB3pPq/WBkmRJWyFxmZu8=",
         "owner": "NixOS",
@@ -282,56 +269,6 @@
         "type": "github"
       }
     },
-    "noctalia": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_3"
-      },
-      "locked": {
-        "lastModified": 1797438021,
-        "narHash": "sha256-jPON7dJtbS7ojOos8ajZPUFnAB9nDaio79cXK3U8avo=",
-        "owner": "noctalia-dev",
-        "repo": "noctalia-shell",
-        "rev": "97360a3adad6ce85fc4e38f2b98ab8a6ed9002a3",
-        "type": "github"
-      },
-      "original": {
-        "owner": "noctalia-dev",
-        "repo": "noctalia-shell",
-        "type": "github"
-      }
-    },
-    "noctalia-media-lyrics": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1792227930,
-        "narHash": "sha256-iIDsA0qj0CbFsO1emuw95bft4dz19lUiIWVo6l2dGwA=",
-        "owner": "DotRedstone",
-        "repo": "noctalia-media-lyrics",
-        "rev": "dd57b0a22b61fea8ac4b5e6a9f3f3dd5ab5be582",
-        "type": "github"
-      },
-      "original": {
-        "owner": "DotRedstone",
-        "repo": "noctalia-media-lyrics",
-        "type": "github"
-      }
-    },
-    "noctalia-mihomo-control": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1792058303,
-        "narHash": "sha256-c82iQyKUInT3k6YePP/iuTbF6yMbPvTomAzhNlJF9GU=",
-        "owner": "DotRedstone",
-        "repo": "noctalia-mihomo-control",
-        "rev": "b675f266ee0f6c3aa192b6e44c079a5899c3bd6a",
-        "type": "github"
-      },
-      "original": {
-        "owner": "DotRedstone",
-        "repo": "noctalia-mihomo-control",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
         "antigravity-nix": "antigravity-nix",
@@ -342,9 +279,6 @@
         "niri": "niri",
         "nixpkgs": "nixpkgs_2",
         "nixvim": "nixvim",
-        "noctalia": "noctalia",
-        "noctalia-media-lyrics": "noctalia-media-lyrics",
-        "noctalia-mihomo-control": "noctalia-mihomo-control",
         "silent-sddm": "silent-sddm",
         "sops-nix": "sops-nix",
         "xwayclip": "xwayclip",
@@ -373,7 +307,7 @@
     },
     "sops-nix": {
       "inputs": {
-        "nixpkgs": "nixpkgs_4"
+        "nixpkgs": "nixpkgs_3"
       },
       "locked": {
         "lastModified": 1796436265,

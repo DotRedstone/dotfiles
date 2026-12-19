@@ -6,7 +6,7 @@ import sys
 import tempfile
 import time
 
-COLORS_FILE = os.path.expanduser("~/.cache/chrome-noctalia-theme/colors.json")
+COLORS_FILE = os.path.expanduser("~/.cache/chrome-dms-theme/colors.json")
 PREFS_CANDIDATES = [
     os.path.expanduser("~/.config/google-chrome/Default/Preferences"),
     os.path.expanduser("~/.config/chromium/Default/Preferences"),
@@ -68,7 +68,7 @@ with open(COLORS_FILE, encoding="utf-8") as handle:
 accent = argb(colors.get("ntpLink", "#000000"))
 # browser.theme.color_scheme2 取值见 Chrome theme_service.h:
 # kSystem=0、kLight=1、kDark=2。0 并不等于暗色，而是跟随系统明暗，
-# 这里按主题边框色的亮度显式选定，避免与 Noctalia 主题不一致。
+# 这里按主题边框色的亮度显式选定，避免与 DMS 主题不一致。
 scheme = 2 if is_dark(colors.get("frame", "#000000")) else 1
 
 with open(prefs_path, encoding="utf-8") as handle:

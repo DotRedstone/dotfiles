@@ -9,62 +9,10 @@
 
 { pkgs, lib, config, ... }:
 let
-  noctaliaAssets = "${config.programs.noctalia.package}/share/noctalia/assets";
   homeDir = config.home.homeDirectory;
 
-
-  # Ghostty 主题文件只接受 key=value，不能带段落式元数据。
-  ghosttyNoctaliaTemplate = pkgs.writeText "ghostty-noctalia.template" ''
-    palette = 0={{dank16term.color0.default.hex}}
-    palette = 1={{dank16term.color1.default.hex}}
-    palette = 2={{dank16term.color2.default.hex}}
-    palette = 3={{dank16term.color3.default.hex}}
-    palette = 4={{dank16term.color4.default.hex}}
-    palette = 5={{dank16term.color5.default.hex}}
-    palette = 6={{dank16term.color6.default.hex}}
-    palette = 7={{dank16term.color7.default.hex}}
-    palette = 8={{dank16term.color8.default.hex}}
-    palette = 9={{dank16term.color9.default.hex}}
-    palette = 10={{dank16term.color10.default.hex}}
-    palette = 11={{dank16term.color11.default.hex}}
-    palette = 12={{dank16term.color12.default.hex}}
-    palette = 13={{dank16term.color13.default.hex}}
-    palette = 14={{dank16term.color14.default.hex}}
-    palette = 15={{dank16term.color15.default.hex}}
-    background = {{colors.background.default.hex}}
-    foreground = {{colors.on_surface.default.hex}}
-    cursor-color = {{colors.primary.default.hex}}
-    cursor-text = {{colors.on_primary.default.hex}}
-    selection-background = {{colors.primary_container.default.hex}}
-    selection-foreground = {{colors.on_primary_container.default.hex}}
-  '';
-
-  dmsObsidianSync = pkgs.writeShellScript "dms-obsidian-sync" ''
+  dmsPrepareBindings = pkgs.writeShellScript "dms-prepare-bindings" ''
     set -eu
-    bash "${homeDir}/.local/state/noctalia/community-templates/obsidian/apply.sh" output 2>/dev/null | while IFS= read -r dst; do
-      if [ -n "$dst" ]; then
-        mkdir -p "$(dirname "$dst")"
-        cp -f "${homeDir}/.cache/noctalia/obsidian-snippet.css" "$dst" || true
-      fi
-    done
-  '';
-
-  dmsPrepareCommunityTemplates = pkgs.writeShellScript "dms-prepare-community-templates" ''
-    set -eu
-    mkdir -p "${homeDir}/.cache/dms/templates"
-    if [ -f "${homeDir}/.local/state/noctalia/community-templates/yazi/yazi.toml" ]; then
-      ${pkgs.gnused}/bin/sed 's/{{{/[fold-start]/g; s/}}}/[fold-end]/g' \
-        "${homeDir}/.local/state/noctalia/community-templates/yazi/yazi.toml" \
-        > "${homeDir}/.cache/dms/templates/yazi.toml"
-    fi
-    if [ -f "${homeDir}/.local/state/noctalia/community-templates/obsidian/obsidian.css" ]; then
-      ${pkgs.gnused}/bin/sed -E \
-        -e 's/\| set_alpha:? /| set_alpha: /g' \
-        -e 's/ \| (lighten|darken):? [0-9.]+//g' \
-        -e 's/\{\{colors\.([a-z0-9_]+)\.(default|light|dark)\.rgb_csv\}\}/{{colors.\1.\2.red}}, {{colors.\1.\2.green}}, {{colors.\1.\2.blue}}/g' \
-        "${homeDir}/.local/state/noctalia/community-templates/obsidian/obsidian.css" \
-        > "${homeDir}/.cache/dms/templates/obsidian.css"
-    fi
     PATH="${lib.makeBinPath [ pkgs.coreutils pkgs.diffutils ]}" \
       ${pkgs.bash}/bin/bash ${./switch-binds.sh} dms "${homeDir}/.config/niri/dms" \
       ${./dms-binds.kdl} ${./clavis-binds.kdl}
@@ -87,11 +35,6 @@ let
       "$busctl" --user call org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisterStatusNotifierItem s "$name" >/dev/null 2>&1 || true
     done
   '';
-
-  noctaliaUserTemplates = builtins.replaceStrings
-    [ "[theme.templates.user." ]
-    [ "[templates." ]
-    (builtins.readFile ../noctalia/config/user-templates.toml);
 
   mkQmlImportPath = qmlPkgs:
     lib.concatStringsSep ":" (map (o: "${o}/${pkgs.qt6.qtbase.qtQmlPrefix}") qmlPkgs);
@@ -209,82 +152,8 @@ in
     pkgs.quickshell
   ];
 
-  # [Matugen User Templates Bridge]
-  xdg.configFile."matugen/config.toml".text = ''
-    [config]
-
-    ${noctaliaUserTemplates}
-
-    # Noctalia Built-in & Community App Templates Bridge
-    [templates.niri_noctalia]
-    input_path = "${noctaliaAssets}/templates/niri/niri.kdl"
-    output_path = "${homeDir}/.config/niri/noctalia.kdl"
-
-    [templates.gtk3_noctalia]
-    input_path = "${noctaliaAssets}/templates/gtk/gtk3.css"
-    output_path = "${homeDir}/.config/gtk-3.0/noctalia.css"
-    post_hook = "bash '${noctaliaAssets}/templates/gtk/apply.sh' {{ mode }} >/dev/null 2>&1 || true"
-
-    [templates.gtk4_noctalia]
-    input_path = "${noctaliaAssets}/templates/gtk/gtk4.css"
-    output_path = "${homeDir}/.config/gtk-4.0/noctalia.css"
-
-    [templates.qt5_noctalia]
-    input_path = "${noctaliaAssets}/templates/qt/qtct.conf"
-    output_path = "${homeDir}/.config/qt5ct/colors/noctalia.conf"
-
-    [templates.qt6_noctalia]
-    input_path = "${noctaliaAssets}/templates/qt/qtct.conf"
-    output_path = "${homeDir}/.config/qt6ct/colors/noctalia.conf"
-
-    [templates.ghostty_noctalia]
-    input_path = "${ghosttyNoctaliaTemplate}"
-    output_path = "${homeDir}/.config/ghostty/themes/Noctalia"
-
-    [templates.kitty_noctalia]
-    input_path = "${dms-shell}/share/quickshell/dms/matugen/templates/kitty.conf"
-    output_path = "${homeDir}/.config/kitty/themes/noctalia.conf"
-    post_hook = "pkill -USR1 kitty >/dev/null 2>&1 || true"
-
-    [templates.btop_noctalia]
-    input_path = "${noctaliaAssets}/templates/btop/btop.theme"
-    output_path = "${homeDir}/.config/btop/themes/noctalia.theme"
-
-    [templates.cava_noctalia]
-    input_path = "${noctaliaAssets}/templates/cava/cava.ini"
-    output_path = "${homeDir}/.config/cava/themes/noctalia"
-    post_hook = "pkill -USR2 cava >/dev/null 2>&1 || true"
-
-    [templates.telegram_noctalia]
-    input_path = "${homeDir}/.local/state/noctalia/community-templates/telegram/telegram.tdesktop-theme"
-    output_path = "${homeDir}/.config/telegram-desktop/themes/noctalia.tdesktop-theme"
-
-    [templates.obsidian_noctalia]
-    input_path = "${homeDir}/.cache/dms/templates/obsidian.css"
-    output_path = "${homeDir}/.cache/noctalia/obsidian-snippet.css"
-    post_hook = "${dmsObsidianSync} >/dev/null 2>&1 || true"
-
-    [templates.obs_noctalia]
-    input_path = "${homeDir}/.local/state/noctalia/community-templates/obs/matugen.obt"
-    output_path = "${homeDir}/.config/obs-studio/themes/matugen.obt"
-
-    [templates.zathura_noctalia]
-    input_path = "${homeDir}/.local/state/noctalia/community-templates/zathura/zathurarc"
-    output_path = "${homeDir}/.config/zathura/noctaliarc"
-
-    [templates.yazi_noctalia]
-    input_path = "${homeDir}/.cache/dms/templates/yazi.toml"
-    output_path = "${homeDir}/.config/yazi/flavors/noctalia.yazi/flavor.toml"
-
-    [templates.zen_browser_chrome]
-    input_path = "${homeDir}/.local/state/noctalia/community-templates/zen-browser/zen-userChrome.css"
-    output_path = "${homeDir}/.cache/noctalia/zen-browser/zen-userChrome.css"
-
-    [templates.zen_browser_content]
-    input_path = "${homeDir}/.local/state/noctalia/community-templates/zen-browser/zen-userContent.css"
-    output_path = "${homeDir}/.cache/noctalia/zen-browser/zen-userContent.css"
-    post_hook = "bash '${homeDir}/.local/state/noctalia/community-templates/zen-browser/apply.sh' >/dev/null 2>&1 || true"
-  '';
+  # 供编辑器在可写的用户扩展目录安装，DMS 直接更新扩展内的配色文件。
+  xdg.dataFile."dms/dms-theme.vsix".source = "${dms-shell}/share/quickshell/dms/matugen/dms-theme.vsix";
 
   # [Service]
   systemd.user.services.dms = {
@@ -301,7 +170,7 @@ in
       Environment = [ "QS_DISABLE_CRASH_HANDLER=1" ];
       # 仅把 DeepSeek API key 以 credential 形式注入给 dms，不再全局广播。
       LoadCredential = "deepseek_api_key:${config.sops.secrets."deepseek_api_key".path}";
-      ExecStartPre = "${dmsPrepareCommunityTemplates}";
+      ExecStartPre = "${dmsPrepareBindings}";
       ExecStart = "${dmsLauncher}";
       ExecStartPost = [ "${dmsTraySync}" ];
       Restart = "on-failure";

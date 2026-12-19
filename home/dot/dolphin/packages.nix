@@ -17,7 +17,7 @@ let
         --prefix XDG_DATA_DIRS : "${customPapirus}/share:${pkgs.kdePackages.breeze-icons}/share:${pkgs.kdePackages.breeze}/share:${pkgs.kdePackages.plasma-integration}/share:${pkgs.kdePackages.konsole}/share:${pkgs.kdePackages.kio-extras}/share:${pkgs.kdePackages.ark}/share:${pkgs.kdePackages.kio-admin}/share" \
         --set QT_STYLE_OVERRIDE "adwaita-dark" \
         --set QT_QPA_PLATFORMTHEME "kde" \
-        --run 'export KDE_COLOR_SCHEME_PATH="$HOME/.local/share/color-schemes/noctalia.colors"' \
+        --run 'export KDE_COLOR_SCHEME_PATH="$HOME/.local/share/color-schemes/dms.colors"' \
         --run 'if [[ -f "$HOME/.config/dolphin/dolphin.qss" ]]; then set -- "-stylesheet" "$HOME/.config/dolphin/dolphin.qss" "$@"; fi'
     '';
   };

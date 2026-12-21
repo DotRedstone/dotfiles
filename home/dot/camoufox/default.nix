@@ -4,7 +4,7 @@
 # Scope: Home Manager
 # ---
 
-{ pkgs, ... }:
+{ pkgs, config, ... }:
 let
   camoufox = pkgs.callPackage ./package.nix { };
   onePasswordExtension = pkgs.callPackage ./onepassword-extension.nix { };
@@ -23,6 +23,12 @@ in
     launcher
     gui
   ];
+
+  # 与 Zen 共用 Matugen 的浏览器色板，界面选择器各自维护。
+  xdg.configFile."camoufox/warden.css".text = ''
+    @import url("file://${config.home.homeDirectory}/.cache/noctalia/zen-browser/zen-userChrome.css");
+    ${builtins.readFile ./userChrome.css}
+  '';
 
   xdg.desktopEntries.camoufox-manager = {
     name = "Camoufox 多账号管理";

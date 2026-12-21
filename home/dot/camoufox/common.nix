@@ -299,6 +299,19 @@ def write_user_js(profile_dir: pathlib.Path, proxy_url: str | None, enable_exten
             'user_pref("network.proxy.ssl_port", 0);',
         ])
 
+    # 只接管本模块创建的界面样式链接，已有个人样式保持原样。
+    theme = pathlib.Path.home() / ".config/camoufox/warden.css"
+    chrome = profile_dir / "chrome" / "userChrome.css"
+    if theme.is_file() and not chrome.parent.is_symlink():
+        try:
+            chrome.parent.mkdir(exist_ok=True)
+            if not chrome.exists() and not chrome.is_symlink():
+                chrome.symlink_to(theme)
+            if chrome.is_symlink() and chrome.readlink() == theme:
+                lines.append('user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);')
+        except OSError:
+            pass
+
     (profile_dir / "user.js").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

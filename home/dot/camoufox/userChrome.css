@@ -1,0 +1,98 @@
+/* 只设置浏览器界面，地址栏的安全标识和扩展图标保留原色。 */
+:root {
+  color-scheme: light dark !important;
+  --mc-panel: var(--wd-surface, light-dark(#eee9f0, #1b181f));
+  --mc-field: var(--wd-field, light-dark(#e0dbe5, #27242d));
+  --mc-fg: var(--wd-fg, light-dark(#34313a, #eae3ef));
+  --mc-accent: var(--wd-accent, light-dark(#655789, #cec0ec));
+  --mc-selected: var(--wd-selected, light-dark(#d0c5e4, #3e384c));
+  --mc-selected-fg: var(--wd-selected-fg, light-dark(#554e63, #c4bbd4));
+  --toolbar-bgcolor: var(--mc-panel) !important;
+  --toolbar-color: var(--mc-fg) !important;
+  --toolbarbutton-icon-fill: var(--mc-fg) !important;
+  --toolbarbutton-border-radius: 16px !important;
+  --toolbarbutton-hover-background: var(--mc-field) !important;
+  --toolbarbutton-active-background: var(--mc-selected) !important;
+  --toolbar-field-color: var(--mc-fg) !important;
+  --toolbar-field-focus-color: var(--mc-fg) !important;
+  --toolbar-field-background-color: var(--mc-field) !important;
+  --toolbar-field-background-color-focus: var(--mc-field) !important;
+  --toolbar-field-border-color-focus: var(--mc-accent) !important;
+  --toolbar-field-text-color: var(--mc-fg) !important;
+  --toolbar-field-text-color-focus: var(--mc-fg) !important;
+  --tab-border-radius: 16px !important;
+  --tab-selected-bgcolor: var(--mc-selected) !important;
+  --tab-selected-textcolor: var(--mc-selected-fg) !important;
+  --arrowpanel-background: var(--mc-panel) !important;
+  --arrowpanel-color: var(--mc-fg) !important;
+  --arrowpanel-border-radius: 18px !important;
+  --arrowpanel-menuitem-border-radius: 12px !important;
+}
+
+#navigator-toolbox, #TabsToolbar, #nav-bar, #PersonalToolbar {
+  background: var(--mc-panel) !important;
+  color: var(--mc-fg) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.tab-label, #urlbar-input, .urlbarView-row, .menu-text, .menu-iconic-text, .subviewbutton {
+  font-family: "Maple Mono NF", "FZYJHK B", sans-serif !important;
+}
+.tab-background {
+  border-radius: 16px !important;
+  box-shadow: none !important;
+}
+.tabbrowser-tab[selected] .tab-background {
+  background: var(--mc-selected) !important;
+  outline: none !important;
+}
+#urlbar {
+  --urlbar-background-color: var(--mc-field) !important;
+  --urlbar-background-color-focus: var(--mc-field) !important;
+  --urlbar-box-background-color: var(--mc-selected) !important;
+  --urlbar-box-background-color-focus: var(--mc-selected) !important;
+  --toolbar-field-border-color-focus: var(--mc-accent) !important;
+  color: var(--mc-fg) !important;
+}
+#urlbar > .urlbar-background, #searchbar {
+  border-radius: 18px !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#urlbar[focused]:not([open]) > .urlbar-background {
+  outline: 2px solid var(--mc-accent) !important;
+  outline-offset: -2px !important;
+}
+#urlbar-input-container, .urlbar-input-container { padding-inline: 10px !important; }
+.urlbarView-row-inner { border-radius: 12px !important; }
+.urlbarView-row[selected] > .urlbarView-row-inner {
+  background: var(--mc-selected) !important;
+  color: var(--mc-selected-fg) !important;
+}
+menupopup, panel {
+  --panel-border-color: transparent !important;
+  --panel-background-color: var(--mc-field) !important;
+  --panel-text-color: var(--mc-fg) !important;
+  --panel-border-radius: 18px !important;
+  --panel-padding: 6px !important;
+}
+menupopup {
+  appearance: none !important;
+  --menuitem-border-radius: 12px !important;
+}
+menupopup > :is(menu, menuitem) {
+  appearance: none !important;
+  color: var(--mc-fg) !important;
+  min-height: 34px !important;
+  border-radius: 12px !important;
+  padding-block: 7px !important;
+  padding-inline: 12px !important;
+}
+menupopup > :is(menu, menuitem)[disabled] {
+  color: var(--wd-muted, GrayText) !important;
+  opacity: 0.75 !important;
+}
+menupopup > :is(menu, menuitem):is([_moz-menuactive], [open="true"]):not([disabled]) {
+  background: var(--mc-selected) !important;
+  color: var(--mc-selected-fg) !important;
+}

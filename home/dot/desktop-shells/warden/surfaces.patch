@@ -1,0 +1,161 @@
+--- a/DCommon/Session/PowerMenuView.qml
++++ b/DCommon/Session/PowerMenuView.qml
+@@ -11,4 +11,5 @@
+     property var actions: []
+     property var actionProvider: null
++    property bool expressive: false
+     property bool gridLayout: false
+     property int gridColumns: 1
+@@ -30,5 +31,5 @@
+     implicitHeight: buttons.implicitHeight + Style.spacingL * 2 + (showHint ? hint.implicitHeight + Style.spacingM : 0)
+     color: Style.cardSurface
+-    border.width: Style.layerOutlineWidth
++    border.width: expressive ? 0 : Style.layerOutlineWidth
+     border.color: Style.outlineMedium
+     radius: Style.windowRadius
+@@ -62,4 +63,7 @@
+                 height: root.gridLayout ? Math.max(LockMetrics.powerGridButtonHeight, content.implicitHeight + Style.spacingM * 2) : Style.listItemHeight
+                 isSelected: root.selectedIndex === index
++                surfaceColor: root.expressive ? (root.gridLayout ? Style.chipSurface : Style.cardSurface)
++                                              : Style.foregroundColor(Style.cardSurface, Style.isFloatingWindow(button))
++                border.width: root.expressive || externalHighlight ? 0 : Style.layerOutlineWidth
+                 firstInGroup: root.gridLayout || index === 0
+                 lastInGroup: root.gridLayout || index === root.actions.length - 1
+@@ -103,4 +107,5 @@
+                             anchors.verticalCenter: parent.verticalCenter
+                             name: button.actionData.icon || ""
++                            filled: root.expressive && button.isSelected
+                             size: Style.iconSizeMedium
+                             color: button.tint
+@@ -148,4 +153,5 @@
+                                 anchors.horizontalCenter: parent.horizontalCenter
+                                 name: button.actionData.icon || ""
++                                filled: root.expressive && button.isSelected
+                                 size: Style.iconSizeLarge
+                                 color: button.tint
+--- a/Modules/PowerMenu/PowerMenuContent.qml
++++ b/Modules/PowerMenu/PowerMenuContent.qml
+@@ -390,4 +390,5 @@
+     PowerMenuView {
+         id: powerView
++        expressive: !!Theme.warden
+         anchors.fill: parent
+         color: "transparent"
+--- a/Modules/Notifications/NotificationCard.qml
++++ b/Modules/Notifications/NotificationCard.qml
+@@ -80,5 +80,5 @@
+     bottomRightRadius: bottomLeftRadius
+     color: keyboardSelected ? Theme.selectedContainer : surfaceColor
+-    border.width: Theme.layerOutlineWidth
++    border.width: Theme.warden ? 0 : Theme.layerOutlineWidth
+     border.color: Theme.outlineMedium
+     clip: true
+@@ -301,5 +301,5 @@
+                     font.pixelSize: NotificationMetrics.summarySize + (Theme.warden ? 1 : 0)
+                     font.weight: Theme.fontWeightMedium
+-                    color: Theme.onSurface
++                    color: Theme.warden && root.keyboardSelected ? Theme.onSelectedContainer : Theme.onSurface
+                     elide: root.descriptionExpanded ? Text.ElideNone : Text.ElideRight
+                     maximumLineCount: root.descriptionExpanded ? -1 : 1
+@@ -315,5 +315,5 @@
+                     horizontalAlignment: Text.AlignLeft
+                     font.pixelSize: NotificationMetrics.bodySize
+-                    color: Theme.onSurfaceVariant
++                    color: Theme.warden && root.keyboardSelected ? Theme.onSelectedContainer : Theme.onSurfaceVariant
+                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                     maximumLineCount: root.descriptionExpanded ? -1 : NotificationMetrics.collapsedLines
+--- a/Modules/Notifications/Center/NotificationCard.qml
++++ b/Modules/Notifications/Center/NotificationCard.qml
+@@ -25,6 +25,8 @@
+     property real contentOpacity: 1
+     property real swipeBleed: 0
+-    readonly property color cardSurfaceColor: Theme.foregroundColor(nested ? Theme.chipSurface : Theme.cardSurface, Theme.isFloatingWindow(root))
+-    readonly property color cardChipColor: nested ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerFocus) : Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root))
++    readonly property color cardSurfaceColor: Theme.warden ? (nested ? Theme.chipSurface : Theme.cardSurface)
++                                                  : Theme.foregroundColor(nested ? Theme.chipSurface : Theme.cardSurface, Theme.isFloatingWindow(root))
++    readonly property color cardChipColor: Theme.warden ? (nested ? Theme.chipSurfaceNested : Theme.chipSurface)
++                                               : nested ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerFocus) : Theme.foregroundColor(Theme.chipSurface, Theme.isFloatingWindow(root))
+     readonly property real expandedTargetHeight: {
+         let total = groupHeader.height;
+--- a/Modules/Notifications/Popup/NotificationPopup.qml
++++ b/Modules/Notifications/Popup/NotificationPopup.qml
+@@ -661,5 +661,5 @@
+             color: "transparent"
+             border.color: win.connectedFrameMode ? Theme.withAlpha(BlurService.borderColor, 0) : BlurService.borderColor
+-            border.width: win.connectedFrameMode ? 0 : BlurService.borderWidth
++            border.width: Theme.warden || win.connectedFrameMode ? 0 : BlurService.borderWidth
+             z: 100
+         }
+--- a/Modules/DDash/Media/MediaEmptyState.qml
++++ b/Modules/DDash/Media/MediaEmptyState.qml
+@@ -48,6 +48,7 @@
+             text: I18n.tr("No media found.", "Media player empty state when no player is running")
+             color: root.inkColor
+-            fontToken: DCommon.Fonts.gochiHand
+-            font.pixelSize: root.textSize
++            fontToken: Theme.warden ? "ui" : DCommon.Fonts.gochiHand
++            font.pixelSize: Theme.warden ? Theme.fontSizeLarge : root.textSize
++            wrapMode: Theme.warden ? Text.WrapAtWordBoundaryOrAnywhere : Text.NoWrap
+             horizontalAlignment: Text.AlignHCenter
+         }
+--- a/Modules/DDash/Media/MediaTransportButton.qml
++++ b/Modules/DDash/Media/MediaTransportButton.qml
+@@ -22,5 +22,5 @@
+
+     checkable: root.mediaAction === "shuffle" || root.mediaAction === "play" || root.mediaAction === "repeat"
+-    iconFilled: false
++    iconFilled: !!Theme.warden && (mediaAction === "play" || checked)
+
+     iconName: {
+--- a/Modules/DDash/Media/BentoChrome.qml
++++ b/Modules/DDash/Media/BentoChrome.qml
+@@ -120,6 +120,6 @@
+                     visible: root.cardBackgrounds
+                     radius: DashMetrics.mediaInnerRadius
+-                    color: DashMetrics.cardColor
+-                    border.width: Theme.layerOutlineWidth
++                    color: Theme.warden ? Theme.cardSurface : DashMetrics.cardColor
++                    border.width: Theme.warden ? 0 : Theme.layerOutlineWidth
+                     border.color: Theme.outlineMedium
+                 }
+--- a/DCommon/Widgets/DKeycap.qml
++++ b/DCommon/Widgets/DKeycap.qml
+@@ -12 +12,2 @@
+-    readonly property real bevelDepth: Style.outlineWidthFocused
++    property bool tonal: false
++    readonly property real bevelDepth: tonal ? 0 : Style.outlineWidthFocused
+@@ -16,2 +17,2 @@
+-    radius: Style.cornerRadiusXS
+-    color: Style.outlineVariant
++    radius: tonal ? Math.min(height / 2, Style.cornerRadiusS) : Style.cornerRadiusXS
++    color: tonal ? Style.secondaryContainer : Style.outlineVariant
+@@ -23,2 +24,2 @@
+-        color: Style.chipSurface
+-        border.width: Style.outlineWidth
++        color: root.tonal ? "transparent" : Style.chipSurface
++        border.width: root.tonal ? 0 : Style.outlineWidth
+--- a/Modals/KeybindsContent.qml
++++ b/Modals/KeybindsContent.qml
+@@ -73,2 +73,2 @@
+-                anchors.leftMargin: Theme.spacingM
+-                anchors.rightMargin: Theme.spacingS
++                anchors.leftMargin: Theme.warden ? Theme.spacingL : Theme.spacingM
++                anchors.rightMargin: Theme.warden ? Theme.spacingM : Theme.spacingS
+@@ -119 +119,2 @@
+-                                    textColor: Theme.primary
++                                    tonal: !!Theme.warden
++                                    textColor: tonal ? Theme.onSecondaryContainer : Theme.primary
+@@ -569,4 +570,10 @@
+                     id: searchField
+                     Layout.fillWidth: true
++                    borderWidth: Theme.warden ? 0 : Theme.outlineWidth
++                    focusedBorderWidth: Theme.warden ? 0 : Math.max(borderWidth, Theme.focusRingWidth)
++                    Binding on backgroundColor {
++                        when: !!Theme.warden
++                        value: searchField.inputFocused ? Theme.secondaryContainer : Theme.surfaceContainerHigh
++                    }
+                     placeholderText: I18n.tr("Search")
+                     keyForwardTargets: [content]
+@@ -790 +797 @@
+-                                    readonly property bool isTwoColumn: rightFlickable.width > 550
++                                    readonly property bool isTwoColumn: rightFlickable.width > (Theme.warden ? 740 : 550)

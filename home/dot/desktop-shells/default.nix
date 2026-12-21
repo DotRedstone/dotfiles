@@ -1,15 +1,14 @@
 # ---
 # Module: Desktop Shells Switchboard
-# Description: Unified entry point for optional Wayland desktop shells and switcher
+# Description: DMS shell, plugins and application theme integration
 # Scope: Home Manager
 # ---
 
 { ... }: {
   imports = [
     ./dms.nix
+    ./dms-templates.nix
     ./dms-plugin-patches.nix
     ./dms-color-scheme.nix
-    ./clavis.nix
-    ./switcher.nix
   ];
 }

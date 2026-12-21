@@ -1,0 +1,988 @@
+--- a/Common/SettingsData.qml
++++ b/Common/SettingsData.qml
+@@ -1193,6 +1193,10 @@
+     property var barIpcRevealStates: ({})
+
+     property var dockConfigs: Spec.SPEC.dockConfigs.def
++    property var wardenUiEnabled: Spec.SPEC.wardenUiEnabled.def
++    property string wardenSelectionRole: Spec.SPEC.wardenSelectionRole.def
++    property bool wardenStrongLabels: Spec.SPEC.wardenStrongLabels.def
++    property int wardenIslandOpacity: Spec.SPEC.wardenIslandOpacity.def
+     property var barConfigs: Spec.SPEC.barConfigs.def
+
+     property var desktopWidgetInstances: Spec.SPEC.desktopWidgetInstances.def
+--- a/Common/Theme.qml
++++ b/Common/Theme.qml
+@@ -18,6 +18,16 @@
+
+ Singleton {
+     id: root
++
++    readonly property bool wardenHasIslands: SettingsData.barConfigs?.some(bar => bar?.wardenIslands === true) ?? false
++    readonly property bool wardenAvailable: wardenHasIslands || SettingsData.wardenUiEnabled != null
++    readonly property real wardenIslandAlpha: Math.max(60, Math.min(100, SettingsData.wardenIslandOpacity)) / 100
++    readonly property DCommon.WardenStyle wardenTokens: DCommon.WardenStyle {
++        palette: root
++        selectionRole: SettingsData.wardenSelectionRole
++        strongLabels: SettingsData.wardenStrongLabels
++    }
++    readonly property var warden: (SettingsData.wardenUiEnabled ?? wardenHasIslands) ? wardenTokens : null
+     readonly property var log: Log.scoped("Theme")
+
+     readonly property string stateDir: Paths.strip(StandardPaths.writableLocation(StandardPaths.GenericCacheLocation).toString()) + "/dms"
+@@ -371,10 +381,10 @@
+     property color surfaceContainerHighest: currentThemeData.surfaceContainerHighest || surfaceContainerHigh
+     property color surfaceBright: currentThemeData.surfaceBright || (isLightMode ? surface : surfaceContainerHighest)
+     property color surfaceDim: currentThemeData.surfaceDim || (isLightMode ? surfaceContainer : background)
+-    readonly property color hostSurface: typeof SettingsData === "undefined" ? surface : surfaceRoleColor(SettingsData.hostSurfaceColor, SettingsData.hostSurfaceCustomColor, surface)
+-    readonly property color cardSurface: typeof SettingsData === "undefined" ? surfaceContainer : surfaceRoleColor(SettingsData.cardSurfaceColor, SettingsData.cardSurfaceCustomColor, surfaceContainer)
+-    readonly property color chipSurface: typeof SettingsData === "undefined" ? surfaceContainerHigh : surfaceRoleColor(SettingsData.chipSurfaceColor, SettingsData.chipSurfaceCustomColor, surfaceContainerHigh)
+-    readonly property color chipSurfaceNested: typeof SettingsData === "undefined" ? surfaceContainerHighest : surfaceRoleColor(SettingsData.chipSurfaceNestedColor, SettingsData.chipSurfaceNestedCustomColor, surfaceContainerHighest)
++    readonly property color hostSurface: typeof SettingsData === "undefined" ? surface : surfaceRoleColor(SettingsData.hostSurfaceColor, SettingsData.hostSurfaceCustomColor, warden?.hostSurface ?? surface)
++    readonly property color cardSurface: typeof SettingsData === "undefined" ? surfaceContainer : surfaceRoleColor(SettingsData.cardSurfaceColor, SettingsData.cardSurfaceCustomColor, warden?.cardSurface ?? surfaceContainer)
++    readonly property color chipSurface: typeof SettingsData === "undefined" ? surfaceContainerHigh : surfaceRoleColor(SettingsData.chipSurfaceColor, SettingsData.chipSurfaceCustomColor, warden?.controlSurface ?? surfaceContainerHigh)
++    readonly property color chipSurfaceNested: typeof SettingsData === "undefined" ? surfaceContainerHighest : surfaceRoleColor(SettingsData.chipSurfaceNestedColor, SettingsData.chipSurfaceNestedCustomColor, warden?.embeddedSurface ?? surfaceContainerHighest)
+     readonly property color tooltipSurface: typeof SettingsData === "undefined" ? inverseSurface : surfaceRoleColor(SettingsData.tooltipSurfaceColor, SettingsData.tooltipSurfaceCustomColor, inverseSurface)
+     readonly property color tooltipText: Contrast.readableOn(tooltipSurface, [inverseOnSurface, surfaceText, (isLightColor(tooltipSurface) ? contrastDark : contrastLight)])
+     readonly property real containerSaturation: typeof SettingsData === "undefined" ? 1 : SettingsData.containerSaturation / 100
+@@ -384,7 +394,7 @@
+     property color tertiaryContainer: currentThemeData.tertiaryContainer || blend(surfaceContainerHigh, tertiary, 0.35)
+     readonly property real selectedContainerTint: currentThemeData.selectedContainerTint ?? 0.2
+     readonly property bool themedSelectedContainer: !!currentThemeData.secondaryContainer && Contrast.isTonal(secondaryContainer, onSecondaryContainer) && Contrast.isTonal(secondaryContainer, surfaceText)
+-    readonly property color selectedContainer: currentThemeData.selectedContainer || (themedSelectedContainer ? secondaryContainer : Contrast.subtleTint(surfaceContainerHigh, primary, surfaceText, selectedContainerTint))
++    readonly property color selectedContainer: warden?.selectedContainer ?? (currentThemeData.selectedContainer || (themedSelectedContainer ? secondaryContainer : Contrast.subtleTint(surfaceContainerHigh, primary, surfaceText, selectedContainerTint)))
+     readonly property color accentOnSelectedContainer: currentThemeData.accentOnSelectedContainer || (Contrast.ratio(primary, selectedContainer) >= 3 ? primary : onSelectedContainer)
+     readonly property color accentOnPrimaryContainer: currentThemeData.accentOnPrimaryContainer || (Contrast.ratio(primary, primaryContainer) >= 3 ? primary : onPrimaryContainer)
+     readonly property var accents: Accents.derive(primary, isLightMode, currentThemeData.accents ?? null)
+@@ -463,7 +473,7 @@
+         Binding {
+             target: root
+             property: "onSelectedContainer"
+-            value: root.currentThemeData.onSelectedContainer || (root.currentThemeData.selectedContainer ? Contrast.readableOn(root.selectedContainer, root.onContainerCandidates) : root.themedSelectedContainer ? root.onSecondaryContainer : root.surfaceText)
++            value: root.warden ? root.warden.selectedText : root.currentThemeData.onSelectedContainer || (root.currentThemeData.selectedContainer ? Contrast.readableOn(root.selectedContainer, root.onContainerCandidates) : root.themedSelectedContainer ? root.onSecondaryContainer : root.surfaceText)
+         }
+     ]
+     readonly property var onContainerCandidates: [surfaceText, surface, contrastLight, contrastDark]
+@@ -1145,10 +1155,10 @@
+     readonly property real notificationCardPadding: spacingM
+     readonly property real notificationCardPaddingCompact: spacingS
+
+-    readonly property real stateLayerHover: 0.08
+-    readonly property real stateLayerFocus: 0.1
+-    readonly property real stateLayerPressed: 0.1
+-    readonly property real stateLayerDrag: 0.16
++    readonly property real stateLayerHover: warden?.stateLayerHover ?? (0.08)
++    readonly property real stateLayerFocus: warden?.stateLayerFocus ?? (0.1)
++    readonly property real stateLayerPressed: warden?.stateLayerPressed ?? (0.1)
++    readonly property real stateLayerDrag: warden?.stateLayerDrag ?? (0.16)
+
+     readonly property int popoutAnimationDuration: {
+         if (typeof SettingsData === "undefined")
+@@ -1173,9 +1183,9 @@
+     readonly property real cornerRadiusXXS: Shape.radius("xxs", shapeScale, fixedRadius)
+     readonly property real cornerRadiusXS: Shape.radius("xs", shapeScale, fixedRadius)
+     readonly property real cornerRadiusS: Shape.radius("s", shapeScale, fixedRadius)
+-    readonly property real cornerRadiusM: Shape.radius("m", shapeScale, fixedRadius)
+-    readonly property real cornerRadiusL: Shape.radius("l", shapeScale, fixedRadius)
+-    readonly property real cornerRadiusLIncreased: Shape.radius("lIncreased", shapeScale, fixedRadius)
++    readonly property real cornerRadiusM: warden?.cornerRadiusM ?? (Shape.radius("m", shapeScale, fixedRadius))
++    readonly property real cornerRadiusL: warden?.cornerRadiusL ?? (Shape.radius("l", shapeScale, fixedRadius))
++    readonly property real cornerRadiusLIncreased: warden?.cornerRadiusLIncreased ?? (Shape.radius("lIncreased", shapeScale, fixedRadius))
+     readonly property real cornerRadiusXL: Shape.radius("xl", shapeScale, fixedRadius)
+     readonly property real cornerRadiusXLIncreased: Shape.radius("xlIncreased", shapeScale, fixedRadius)
+     readonly property real cornerRadiusXXL: Shape.radius("xxl", shapeScale, fixedRadius)
+@@ -1190,7 +1200,7 @@
+         const override = SettingsData[CompositorService.configKey + "LayoutRadiusOverride"];
+         return override === undefined ? -1 : override;
+     }
+-    readonly property real windowRadius: compositorRadiusOverride >= 0 ? compositorRadiusOverride : cornerRadiusL
++    readonly property real windowRadius: compositorRadiusOverride >= 0 ? compositorRadiusOverride : (warden?.windowRadius ?? cornerRadiusL)
+
+     function scaledRadius(radius, limit) {
+         return Shape.scaledRadius(radius, limit, shapeScale, fixedRadius);
+@@ -1209,6 +1219,8 @@
+     readonly property bool pillControls: !classicStyle
+
+     function buttonRadius(width, height, sizeHeight, pressed, round) {
++        if (warden)
++            return warden.buttonRadius(width, height, sizeHeight, pressed, round);
+         return Shape.buttonRadius(width, height, sizeHeight, pressed, round, shapeScale, fixedRadius, shapeMorph, pillControls);
+     }
+
+@@ -1229,8 +1241,8 @@
+     readonly property real densityStepM: densityLevel * spacingS
+     readonly property real densityStepXS: densityLevel * spacingXXS
+     readonly property real groupedListGap: spacingXXS
+-    readonly property real groupedListInnerRadius: innerRadius("xs")
+-    readonly property real groupedListOuterRadius: cornerRadiusL
++    readonly property real groupedListInnerRadius: warden?.groupedListInnerRadius ?? (innerRadius("xs"))
++    readonly property real groupedListOuterRadius: warden?.groupedListOuterRadius ?? (cornerRadiusL)
+
+     property string fontFamily: typeof SettingsData !== "undefined" ? resolvedFontFamily(SettingsData.fontFamily) : DCommon.Fonts.sans
+
+@@ -1270,7 +1282,7 @@
+     }
+
+     property int fontWeight: typeof SettingsData !== "undefined" ? SettingsData.fontWeight : Font.Normal
+-    readonly property int fontWeightMedium: shiftedFontWeight(Font.Medium)
++    readonly property int fontWeightMedium: warden?.fontWeightMedium ?? (shiftedFontWeight(Font.Medium))
+     readonly property int fontWeightBold: shiftedFontWeight(Font.Bold)
+
+     function shiftedFontWeight(weight) {
+@@ -1306,11 +1318,11 @@
+     readonly property real listItemHeight: 56
+     readonly property real listItemTwoLineHeight: 72
+     readonly property real avatarSize: 36
+-    readonly property real sliderTrackHeight: 16
+-    readonly property real sliderHandleWidth: 4
+-    readonly property real sliderHandleWidthPressed: shapeMorph ? 2 : sliderHandleWidth
++    readonly property real sliderTrackHeight: warden?.sliderTrackHeight ?? (16)
++    readonly property real sliderHandleWidth: warden?.sliderHandleWidth ?? (4)
++    readonly property real sliderHandleWidthPressed: warden?.sliderHandleWidthPressed ?? (shapeMorph ? 2 : sliderHandleWidth)
+     readonly property real sliderHandleHeight: 28
+-    readonly property real sliderHandleGap: 6
++    readonly property real sliderHandleGap: warden?.sliderHandleGap ?? (6)
+     readonly property real sliderTrackHeightS: classicStyle ? sliderTrackHeight : 24
+     readonly property real sliderHandleHeightS: classicStyle ? sliderHandleHeight : 36
+     readonly property real sliderTrackHeightM: 40
+@@ -1321,8 +1333,8 @@
+     readonly property real sliderHandleHeightXL: 108
+     readonly property real switchTrackWidth: 52
+     readonly property real switchTrackHeight: 32
+-    readonly property real switchOutlineWidth: 2
+-    readonly property real switchThumbUnselected: 16
++    readonly property real switchOutlineWidth: warden?.switchOutlineWidth ?? (2)
++    readonly property real switchThumbUnselected: warden?.switchThumbUnselected ?? (16)
+     readonly property real switchThumbSelected: 24
+     readonly property real switchThumbPressed: 28
+     readonly property real sliderStopSize: 4
+--- a/Common/settings/SettingsSpec.js
++++ b/Common/settings/SettingsSpec.js
+@@ -27,6 +27,10 @@
+ }
+
+ var LOCAL_SPEC = {
++    wardenUiEnabled: { def: null },
++    wardenSelectionRole: { def: "primary" },
++    wardenStrongLabels: { def: true },
++    wardenIslandOpacity: { def: 97 },
+     dockConfigs: {
+         def: [DockConfig.create("dock", "Dock")]
+     },
+--- a/DCommon/Common/Style.qml
++++ b/DCommon/Common/Style.qml
+@@ -34,6 +34,7 @@
+     }
+
+     property var theme: null
++    readonly property var warden: theme?.warden ?? null
+     property var settings: null
+
+     readonly property bool isLightMode: theme?.isLightMode ?? false
+@@ -247,6 +248,8 @@
+     }
+
+     function buttonRadius(width, height, sizeHeight, pressed, round) {
++        if (warden)
++            return warden.buttonRadius(width, height, sizeHeight, pressed, round);
+         return Shape.buttonRadius(width, height, sizeHeight, pressed, round, shapeScale, fixedRadius, shapeMorph, pillControls);
+     }
+
+@@ -432,7 +435,7 @@
+         return isUiFontToken(token) ? fontWeight : Font.Normal;
+     }
+     readonly property int fontWeight: theme?.fontWeight ?? Font.Normal
+-    readonly property int fontWeightMedium: shiftedFontWeight(Font.Medium)
++    readonly property int fontWeightMedium: warden?.fontWeightMedium ?? (shiftedFontWeight(Font.Medium))
+     readonly property int fontWeightBold: shiftedFontWeight(Font.Bold)
+     readonly property real popupTransparency: theme?.popupTransparency ?? 1.0
+
+--- a/DCommon/Widgets/DCard.qml
++++ b/DCommon/Widgets/DCard.qml
+@@ -39,8 +39,9 @@
+     readonly property color surfaceColor: toneColors.surfaceColor
+     property bool showFocusRing: true
+     property bool clipContent: false
+-    property real restRadius: Style.cornerRadiusM
+-    property real bodyRadius: restRadius
++    property real restRadius: Style.warden?.cardRadius ?? (Style.cornerRadiusM)
++    property real bodyRadius: Style.warden && acceptsInput && input.pressed && Style.shapeMorph
++        ? Math.min(restRadius, Style.warden.chipRadius) : restRadius
+
+     radius: bodyRadius
+     color: surfaceColor
+--- a/DCommon/Widgets/DDetailChip.qml
++++ b/DCommon/Widgets/DDetailChip.qml
+@@ -9,7 +9,7 @@
+
+     implicitWidth: content.implicitWidth + Style.spacingM * 2
+     implicitHeight: Style.buttonHeightXS
+-    radius: Style.cornerRadiusS
++    radius: Style.warden?.chipRadius ?? Style.cornerRadiusS
+     color: Style.floatingWindowFieldColor
+     border.width: Style.outlineWidth
+     border.color: Style.floatingWindowFieldBorderColor
+--- a/DCommon/Widgets/DDropdown.qml
++++ b/DCommon/Widgets/DDropdown.qml
+@@ -74,7 +74,7 @@
+     property bool addHorizontalPadding: false
+     property string emptyText: ""
+     property bool usePopupTransparency: !Style.isFloatingWindow(root)
+-    property color backgroundColor: Style.chipSurface
++    property color backgroundColor: Style.warden?.fieldSurface ?? (Style.chipSurface)
+     property color hoverBackgroundColor: Style._blend(backgroundColor, Style.onSurface, Style.stateLayerHover)
+     property color menuBackgroundColor: usePopupTransparency ? Style.floatingSurface : Style.floatingWindowSurface
+     property color normalBorderColor: Style.outlineVariant
+@@ -108,10 +108,10 @@
+     }
+
+     property int triggerHeight: Style.iconButtonSize
+-    property real triggerRadius: Style.cornerRadiusXS
++    property real triggerRadius: Style.warden?.fieldRadius ?? (Style.cornerRadiusXS)
+     readonly property int menuItemHeight: Style.menuRowHeight
+     readonly property int menuPadding: Style.menuPadding
+-    readonly property real menuItemRadius: Math.max(0, Style.windowRadius - menuPadding)
++    readonly property real menuItemRadius: Style.warden?.menuItemRadius ?? (Math.max(0, Style.windowRadius - menuPadding))
+     readonly property int menuSpacing: Style.spacingXXS
+
+     property bool clampMenuWidth: false
+--- a/DCommon/Widgets/DFilterChips.qml
++++ b/DCommon/Widgets/DFilterChips.qml
+@@ -10,7 +10,7 @@
+     property var selectedValues: []
+     property int chipHeight: Style.buttonHeightXS
+     property int chipPadding: Style.spacingL
+-    property real chipRadius: Style.cornerRadiusS
++    property real chipRadius: Style.warden?.chipRadius ?? (Style.cornerRadiusS)
+     property bool showCheck: true
+     property bool filledSelection: false
+     property bool showCounts: true
+@@ -19,7 +19,7 @@
+     readonly property real singleRowWidth: {
+         let total = spacing * Math.max(0, chipRepeater.count - 1);
+         for (let i = 0; i < chipRepeater.count; i++)
+-            total += chipRepeater.itemAt(i)?.width ?? 0;
++            total += chipRepeater.itemAt(i)?.preferredChipWidth ?? 0;
+         return total;
+     }
+
+@@ -89,25 +89,28 @@
+             property string tooltip: typeof modelData === "object" ? (modelData.tooltip || "") : ""
+             property string leadingIcon: typeof modelData === "object" ? (modelData.icon || "") : ""
+             property bool showCount: root.showCounts && count > 0
+-            readonly property color contentColor: !enabled ? Style.onSurface_38 : selected && root.filledSelection ? Style.onPrimary : selected ? Style.onSecondaryContainer : Style.onSurfaceVariant
++            readonly property color contentColor: !enabled ? Style.onSurface_38 : selected && root.filledSelection ? Style.onPrimary : selected ? (Style.warden?.selectedText ?? Style.onSecondaryContainer) : Style.onSurfaceVariant
+
+             readonly property bool hasCheck: root.showCheck && selected
+             readonly property bool hasLeadingIcon: hasCheck || leadingIcon !== ""
+             readonly property real leadingPadding: hasLeadingIcon ? root.chipPadding * 0.5 : root.chipPadding
+
+-            width: contentRow.implicitWidth + leadingPadding + root.chipPadding
++            readonly property real labelInset: leadingPadding + root.chipPadding + (hasLeadingIcon ? Style.chipIconSize + contentRow.spacing : 0)
++            readonly property real preferredChipWidth: chipLabel.implicitWidth + labelInset
++            width: Style.warden && root.width > 0 ? Math.min(root.width, preferredChipWidth) : preferredChipWidth
+             height: root.chipHeight
+-            radius: root.chipRadius
++            radius: Style.warden && selected && root.chipRadius === Style.warden.chipRadius
++                ? Style.fullRadius(width, height) : root.chipRadius
+
+             Behavior on radius {
+-                enabled: Style.currentAnimationSpeed !== Style.AnimationSpeed.None
++                enabled: (!Style.warden || !Style.reduceMotion) && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+                 DAnim {
+                     duration: Style.expressiveDurations.expressiveFastSpatial
+                     easing.bezierCurve: Style.expressiveCurves.expressiveEffects
+                 }
+             }
+
+-            color: selected && enabled && root.filledSelection ? Style.primary : selected ? (enabled ? Style.secondaryContainer : Style.onSurface_12) : "transparent"
++            color: selected && enabled && root.filledSelection ? Style.primary : selected ? (enabled ? (Style.warden?.selectedContainer ?? Style.secondaryContainer) : Style.onSurface_12) : "transparent"
+             border.width: selected || root.filledSelection ? 0 : Style.outlineWidth
+             border.color: enabled ? Style.outlineVariant : Style.onSurface_38
+
+@@ -128,7 +131,7 @@
+                 control: chip
+                 disabled: !root.enabled
+                 stateColor: chip.contentColor
+-                tooltipText: chip.tooltip || null
++                tooltipText: chip.tooltip || (chipLabel.truncated ? chipLabel.text : null)
+                 transitionDuration: Style.expressiveDurations.expressiveEffects
+                 transitionCurve: Style.expressiveCurves.expressiveEffects
+             }
+@@ -149,6 +152,10 @@
+                 }
+
+                 StyledText {
++                    id: chipLabel
++                    width: Math.max(0, chip.width - chip.labelInset)
++                    elide: Text.ElideRight
++                    wrapMode: Text.NoWrap
+                     text: chip.label + (chip.showCount ? " (" + chip.count + ")" : "")
+                     font.pixelSize: Style.fontSizeSmall
+                     font.weight: Style.fontWeightMedium
+--- a/DCommon/Widgets/DIcon.qml
++++ b/DCommon/Widgets/DIcon.qml
+@@ -10,7 +10,8 @@
+     property bool filled: false
+     property real fill: filled ? 1.0 : 0.0
+     property int grade: Style.isLightMode ? 0 : -25
+-    property int weight: filled ? 500 : 400
++    property int weight: Style.warden ? (filled ? Style.warden.filledIconWeight : Style.warden.iconWeight)
++                                     : (filled ? 500 : 400)
+     property bool smoothTransform: false
+
+     property real _shownFill: fill
+--- a/DCommon/Widgets/DMonthGrid.qml
++++ b/DCommon/Widgets/DMonthGrid.qml
+@@ -167,7 +167,7 @@
+             y: root.weekdayRowHeight + root.cellGap + Math.floor(index / root.columns) * (root.cellHeight + root.cellGap)
+             width: root.cellWidth
+             height: root.cellHeight
+-            radius: Math.min(pressed && Style.shapeMorph ? Style.cornerRadiusXS : root.cellRadius, Math.min(width, height) / 2)
++            radius: Math.min(pressed && Style.shapeMorph ? Style.cornerRadiusXS : Style.warden && isSelected ? height / 2 : root.cellRadius, Math.min(width, height) / 2)
+
+             Behavior on radius {
+                 enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+--- a/DCommon/Widgets/DSearchField.qml
++++ b/DCommon/Widgets/DSearchField.qml
+@@ -3,7 +3,15 @@
+
+ DTextField {
+     fieldHeight: Style.fieldHeightLarge
+-    cornerRadius: Style.pillControls ? Style.fullRadius(width, height) : Style.cornerRadiusL
++    cornerRadius: Style.warden && inputFocused ? Math.min(height / 2, Style.warden.fieldRadius) : Style.pillControls ? Style.fullRadius(width, height) : Style.cornerRadiusL
++    Behavior on cornerRadius {
++        enabled: !!Style.warden && !Style.reduceMotion && !Style.springMotionDisabled
++        NumberAnimation {
++            duration: Style.expressiveDurations.expressiveFastSpatial
++            easing.type: Easing.BezierSpline
++            easing.bezierCurve: Style.expressiveCurves.expressiveFastSpatial
++        }
++    }
+     normalBorderColor: Style.outlineVariant
+     focusedBorderColor: Style.focusRingWidth > 0 ? Style.focusRingColor : normalBorderColor
+     borderWidth: Style.outlineWidth
+--- a/DCommon/Widgets/DSlider.qml
++++ b/DCommon/Widgets/DSlider.qml
+@@ -58,9 +58,9 @@
+     property color thumbOutlineColor
+     property color fillColor: Style.primary
+     property color fillTextColor: Style.onPrimary
+-    property color trackColor: Style.secondaryContainer
++    property color trackColor: Style.warden?.selectedContainer ?? (Style.secondaryContainer)
+     property Gradient trackGradient: null
+-    property color trackTextColor: Style.onSecondaryContainer
++    property color trackTextColor: Style.warden?.selectedText ?? (Style.onSecondaryContainer)
+     property color focusRingColor: Style.focusRingColor
+     property bool usePopupTransparency: !Style.isFloatingWindow(slider)
+     readonly property real trackAlpha: Math.max(Style.sliderTrackMinAlpha, usePopupTransparency ? Style.foregroundAlpha : Style.floatingWindowForegroundAlpha)
+--- a/DCommon/Widgets/DTabBar.qml
++++ b/DCommon/Widgets/DTabBar.qml
+@@ -40,6 +40,17 @@
+             return;
+         }
+         event.accepted = TabNavigation.handleKeyEvent(event, tabBar, tabRepeater, I18n.isRtl);
++    }
++
++    // 复用指示器左右边缘的速度差，保持选中背景与键盘焦点同步。
++    Rectangle {
++        visible: !!Style.warden && indicator.visible
++        x: indicator.leftX
++        y: tabRow.y
++        width: Math.max(0, indicator.rightX - indicator.leftX)
++        height: tabRow.height
++        radius: Math.min(width / 2, height / 2, Style.cornerRadiusL)
++        color: Style.selectedContainer
+     }
+
+     Row {
+@@ -79,7 +90,8 @@
+                     tabBar.tabClicked(index);
+                 }
+                 readonly property real contentWidth: contentCol.implicitWidth
+-                radius: Style.cornerRadiusM
++                radius: Style.warden ? Style.fullRadius(width, height) : Style.cornerRadiusM
++                color: "transparent"
+
+                 width: tabBar.equalWidthTabs ? Math.max(0, tabBar.width - tabBar.spacing * Math.max(0, tabRepeater.count - 1)) / Math.max(1, tabRepeater.count) : Math.max(contentCol.implicitWidth + Style.spacingXL, Style.tabMinWidth)
+                 height: Math.max(tabBar.tabHeight - Style.tabIndicatorHeight, contentCol.implicitHeight + Style.spacingXS * 2)
+@@ -95,7 +107,7 @@
+                         name: modelData.icon || ""
+                         anchors.horizontalCenter: parent.horizontalCenter
+                         size: Style.iconSize
+-                        color: tabItem.isActive ? Style.primary : Style.onSurfaceVariant
++                        color: tabItem.isActive ? (Style.warden?.selectedText ?? Style.primary) : Style.onSurfaceVariant
+                         filled: tabItem.isActive
+                         visible: hasIcon
+
+@@ -109,10 +121,14 @@
+                     }
+
+                     StyledText {
++                        id: tabLabel
++                        width: Style.warden && tabBar.equalWidthTabs ? Math.min(implicitWidth, Math.max(0, tabItem.width - Style.spacingM)) : implicitWidth
++                        elide: Text.ElideRight
++                        wrapMode: Text.NoWrap
+                         text: modelData.text || ""
+                         anchors.horizontalCenter: parent.horizontalCenter
+                         font.pixelSize: Style.fontSizeMedium
+-                        color: tabItem.isActive ? Style.primary : Style.onSurfaceVariant
++                        color: tabItem.isActive ? (Style.warden?.selectedText ?? Style.primary) : Style.onSurfaceVariant
+                         font.weight: Style.fontWeightMedium
+                         visible: hasText
+
+@@ -128,6 +144,7 @@
+
+                 StateLayer {
+                     control: tabItem
++                    tooltipText: tabLabel.truncated ? tabLabel.text : null
+                     disabled: !tabBar.enabled
+                     stateColor: Style.primary
+                     transitionDuration: Style.expressiveDurations.expressiveEffects
+@@ -147,11 +164,12 @@
+         height: Style.dividerWidth
+         anchors.bottom: parent.bottom
+         color: Style.outlineVariant
+-        visible: tabBar.showDivider
++        visible: tabBar.showDivider && !Style.warden
+     }
+
+     Shape {
+         id: indicator
++        opacity: Style.warden ? 0 : 1
+
+         property bool animationEnabled: false
+         property bool initialSetupComplete: false
+@@ -243,7 +261,7 @@
+         tabRow.forceLayout();
+         const tabPos = item.mapToItem(tabBar, 0, 0);
+         const tabCenterX = tabPos.x + item.width / 2;
+-        const indicatorWidth = Math.max(0, Math.min(item.width, Math.max(Style.tabIndicatorMinWidth, item.contentWidth - Style.tabIndicatorInset * 2)));
++        const indicatorWidth = Style.warden ? item.width : Math.max(0, Math.min(item.width, Math.max(Style.tabIndicatorMinWidth, item.contentWidth - Style.tabIndicatorInset * 2)));
+         const targetLeft = tabCenterX - indicatorWidth / 2;
+         const targetRight = tabCenterX + indicatorWidth / 2;
+
+@@ -273,5 +291,7 @@
+     onWidthChanged: indicatorUpdate.restart()
+     onSpacingChanged: indicatorUpdate.restart()
+     onEqualWidthTabsChanged: indicatorUpdate.restart()
++    readonly property bool wardenTabs: !!Style.warden
++    onWardenTabsChanged: indicatorUpdate.restart()
+     Component.onCompleted: indicatorUpdate.restart()
+ }
+--- a/DCommon/Widgets/DTextEdit.qml
++++ b/DCommon/Widgets/DTextEdit.qml
+@@ -19,14 +19,14 @@
+     property color leftIconColor: Style.onSurfaceVariant
+     property color leftIconFocusedColor: Style.primary
+     property bool usePopupTransparency: !Style.isFloatingWindow(root)
+-    property color backgroundColor: Style.chipSurface
++    property color backgroundColor: Style.warden?.fieldSurface ?? (Style.chipSurface)
+     property color focusedBorderColor: Style.primary
+     property color normalBorderColor: Style.outlineVariant
+     property color placeholderColor: Style.onSurfaceVariant
+     property bool hidePlaceholderOnFocus: true
+     property real borderWidth: Style.outlineWidth
+     property real focusedBorderWidth: Style.outlineWidthFocused
+-    property real cornerRadius: Style.cornerRadiusXS
++    property real cornerRadius: Style.warden?.fieldRadius ?? (Style.cornerRadiusXS)
+     property real topPadding: Style.spacingS
+     property real bottomPadding: Style.spacingS
+     property var keyForwardTargets: []
+--- a/DCommon/Widgets/DTextField.qml
++++ b/DCommon/Widgets/DTextField.qml
+@@ -43,14 +43,14 @@
+     readonly property bool inputFocused: textInput.activeFocus || imeSink.activeFocus
+     readonly property bool composing: textInput.inputMethodComposing || imeSink.inputMethodComposing
+     property bool usePopupTransparency: !Style.isFloatingWindow(root)
+-    property color backgroundColor: expressive ? Style.surfaceContainerHigh : Style.chipSurface
++    property color backgroundColor: Style.warden?.fieldSurface ?? (expressive ? Style.surfaceContainerHigh : Style.chipSurface)
+     property color focusedBorderColor: expressive ? Style.focusRingColor : Style.primary
+     property color normalBorderColor: expressive ? Style.outlineMedium : outlined ? Style.outline : Style.outlineVariant
+     property color placeholderColor: Style.onSurfaceVariant
+     property bool hidePlaceholderOnFocus: true
+     property real borderWidth: expressive ? Style.layerOutlineWidth : Style.outlineWidth
+     property real focusedBorderWidth: expressive ? (Style.focusRingWidth > 0 ? Math.max(Style.outlineWidth, Style.focusRingWidth) : Style.layerOutlineWidth) : Style.outlineWidthFocused
+-    property real cornerRadius: expressive ? Style.cornerRadiusXL : Style.cornerRadiusXS
++    property real cornerRadius: Style.warden?.fieldRadius ?? (expressive ? Style.cornerRadiusXL : Style.cornerRadiusXS)
+     property real controlHeight: expressive ? Style.buttonHeightM : Style.iconButtonSize
+     property real fieldHeight: Style.fieldHeight
+     property bool expressive: false
+--- a/DCommon/Widgets/DToggle.qml
++++ b/DCommon/Widgets/DToggle.qml
+@@ -131,7 +131,16 @@
+         anchors.right: parent.right
+         anchors.rightMargin: showText ? Style.spacingM : 0
+         anchors.verticalCenter: parent.verticalCenter
+-        radius: Style.fullRadius(width, height)
++        radius: Style.warden && !toggle.checked
++            ? Math.min(height / 2, Style.warden.switchRestRadius) : Style.fullRadius(width, height)
++
++        Behavior on radius {
++            enabled: !!Style.warden && !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
++            DAnim {
++                duration: Style.expressiveDurations.expressiveFastSpatial
++                easing.bezierCurve: Style.expressiveCurves.expressiveEffects
++            }
++        }
+
+         color: {
+             if (!toggle.enabled)
+--- a/DCommon/Widgets/DTooltipV2.qml
++++ b/DCommon/Widgets/DTooltipV2.qml
+@@ -204,7 +204,7 @@
+
+         background: Rectangle {
+             color: Style.tooltipSurface
+-            radius: Style.cornerRadiusXS
++            radius: Style.warden?.tooltipRadius ?? Style.cornerRadiusXS
+         }
+
+         contentItem: Text {
+--- a/DCommon/Widgets/StyledText.qml
++++ b/DCommon/Widgets/StyledText.qml
+@@ -42,7 +42,7 @@
+     }
+
+     color: Style.surfaceText
+-    font.pixelSize: Appearance.fontSize.normal
++    font.pixelSize: Style.warden ? Style.fontSizeMedium : Appearance.fontSize.normal
+     font.family: resolvedFontFamily
+     font.weight: Style.fontWeightFor(fontToken)
+     textFormat: Text.PlainText
+--- a/Modules/Plugins/ColorSetting.qml
++++ b/Modules/Plugins/ColorSetting.qml
+@@ -22,6 +22,7 @@
+         const settings = QmlUtils.findSettings(root.parent);
+         if (!settings || !settings.pluginService)
+             return;
++        isInitialized = false;
+         const loadedValue = settings.loadValue(settingKey, defaultValue);
+         // pre-fix saves persisted the QColor as {}, which throws when assigned to a color property
+         value = typeof loadedValue === "string" ? loadedValue : defaultValue;
+@@ -43,6 +44,8 @@
+
+     StyledText {
+         text: root.label
++        width: Theme.warden ? parent.width : implicitWidth
++        wrapMode: Theme.warden ? Text.Wrap : Text.WordWrap
+         font.pixelSize: Theme.fontSizeMedium
+         font.weight: Theme.fontWeightMedium
+         color: Theme.surfaceText
+@@ -53,7 +56,7 @@
+         font.pixelSize: Theme.fontSizeSmall
+         color: Theme.surfaceVariantText
+         width: parent.width
+-        wrapMode: Text.WordWrap
++        wrapMode: Theme.warden ? Text.Wrap : Text.WordWrap
+         visible: root.description !== ""
+     }
+
+@@ -62,16 +65,20 @@
+         spacing: Theme.spacingS
+
+         Rectangle {
+-            width: 100
++            width: Math.max(0, Math.min(100, parent.width - colorLabel.implicitWidth - parent.spacing))
+             height: 36
+             radius: Theme.cornerRadius
+             color: root.value
+             border.color: Theme.outlineStrong
+             border.width: 2
+
+-            MouseArea {
++            StyledButton {
++                id: colorButton
+                 anchors.fill: parent
+-                cursorShape: Qt.PointingHandCursor
++                radius: parent.radius
++                Accessible.name: root.label
++                Accessible.description: root.value.toString()
++                FocusRing { visible: colorButton.visualFocus }
+                 onClicked: {
+                     if (PopoutService && PopoutService.colorPickerModal) {
+                         PopoutService.colorPickerModal.selectedColor = root.value;
+@@ -86,6 +93,7 @@
+         }
+
+         StyledText {
++            id: colorLabel
+             text: root.value.toString()
+             font.pixelSize: Theme.fontSizeMedium
+             color: Theme.surfaceText
+--- a/Modules/Plugins/ListSetting.qml
++++ b/Modules/Plugins/ListSetting.qml
+@@ -51,6 +51,8 @@
+
+     StyledText {
+         text: root.label
++        width: Theme.warden ? parent.width : implicitWidth
++        wrapMode: Theme.warden ? Text.Wrap : Text.WordWrap
+         font.pixelSize: Theme.fontSizeMedium
+         font.weight: Theme.fontWeightMedium
+         color: Theme.surfaceText
+@@ -61,7 +63,7 @@
+         font.pixelSize: Theme.fontSizeSmall
+         color: Theme.surfaceVariantText
+         width: parent.width
+-        wrapMode: Text.WordWrap
++        wrapMode: Theme.warden ? Text.Wrap : Text.WordWrap
+         visible: root.description !== ""
+     }
+
+@@ -102,11 +104,16 @@
+                 anchors.left: parent.left
+                 anchors.leftMargin: Theme.spacingM
+                 anchors.verticalCenter: parent.verticalCenter
++                anchors.right: removeButton.left
++                anchors.rightMargin: Theme.spacingS
++                wrapMode: Text.NoWrap
++                elide: Text.ElideRight
+                 text: modelData
+                 color: Theme.surfaceText
+             }
+
+             ListSettingRemoveButton {
++                id: removeButton
+                 onClicked: root.removeItem(index)
+             }
+         }
+--- a/Modules/Plugins/ListSettingRemoveButton.qml
++++ b/Modules/Plugins/ListSettingRemoveButton.qml
+@@ -12,7 +12,7 @@
+     anchors.verticalCenter: parent.verticalCenter
+     width: 60
+     height: 28
+-    color: removeArea.containsMouse ? Theme.errorHover : Theme.error
++    color: removeArea.hovered || removeArea.pressed ? Theme.errorHover : Theme.error
+     radius: Theme.cornerRadius
+
+     StyledText {
+@@ -23,11 +23,12 @@
+         font.weight: Theme.fontWeightMedium
+     }
+
+-    MouseArea {
++    StyledButton {
+         id: removeArea
+         anchors.fill: parent
+-        hoverEnabled: true
+-        cursorShape: Qt.PointingHandCursor
++        radius: root.radius
++        Accessible.name: I18n.tr("Remove")
+         onClicked: root.clicked()
++        FocusRing { visible: removeArea.visualFocus }
+     }
+ }
+--- a/Modules/Plugins/ListSettingWithInput.qml
++++ b/Modules/Plugins/ListSettingWithInput.qml
+@@ -22,7 +22,7 @@
+                     font.pixelSize: Theme.fontSizeSmall
+                     font.weight: Theme.fontWeightMedium
+                     color: Theme.surfaceText
+-                    width: modelData.width || 200
++                    width: Math.min(parent.width, modelData.width || 200)
+                 }
+             }
+         },
+@@ -37,7 +37,8 @@
+                 model: root.fields
+
+                 DTextField {
+-                    width: modelData.width || 200
++                    width: Math.min(parent.width, modelData.width || 200)
++                    Accessible.name: modelData.label || placeholderText
+                     placeholderText: modelData.placeholder || ""
+
+                     Component.onCompleted: inputRow.inputFields.push(this)
+@@ -106,6 +107,7 @@
+                 spacing: Theme.spacingM
+
+                 property var itemData: parent.modelData
++                readonly property real cellWidth: Math.max(0, parent.width - removeButton.width - Theme.spacingM * 2 - spacing * root.fields.length) / Math.max(1, root.fields.length)
+
+                 Repeater {
+                     model: root.fields
+@@ -119,17 +121,19 @@
+                             const item = itemRow.itemData;
+                             if (!field || !field.id || !item)
+                                 return "";
+-                            return item[field.id] || "";
++                            return item[field.id] ?? "";
+                         }
+                         color: Theme.surfaceText
+                         font.pixelSize: Theme.fontSizeMedium
+-                        width: modelData ? (modelData.width || 200) : 200
++                        width: Math.min(itemRow.cellWidth, modelData?.width || 200)
++                        wrapMode: Text.NoWrap
+                         elide: Text.ElideRight
+                     }
+                 }
+             }
+
+             ListSettingRemoveButton {
++                id: removeButton
+                 onClicked: root.removeItem(index)
+             }
+         }
+--- a/Modules/Plugins/PluginComponent.qml
++++ b/Modules/Plugins/PluginComponent.qml
+@@ -201,6 +201,8 @@
+     width: isVertical ? (hasVerticalPill ? verticalPill.width : 0) : (hasHorizontalPill ? horizontalPill.width : 0)
+     height: isVertical ? (hasVerticalPill ? verticalPill.height : 0) : (hasHorizontalPill ? horizontalPill.height : 0)
+
++    readonly property alias wardenBarPill: horizontalPill
++
+     BasePill {
+         id: horizontalPill
+         visible: !isVertical && hasHorizontalPill
+--- a/Modules/Plugins/PopoutComponent.qml
++++ b/Modules/Plugins/PopoutComponent.qml
+@@ -21,13 +21,17 @@
+     Item {
+         id: popoutHeader
+         width: parent.width
+-        height: 40
++        height: Math.max(40, headerActionsLoader.height, heading.implicitHeight)
+         visible: headerText.length > 0
+
+         StyledText {
+             anchors.left: parent.left
+             anchors.leftMargin: Theme.spacingS
+             anchors.verticalCenter: parent.verticalCenter
++            id: heading
++            width: Math.max(0, parent.width - headerActionsLoader.width - Theme.spacingS * 2)
++            wrapMode: Text.NoWrap
++            elide: Text.ElideRight
+             text: root.headerText
+             font.pixelSize: Theme.fontSizeLarge + 4
+             color: Theme.surfaceText
+@@ -49,6 +53,6 @@
+         font.pixelSize: Theme.fontSizeMedium
+         color: Theme.surfaceVariantText
+         visible: detailsText.length > 0
+-        wrapMode: Text.WordWrap
++        wrapMode: Text.Wrap
+     }
+ }
+--- a/Modules/Plugins/SelectionSetting.qml
++++ b/Modules/Plugins/SelectionSetting.qml
+@@ -17,10 +17,17 @@
+     width: parent.width
+     spacing: Theme.spacingS
+
++    property bool _wardenReading: true
++
+     function loadValue() {
+         const settings = QmlUtils.findSettings(root.parent);
+         if (settings && settings.pluginService) {
+-            value = settings.loadValue(settingKey, defaultValue);
++            _wardenReading = true;
++            try {
++                value = settings.loadValue(settingKey, defaultValue);
++            } finally {
++                _wardenReading = false;
++            }
+         }
+     }
+
+@@ -63,13 +70,40 @@
+     }
+
+     onValueChanged: {
++        if (_wardenReading)
++            return;
+         const settings = QmlUtils.findSettings(root.parent);
+         if (settings) {
+             settings.saveValue(settingKey, value);
+         }
+     }
+
++    readonly property bool _wardenStacked: !!Theme.warden && width < Theme.fontSizeMedium * 28
++
++    Column {
++        visible: root._wardenStacked
++        width: parent.width
++        spacing: Theme.spacingXS
++        StyledText {
++            width: parent.width
++            wrapMode: Text.Wrap
++            text: root.label
++            font.weight: Theme.fontWeightMedium
++        }
++        StyledText {
++            width: parent.width
++            wrapMode: Text.Wrap
++            text: root.description
++            visible: text.length > 0
++            font.pixelSize: Theme.fontSizeSmall
++            color: Theme.surfaceVariantText
++        }
++    }
++
+     DDropdown {
++        compactMode: root._wardenStacked || !showLabel || (text === "" && description === "")
++        Accessible.name: root.label
++        Accessible.description: root.description
+         downKeyOpens: false
+         width: parent.width
+         text: root.label
+@@ -77,7 +111,7 @@
+         currentValue: root.valueToLabel[root.value] || root.value
+         options: root.optionLabels
+         onValueChanged: newValue => {
+-            root.value = root.labelToValue[newValue] || newValue;
++            root.value = root.labelToValue[newValue] ?? newValue;
+         }
+     }
+ }
+--- a/Modules/Plugins/SliderSetting.qml
++++ b/Modules/Plugins/SliderSetting.qml
+@@ -23,10 +23,17 @@
+     width: parent.width
+     spacing: Theme.spacingS
+
++    property bool _wardenReading: true
++
+     function loadValue() {
+         const settings = QmlUtils.findSettings(root.parent);
+         if (settings && settings.pluginService) {
+-            value = settings.loadValue(settingKey, defaultValue);
++            _wardenReading = true;
++            try {
++                value = settings.loadValue(settingKey, defaultValue);
++            } finally {
++                _wardenReading = false;
++            }
+         }
+     }
+
+@@ -35,6 +42,8 @@
+     }
+
+     onValueChanged: {
++        if (_wardenReading)
++            return;
+         const settings = QmlUtils.findSettings(root.parent);
+         if (settings) {
+             settings.saveValue(settingKey, value);
+@@ -43,6 +52,8 @@
+
+     StyledText {
+         text: root.label
++        width: Theme.warden ? parent.width : implicitWidth
++        wrapMode: Theme.warden ? Text.Wrap : Text.WordWrap
+         font.pixelSize: Theme.fontSizeMedium
+         font.weight: Theme.fontWeightMedium
+         color: Theme.surfaceText
+@@ -53,11 +64,13 @@
+         font.pixelSize: Theme.fontSizeSmall
+         color: Theme.surfaceVariantText
+         width: parent.width
+-        wrapMode: Text.WordWrap
++        wrapMode: Theme.warden ? Text.Wrap : Text.WordWrap
+         visible: root.description !== ""
+     }
+
+     DSlider {
++        Accessible.name: root.label
++        Accessible.description: root.description
+         upDownKeysStep: false
+         width: parent.width
+         value: root.value
+--- a/Modules/Plugins/StringSetting.qml
++++ b/Modules/Plugins/StringSetting.qml
+@@ -47,6 +47,8 @@
+
+     StyledText {
+         text: root.label
++        width: Theme.warden ? parent.width : implicitWidth
++        wrapMode: Theme.warden ? Text.Wrap : Text.WordWrap
+         font.pixelSize: Theme.fontSizeMedium
+         font.weight: Theme.fontWeightMedium
+         color: Theme.surfaceText
+@@ -57,11 +59,13 @@
+         font.pixelSize: Theme.fontSizeSmall
+         color: Theme.surfaceVariantText
+         width: parent.width
+-        wrapMode: Text.WordWrap
++        wrapMode: Theme.warden ? Text.Wrap : Text.WordWrap
+         visible: root.description !== ""
+     }
+
+     DTextField {
++        Accessible.name: root.label
++        Accessible.description: root.description
+         id: textField
+         width: parent.width
+         placeholderText: root.placeholder
+--- a/Modules/Plugins/ToggleSetting.qml
++++ b/Modules/Plugins/ToggleSetting.qml
+@@ -20,6 +20,7 @@
+     function loadValue() {
+         const settings = QmlUtils.findSettings(root.parent);
+         if (settings && settings.pluginService) {
++            isInitialized = false;
+             const loadedValue = settings.loadValue(settingKey, defaultValue);
+             value = loadedValue;
+             isInitialized = true;
+@@ -40,12 +41,13 @@
+     }
+
+     Column {
+-        width: parent.width - toggle.width - Theme.spacingM
++        width: Math.max(0, parent.width - toggle.width - root.spacing)
+         spacing: Theme.spacingXS
+         anchors.verticalCenter: parent.verticalCenter
+
+         StyledText {
+             text: root.label
++            wrapMode: Theme.warden ? Text.Wrap : Text.WordWrap
+             font.pixelSize: Theme.fontSizeLarge
+             font.weight: Theme.fontWeightMedium
+             color: Theme.surfaceText
+@@ -57,12 +59,14 @@
+             font.pixelSize: Theme.fontSizeSmall
+             color: Theme.surfaceVariantText
+             width: parent.width
+-            wrapMode: Text.WordWrap
++            wrapMode: Theme.warden ? Text.Wrap : Text.WordWrap
+             visible: root.description !== ""
+         }
+     }
+
+     DToggle {
++        Accessible.name: root.label
++        Accessible.description: root.description
+         id: toggle
+         anchors.verticalCenter: parent.verticalCenter
+         checked: root.value
+--- a/Widgets/DContextMenu.qml
++++ b/Widgets/DContextMenu.qml
+@@ -28,7 +28,7 @@
+     property real itemFontSize: Theme.fontSizeSmall
+     property real itemPadding: Theme.spacingM
+     property real itemSpacing: Theme.spacingM
+-    property real itemRadius: Theme.cornerRadiusM
++    property real itemRadius: Theme.warden?.menuItemRadius ?? (Theme.cornerRadiusM)
+     property bool keyboardNavigable: false
+     property var transientSurfaceTracker: null
+     property var targetScreen: null
+@@ -435,7 +435,7 @@
+                                             return Theme.onSurface_38;
+                                         if (destructive)
+                                             return Theme.error;
+-                                        return selected ? Theme.onTertiaryContainer : Theme.onSurface;
++                                        return selected ? (Theme.warden?.selectedText ?? Theme.onTertiaryContainer) : Theme.onSurface;
+                                     }
+                                     readonly property color iconColor: itemEnabled && !destructive && !selected ? Theme.onSurfaceVariant : contentColor
+                                     visible: !menuItemDelegate.isSeparator && !menuItemDelegate.isComponent
+@@ -447,7 +447,7 @@
+                                             return "transparent";
+                                         if (destructive)
+                                             return selected ? Theme.errorSelected : itemMouseArea.containsMouse ? Theme.errorHover : "transparent";
+-                                        return selected ? Theme.tertiaryContainer : itemMouseArea.pressed ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerPressed) : itemMouseArea.containsMouse ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerHover) : "transparent";
++                                        return selected ? (Theme.warden?.selectedContainer ?? Theme.tertiaryContainer) : itemMouseArea.pressed ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerPressed) : itemMouseArea.containsMouse ? Theme.withAlpha(Theme.onSurface, Theme.stateLayerHover) : "transparent";
+                                     }
+
+                                     Row {

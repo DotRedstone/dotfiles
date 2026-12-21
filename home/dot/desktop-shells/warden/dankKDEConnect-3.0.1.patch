@@ -1,0 +1,114 @@
+MIT License
+
+Copyright (c) 2025 Avenge Media LLC
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--- a/components/KDEConnectDetailContent.qml
++++ b/components/KDEConnectDetailContent.qml
+@@ -1269,13 +1269,13 @@
+                         property string serviceIdStr: (root.pluginRoot.phoneMprisPlayer && root.pluginRoot.phoneMprisPlayer.identity) ? root.pluginRoot.phoneMprisPlayer.identity.toLowerCase() : ""
+                         property string serviceIconSvg: {
+                             if (serviceIdStr.includes("spotify"))
+-                                return "assets/icons/spotify.svg";
++                                return "../assets/icons/spotify.svg";
+                             if (serviceIdStr.includes("youtube"))
+-                                return "assets/icons/youtube.svg";
++                                return "../assets/icons/youtube.svg";
+                             if (serviceIdStr.includes("soundcloud"))
+-                                return "assets/icons/soundcloud.svg";
++                                return "../assets/icons/soundcloud.svg";
+                             if (serviceIdStr.includes("apple"))
+-                                return "assets/icons/applemusic.svg";
++                                return "../assets/icons/applemusic.svg";
+                             return "";
+                         }
+
+@@ -1284,7 +1284,7 @@
+                             name: "music_note"
+                             size: 16
+                             color: Theme.primary
+-                            visible: parent.serviceIconSvg === ""
++                            visible: parent.serviceIconSvg === "" || svcIconImage.status === Image.Error
+                         }
+
+                         Image {
+@@ -1307,7 +1307,7 @@
+                             source: svcIconColorRect
+                             maskEnabled: true
+                             maskSource: svcIconImage
+-                            visible: parent.serviceIconSvg !== ""
++                            visible: svcIconImage.status === Image.Ready
+                         }
+                     }
+
+--- a/services/KDEConnectService.qml
++++ b/services/KDEConnectService.qml
+@@ -829,18 +829,18 @@
+     }
+
+     function getNetworkIcon(device) {
+-        if (!device || device.networkStrength < 0)
++        if (!device || !Number.isFinite(device.networkStrength) || device.networkStrength < 0)
+             return "";
+         const strength = device.networkStrength;
+         if (strength >= 4)
+-            return "signal_cellular_alt";
++            return "signal_cellular_4_bar";
+         if (strength >= 3)
+-            return "signal_cellular_alt_2_bar"; // 3 bars usually translates to 2 out of 3, or just signal_cellular_alt_2_bar
++            return "signal_cellular_3_bar";
+         if (strength >= 2)
+-            return "signal_cellular_alt_2_bar";
++            return "signal_cellular_2_bar";
+         if (strength >= 1)
+-            return "signal_cellular_alt_1_bar";
+-        return "signal_cellular_null";
++            return "signal_cellular_1_bar";
++        return "signal_cellular_0_bar";
+     }
+
+     function getBatteryIcon(device) {
+--- a/services/ValentService.qml
++++ b/services/ValentService.qml
+@@ -817,18 +817,18 @@
+     }
+
+     function getNetworkIcon(device) {
+-        if (!device || device.networkStrength < 0)
++        if (!device || !Number.isFinite(device.networkStrength) || device.networkStrength < 0)
+             return "";
+         const strength = device.networkStrength;
+         if (strength >= 4)
+-            return "signal_cellular_alt";
++            return "signal_cellular_4_bar";
+         if (strength >= 3)
+-            return "signal_cellular_alt_2_bar";
++            return "signal_cellular_3_bar";
+         if (strength >= 2)
+-            return "signal_cellular_alt_2_bar";
++            return "signal_cellular_2_bar";
+         if (strength >= 1)
+-            return "signal_cellular_alt_1_bar";
+-        return "signal_cellular_null";
++            return "signal_cellular_1_bar";
++        return "signal_cellular_0_bar";
+     }
+
+     function getBatteryIcon(device) {

@@ -1,0 +1,158 @@
+--- a/Modules/DBar/Widgets/SystemTrayBar.qml
++++ b/Modules/DBar/Widgets/SystemTrayBar.qml
+@@ -50,7 +50,7 @@
+         if (!trayItem)
+             return;
+         if (!trayItem.onlyMenu) {
+-            trayItem.activate();
++            NotificationService.activateTrayItem(trayItem);
+             return;
+         }
+         if (!trayItem.hasMenu)
+@@ -774,7 +774,7 @@
+                     if (!delegateRoot.trayItem)
+                         return;
+                     if (!delegateRoot.trayItem.onlyMenu) {
+-                        delegateRoot.trayItem.activate();
++                        NotificationService.activateTrayItem(delegateRoot.trayItem);
+                         return;
+                     }
+                     if (!delegateRoot.trayItem.hasMenu)
+--- a/Modules/DBar/Widgets/TrayOverflowGrid.qml
++++ b/Modules/DBar/Widgets/TrayOverflowGrid.qml
+@@ -2,6 +2,7 @@
+
+ import QtQuick
+ import qs.Common
++import qs.Services
+ import qs.Modules.DBar
+
+ Grid {
+@@ -156,7 +157,7 @@
+                     }
+
+                     if (mouse.button === Qt.LeftButton && !overflowItemRoot.trayItem.onlyMenu) {
+-                        overflowItemRoot.trayItem.activate();
++                        NotificationService.activateTrayItem(overflowItemRoot.trayItem);
+                         root.bar.menuOpen = false;
+                         return;
+                     }
+--- a/Modules/DBar/Widgets/TrayOverflowMenu.qml
++++ b/Modules/DBar/Widgets/TrayOverflowMenu.qml
+@@ -2,6 +2,7 @@
+
+ import QtQuick
+ import qs.Common
++import qs.Services
+ import qs.Widgets
+
+ DContextMenu {
+@@ -81,7 +82,7 @@
+                 }
+
+                 if (!item.onlyMenu) {
+-                    item.activate();
++                    NotificationService.activateTrayItem(item);
+                     root.hide();
+                     return;
+                 }
+--- a/Modules/DIsland/Activities/HomeCompact.qml
++++ b/Modules/DIsland/Activities/HomeCompact.qml
+@@ -845,7 +845,7 @@
+                                 return;
+                             }
+                             if (!trayItemRoot.trayItem.onlyMenu) {
+-                                trayItemRoot.trayItem.activate();
++                                NotificationService.activateTrayItem(trayItemRoot.trayItem);
+                                 return;
+                             }
+                             if (trayItemRoot.trayItem.hasMenu && root.trayContextMenu) {
+--- a/Services/NotificationService.qml
++++ b/Services/NotificationService.qml
+@@ -5,6 +5,7 @@
+ import Quickshell
+ import Quickshell.Io
+ import Quickshell.Services.Notifications
++    import Quickshell.Services.SystemTray
+ import qs.Common
+ import qs.Services
+ import "../Common/Format.js" as Format
+@@ -1252,6 +1253,78 @@
+         } catch (e) {}
+
+         return false;
++    }
++
++    // Electron 会复用托盘 ID，仅在点击未知应用时短暂读取菜单。
++    QsMenuOpener {
++        id: trayProbe
++        property var candidate: null
++        menu: candidate?.menu ?? null
++        readonly property bool isQQ: !!menu && Widgets.WardenGlyphs.isQQMenu(children.values)
++        onIsQQChanged: if (isQQ) Qt.callLater(resolve)
++        function resolve() {
++            const item = candidate;
++            const qq = isQQ;
++            trayTimeout.stop();
++            candidate = null;
++            if (!item)
++                return;
++            if (qq) {
++                if (!root.focusTrayWindow(["qq", "linuxqq", "com.tencent.qq"]))
++                    item.activate();
++            } else {
++                root.activateOrdinaryTrayItem(item);
++            }
++        }
++    }
++
++    Timer {
++        id: trayTimeout
++        interval: 300
++        onTriggered: trayProbe.resolve()
++    }
++
++    // 精确匹配应用，排除 Steam 游戏及隐藏辅助窗口。
++    function focusTrayWindow(ids) {
++        const windows = NiriService.windows.filter(w => {
++            const size = w.layout?.window_size;
++            return ids.includes(String(w.app_id || "").toLowerCase())
++                && (!size || (size[0] >= 80 && size[1] >= 80));
++        });
++        const recent = w => (w.focus_timestamp?.secs ?? 0) + (w.focus_timestamp?.nanos ?? 0) / 1e9;
++        const target = windows.sort((a, b) => recent(b) - recent(a))[0];
++        if (!target)
++            return false;
++        CompositorService.closeNiriOverviewOnWindowFocus();
++        Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(target.id)]);
++        return true;
++    }
++
++    function activateTrayItem(trayItem) {
++        if (!trayItem)
++            return;
++        if (CompositorService.isNiri && trayItem.id === "steam") {
++            if (!focusTrayWindow(["steam", "com.valvesoftware.steam"]))
++                Quickshell.execDetached(["steam", "steam://open/main"]);
++            return;
++        }
++        if (CompositorService.isNiri && /^chrome_status_icon_[0-9]+$/.test(trayItem.id) && trayItem.hasMenu && !Widgets.WardenGlyphs.tray(trayItem, trayItem.icon)) {
++            trayProbe.candidate = trayItem;
++            trayTimeout.restart();
++            if (trayProbe.isQQ)
++                Qt.callLater(trayProbe.resolve);
++            return;
++        }
++        activateOrdinaryTrayItem(trayItem);
++    }
++
++    function activateOrdinaryTrayItem(trayItem) {
++        const tokens = resolveAppTokens([trayItem.id, trayItem.title, trayItem.tooltipTitle, trayItem.icon]);
++        if (focusWindowByTokens(tokens, "", "", 80, false))
++            return;
++
++        if (trayItem.activate)
++            trayItem.activate();
+     }
+
+     function invokeLastNotification() {

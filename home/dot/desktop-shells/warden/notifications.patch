@@ -1,0 +1,392 @@
+--- a/Common/settings/SettingsSpec.js
++++ b/Common/settings/SettingsSpec.js
+@@ -1344,7 +1344,7 @@
+         def: false
+     },
+     notificationPopupBodyInvokesAction: {
+-        def: false
++        def: true
+     },
+     notificationForegroundLayers: {
+         def: true
+--- a/Modules/Notifications/Center/HistoryNotificationCard.qml
++++ b/Modules/Notifications/Center/HistoryNotificationCard.qml
+@@ -32,6 +32,10 @@
+     showActions: false
+     onExpandRequested: NotificationService.toggleMessageExpansion((historyItem?.id || "") + "_hist")
+     onBodyClicked: {
++        if (NotificationService.focusNotificationWindow(root.notificationData)) {
++            PopoutService.closeNotificationCenter();
++            return;
++        }
+         if (canExpand)
+             expandRequested();
+     }
+--- a/Modules/Notifications/Center/NotificationCard.qml
++++ b/Modules/Notifications/Center/NotificationCard.qml
+@@ -46,11 +46,16 @@
+         NotificationService.toggleGroupExpansion(notificationGroup?.key || "");
+     }
+
+-    function invokeAction(action) {
+-        if (!action?.invoke)
+-            return;
+-        action.invoke();
+-        PopoutService.closeNotificationCenter();
++    function invokeAction(action, notifData) {
++        const targetNotif = notifData || root.notificationGroup?.latestNotification || null;
++        if (action?.invoke)
++            action.invoke();
++        const focused = NotificationService.focusNotificationWindow(targetNotif);
++        if (action?.invoke || focused) {
++            if (targetNotif)
++                NotificationService.dismissNotification(targetNotif);
++            PopoutService.closeNotificationCenter();
++        }
+     }
+
+     function openContextMenu(item, notification) {
+@@ -103,13 +108,13 @@
+         onExpandRequested: NotificationService.toggleMessageExpansion((notificationData?.notification?.id || "") + "_desc")
+         onGroupToggleRequested: root.toggleGroup()
+         onDismissRequested: NotificationService.dismissGroup(root.notificationGroup?.key || "")
+-        onActionRequested: action => root.invokeAction(action)
++        onActionRequested: action => root.invokeAction(action, notificationData)
+         onBodyClicked: {
+             if (groupCount > 1) {
+                 root.toggleGroup();
+                 return;
+             }
+-            root.invokeAction(contextActions.defaultAction(notificationData));
++            root.invokeAction(contextActions.defaultAction(notificationData), notificationData);
+         }
+         onContextMenuRequested: (x, y) => root.openContextMenu(collapsedCard, collapsedCard.notificationData)
+     }
+@@ -210,8 +215,8 @@
+                     descriptionExpanded: NotificationService.expandedMessages[(notificationData?.notification?.id || "") + "_desc"] || false
+                     onExpandRequested: NotificationService.toggleMessageExpansion((notificationData?.notification?.id || "") + "_desc")
+                     onDismissRequested: NotificationService.dismissNotification(row.modelData)
+-                    onActionRequested: action => root.invokeAction(action)
+-                    onBodyClicked: root.invokeAction(contextActions.defaultAction(notificationData))
++                    onActionRequested: action => root.invokeAction(action, notificationData)
++                    onBodyClicked: root.invokeAction(contextActions.defaultAction(notificationData), notificationData)
+                     onContextMenuRequested: (x, y) => root.openContextMenu(message, row.modelData)
+                 }
+
+--- a/Modules/Notifications/Center/NotificationKeyboardController.qml
++++ b/Modules/Notifications/Center/NotificationKeyboardController.qml
+@@ -196,7 +196,14 @@
+         const notification = selection.type === "notification" ? group.notifications[selection.notificationIndex] : group.latestNotification;
+         const actions = notification?.actions || [];
+         const index = actions.findIndex(action => action.identifier === "default");
+-        executeAction(index < 0 ? 0 : index);
++        if (actions.length > 0) {
++            executeAction(index < 0 ? 0 : index);
++            NotificationService.focusNotificationWindow(notification);
++        } else if (NotificationService.focusNotificationWindow(notification)) {
++            NotificationService.dismissNotification(notification);
++            if (onClose)
++                onClose();
++        }
+     }
+
+     function toggleTextExpanded() {
+--- a/Modules/Notifications/NotificationCard.qml
++++ b/Modules/Notifications/NotificationCard.qml
+@@ -21,7 +21,7 @@
+     property bool revealControls: true
+     property string dismissText: I18n.tr("Dismiss")
+     property bool showTime: true
+-    property bool bodyInvokesAction: false
++    property bool bodyInvokesAction: true
+     property bool persistImage: false
+     property bool keyboardSelected: false
+     property bool keyboardHints: false
+@@ -335,7 +335,7 @@
+                         onClicked: mouse => {
+                             if (bodyText.hoveredLink)
+                                 return;
+-                            if (root.bodyInvokesAction) {
++                            if (root.bodyInvokesAction || !root.canExpand) {
+                                 root.bodyClicked();
+                                 return;
+                             }
+--- a/Modules/Notifications/Popup/NotificationPopup.qml
++++ b/Modules/Notifications/Popup/NotificationPopup.qml
+@@ -84,7 +84,7 @@
+     readonly property int slideSideDirection: (SettingsData.notificationPopupPosition === SettingsData.Position.Left || SettingsData.notificationPopupPosition === SettingsData.Position.Bottom) ? -1 : 1
+     readonly property int slideEdgeDirection: contentAnchorsTop ? -1 : 1
+     property bool descriptionExpanded: false
+-    readonly property bool bodyClickInvokesAction: SettingsData.notificationPopupBodyInvokesAction && (notificationData?.actions?.length ?? 0) > 0
++    readonly property bool bodyClickInvokesAction: SettingsData.notificationPopupBodyInvokesAction
+     onDescriptionExpandedChanged: {
+         if (connectedFrameMode)
+             popupChromeGeometryChanged();
+@@ -207,10 +207,11 @@
+
+     function invokeDefaultAction() {
+         const action = popupActions.defaultAction(notificationData);
+-        if (!action?.invoke)
+-            return;
+-        action.invoke();
++        if (action?.invoke)
++            action.invoke();
++        NotificationService.focusNotificationWindow(notificationData);
+         NotificationService.dismissNotification(notificationData);
++        win.dismissPopupReliably();
+     }
+
+     function dismissPopupReliably() {
+@@ -725,6 +726,7 @@
+                             if (!action?.invoke || win.exiting)
+                                 return;
+                             action.invoke();
++                            NotificationService.focusNotificationWindow(win.notificationData);
+                             win.dismissPopupReliably();
+                         }
+                         onBodyClicked: {
+@@ -738,12 +740,7 @@
+                                 win.descriptionExpanded = !win.descriptionExpanded;
+                                 return;
+                             }
+-                            if (win.notificationData.actions?.length > 0) {
+-                                win.notificationData.actions[0].invoke();
+-                                NotificationService.dismissNotification(win.notificationData);
+-                                return;
+-                            }
+-                            win.dismissPopupReliably();
++                            win.invokeDefaultAction();
+                         }
+                         onContextMenuRequested: (x, y) => {
+                             popupContextMenuLoader.active = true;
+--- a/Services/NotificationService.qml
++++ b/Services/NotificationService.qml
+@@ -1045,13 +1045,226 @@
+             dismissNotification(w);
+     }
+
++    function resolveAppTokens(candidates) {
++        const aliasMap = {
++            "chatgpt": ["codex-desktop", "codex", "chatgpt"],
++            "codex": ["codex-desktop", "chatgpt"],
++            "wechat": ["wechat", "weixin", "com.tencent.wechat", "微信"],
++            "微信": ["wechat", "weixin", "com.tencent.wechat", "微信"],
++            "qq": ["qq", "linuxqq", "com.tencent.qq"],
++            "telegram": ["org.telegram.desktop", "telegram-desktop", "telegram"],
++            "zen": ["zen-beta", "zen-browser", "zen", "app.zen_browser.zen"],
++            "zen browser": ["zen-beta", "zen-browser", "zen"],
++            "ghostty": ["com.mitchellh.ghostty", "ghostty"],
++            "vscode": ["code", "code-url-handler", "vscodium"],
++            "code": ["code", "code-url-handler"],
++            "antigravity": ["antigravity"]
++        };
++
++        const tokens = [];
++        function pushUnique(val) {
++            const s = String(val || "").toLowerCase().trim().replace(/\.desktop$/, "");
++            if (!s || tokens.indexOf(s) !== -1)
++                return;
++            tokens.push(s);
++        }
++
++        function addCandidate(raw) {
++            let s = String(raw || "").toLowerCase().trim();
++            if (!s)
++                return;
++            if (s.indexOf("/") !== -1) {
++                s = s.split("/").pop().replace(/\.(png|svg|xpm|ico|jpg|jpeg|webp)$/i, "");
++            }
++            s = s.replace(/\.desktop$/, "");
++            if (!s)
++                return;
++            pushUnique(s);
++            if (s.indexOf(".") !== -1) {
++                const parts = s.split(".");
++                const last = parts[parts.length - 1];
++                const prev = parts.length >= 2 ? parts[parts.length - 2] : "";
++                if (last === "desktop" && prev)
++                    pushUnique(prev);
++                else if (last)
++                    pushUnique(last);
++            }
++            const modded = String(Paths.moddedAppId(s) || "").toLowerCase().trim();
++            if (modded && modded !== s && modded.indexOf("/") === -1)
++                pushUnique(modded);
++            try {
++                const entry = DesktopEntries.heuristicLookup(s);
++                if (entry) {
++                    pushUnique(entry.id);
++                    pushUnique(entry.name);
++                    pushUnique(entry.icon);
++                    pushUnique(entry.startupClass);
++                }
++            } catch (e) {}
++        }
++
++        for (const c of (candidates || []))
++            addCandidate(c);
++
++        const initialTokens = tokens.slice();
++        for (const t of initialTokens) {
++            const mapped = aliasMap[t];
++            if (mapped) {
++                for (const m of mapped)
++                    pushUnique(m);
++            }
++        }
++
++        return tokens;
++    }
++
++    function focusWindowByTokens(tokens, summaryLower, bodyLower, minWinSize, allowTitleMatch) {
++        if (!tokens || tokens.length === 0)
++            return false;
++
++        if (CompositorService.isNiri && (NiriService.windows?.length ?? 0) > 0) {
++            const windows = NiriService.windows;
++            const rawScores = [];
++            const pidScores = {};
++
++            for (let i = 0; i < windows.length; i++) {
++                const w = windows[i];
++                const winAppId = String(w.app_id || "").toLowerCase().trim();
++                const moddedWinId = winAppId ? String(Paths.moddedAppId(winAppId) || "").toLowerCase().trim() : "";
++                const winTitle = String(w.title || "").toLowerCase().trim();
++                let score = 0;
++
++                for (const tok of tokens) {
++                    if (!tok)
++                        continue;
++                    if (tok === "antigravity" && winAppId === "antigravity-tools" && tokens.indexOf("antigravity-tools") === -1)
++                        continue;
++                    if (winAppId && (winAppId === tok || moddedWinId === tok || winAppId.split(".").pop() === tok)) {
++                        score = Math.max(score, 300);
++                    } else if (winAppId && tok.length >= 2 && winAppId.length >= 2 && (winAppId.includes(tok) || tok.includes(winAppId) || (moddedWinId && moddedWinId.includes(tok)))) {
++                        score = Math.max(score, 95);
++                    } else if (!winAppId && winTitle && winTitle === tok) {
++                        score = Math.max(score, 45);
++                    } else if (allowTitleMatch && winTitle && winTitle === tok) {
++                        score = Math.max(score, 80);
++                    } else if (allowTitleMatch && winTitle && tok.length >= 2 && (winTitle.endsWith("— " + tok) || winTitle.endsWith("- " + tok) || winTitle.startsWith(tok + " ") || (tok.length >= 3 && winTitle.includes(tok)))) {
++                        score = Math.max(score, winAppId ? 60 : 35);
++                    }
++                }
++
++                rawScores.push(score);
++                if (w.pid && score > 0 && winAppId) {
++                    pidScores[w.pid] = Math.max(pidScores[w.pid] || 0, score);
++                }
++            }
++
++            let bestWin = null;
++            let bestTotal = 0;
++            let bestFocusTime = -1;
++
++            for (let i = 0; i < windows.length; i++) {
++                const w = windows[i];
++                const effectiveAppScore = Math.max(rawScores[i], (w.pid && pidScores[w.pid]) ? pidScores[w.pid] : 0);
++                if (effectiveAppScore <= 0)
++                    continue;
++
++                let contentScore = 0;
++                const winSize = w.layout?.window_size;
++                if (minWinSize > 0 && winSize && (winSize[0] < minWinSize || winSize[1] < minWinSize))
++                    continue;
++                if (winSize && (winSize[0] < 80 || winSize[1] < 80))
++                    contentScore -= 50;
++
++                if (!w.app_id)
++                    contentScore -= 30;
++
++                const winTitle = String(w.title || "").toLowerCase().trim();
++                const cleanTitle = winTitle.replace(/\s*[—–-]\s*[^—–-]+$/, "").replace(/(\.\.\.|…)+$/, "").replace(/^✳\s*/, "").trim();
++
++                if (summaryLower.length >= 2 && winTitle && (winTitle.includes(summaryLower) || (cleanTitle.length >= 3 && summaryLower.includes(cleanTitle))))
++                    contentScore += 45;
++                if (bodyLower.length >= 2 && winTitle && (winTitle.includes(bodyLower) || (cleanTitle.length >= 4 && bodyLower.includes(cleanTitle))))
++                    contentScore += 40;
++
++                const total = effectiveAppScore + contentScore;
++                const focusTime = (w.focus_timestamp?.secs ?? 0) + (w.focus_timestamp?.nanos ?? 0) / 1e9;
++
++                if (total > bestTotal || (total === bestTotal && focusTime > bestFocusTime)) {
++                    bestTotal = total;
++                    bestFocusTime = focusTime;
++                    bestWin = w;
++                }
++            }
++
++            if (bestWin && bestWin.id !== undefined) {
++                CompositorService.closeNiriOverviewOnWindowFocus();
++                NiriService.focusWindow(bestWin.id);
++                return true;
++            }
++        }
++
++        const toplevels = CompositorService.sortedToplevels || [];
++        for (const tl of toplevels) {
++            const tlAppId = String(tl?.appId || "").toLowerCase().trim();
++            const tlTitle = String(tl?.title || "").toLowerCase().trim();
++            for (const tok of tokens) {
++                if (tok === "antigravity" && tlAppId === "antigravity-tools" && tokens.indexOf("antigravity-tools") === -1)
++                    continue;
++                if ((tlAppId && (tlAppId === tok || tlAppId.includes(tok))) || ((allowTitleMatch || !tlAppId) && tlTitle && tlTitle === tok)) {
++                    CompositorService.activateToplevel(tl);
++                    return true;
++                }
++            }
++        }
++
++        return false;
++    }
++
++    function focusNotificationWindow(notif) {
++        if (!notif)
++            return false;
++
++        const tokens = resolveAppTokens([notif.desktopEntry, notif.appName, notif.appIcon]);
++        if (tokens.length === 0)
++            return false;
++
++        const summaryLower = String(notif.summary || "").toLowerCase().trim();
++        const bodyLower = String(notif.body || "").replace(/<[^>]*>/g, "").toLowerCase().trim();
++
++        if (focusWindowByTokens(tokens, summaryLower, bodyLower, 0, true))
++            return true;
++
++        try {
++            const trayItems = (typeof SystemTray !== "undefined" && SystemTray.items) ? (SystemTray.items.values || []) : [];
++            for (const item of trayItems) {
++                const itemId = String(item?.id || "").toLowerCase().trim();
++                const itemTitle = String(item?.title || "").toLowerCase().trim();
++                const itemTooltip = String(item?.tooltipTitle || item?.tooltipDescription || "").toLowerCase().trim();
++                for (const tok of tokens) {
++                    if (tok && (itemId === tok || itemId.includes(tok) || itemTitle === tok || itemTitle.includes(tok) || itemTooltip.includes(tok))) {
++                        if (item.activate) {
++                            item.activate(0, 0);
++                            return true;
++                        }
++                    }
++                }
++            }
++        } catch (e) {}
++
++        return false;
++    }
++
+     function invokeLastNotification() {
+         const w = notifications[notifications.length - 1];
++        if (!w)
++            return false;
+         const actions = w?.actions || [];
+         const action = actions.find(a => a.identifier === "default") || actions[0];
+-        if (!action?.invoke)
++        if (action?.invoke)
++            action.invoke();
++        const focused = focusNotificationWindow(w);
++        if (!action?.invoke && !focused)
+             return false;
+-        action.invoke();
+         dismissNotification(w);
+         return true;
+     }

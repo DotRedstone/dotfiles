@@ -1,0 +1,72 @@
+--- a/Services/NotificationService.qml
++++ b/Services/NotificationService.qml
+@@ -8,4 +8,5 @@
+     import Quickshell.Services.SystemTray
+ import qs.Common
++import qs.DCommon.Widgets as Widgets
+ import qs.Services
+ import "../Common/Format.js" as Format
+@@ -871,5 +872,5 @@
+     }
+
+-    function notificationFallbackIcon(image, appIcon) {
++    function notificationFallbackIcon(image, appIcon, desktopEntry = "", appName = "") {
+         image = image || "";
+         appIcon = appIcon || "";
+@@ -880,5 +881,21 @@
+         if (themed)
+             return themed;
+-        return appIcon || fromImage || "";
++        const value = appIcon || fromImage;
++        if (/^(material|svg|svg\+corner|unicode|image):/.test(value))
++            return value;
++
++        // 插件可能直接传入 Material 名称。已存在的应用别名和桌面图标优先。
++        const glyphs = Widgets.WardenGlyphs;
++        if (value && (glyphs.app(value) || Paths.resolveIconPath(value)))
++            return value;
++        if (glyphs.lookup("symbols", value))
++            return "material:" + value;
++        if (glyphs.app(desktopEntry))
++            return desktopEntry;
++        if (glyphs.app(appName))
++            return appName;
++        if (appName === "Screenshot+")
++            return "material:screenshot_region";
++        return "material:notifications";
+     }
+
+@@ -998,5 +1015,5 @@
+         readonly property bool hasDisplayImage: root.notificationHasImage(image)
+         readonly property string displayImage: root.notificationImageSource(image, appIcon)
+-        readonly property string fallbackIconName: root.notificationFallbackIcon(image, appIcon)
++        readonly property string fallbackIconName: root.notificationFallbackIcon(image, appIcon, desktopEntry, appName)
+         property int urgencyOverride: notification?.urgency ?? NotificationUrgency.Normal
+         readonly property int urgency: urgencyOverride
+--- a/Modules/Notifications/NotificationCard.qml
++++ b/Modules/Notifications/NotificationCard.qml
+@@ -174,5 +174,5 @@
+             anchors.fill: parent
+             visible: !appImage.visible
+-            iconValue: root.dmsIcon ? "svg:" + Theme.shellDir + "/assets/danklogonormal.svg" : NotificationService.notificationFallbackIcon(root.headerOnly ? "" : root.notificationData?.image || "", root.appIcon)
++            iconValue: root.dmsIcon ? "svg:" + Theme.shellDir + "/assets/danklogonormal.svg" : NotificationService.notificationFallbackIcon(root.headerOnly ? "" : root.notificationData?.image || "", root.appIcon, root.notificationData?.desktopEntry, root.notificationData?.appName)
+             iconSize: NotificationMetrics.appIconSize
+             iconColor: Theme.onSurfaceVariant
+--- a/Modules/Notifications/Center/HistoryNotificationCard.qml
++++ b/Modules/Notifications/Center/HistoryNotificationCard.qml
+@@ -26,5 +26,5 @@
+             displayImage: NotificationService.notificationImageSource(historyItem.image || "", historyItem.appIcon || ""),
+             hasDisplayImage: NotificationService.notificationHasImage(historyItem.image || ""),
+-            fallbackIconName: NotificationService.notificationFallbackIcon(historyItem.image || "", historyItem.appIcon || "")
++            fallbackIconName: NotificationService.notificationFallbackIcon(historyItem.image || "", historyItem.appIcon || "", historyItem.desktopEntry, historyItem.appName)
+         })
+     descriptionExpanded: NotificationService.expandedMessages[(historyItem?.id || "") + "_hist"] || false
+--- a/Modules/Lock/Widgets/LockNotificationsWidget.qml
++++ b/Modules/Lock/Widgets/LockNotificationsWidget.qml
+@@ -168,5 +168,5 @@
+                                 anchors.fill: parent
+                                 visible: !appImage.visible
+-                                iconValue: NotificationService.notificationFallbackIcon("", chip.appIcon)
++                                iconValue: NotificationService.notificationFallbackIcon("", chip.appIcon, chip.modelData.latestNotification?.desktopEntry, chip.modelData.appName)
+                                 iconSize: Theme.iconSizeSmall
+                                 iconColor: Theme.onSurfaceVariant

@@ -1,0 +1,23 @@
+--- a/internal/matugen/spec.go
++++ b/internal/matugen/spec.go
+@@ -150,1 +150,4 @@
+-	light := generate(false)
++	light := generate(false)
++	if version == Spec2025 && contrast == 0 {
++		wardenPaper(light)
++	}
+--- a/internal/matugen/matugen.go
++++ b/internal/matugen/matugen.go
+@@ -493,1 +493,11 @@
+-		dank16Term := paletteInjection{Namespace: "dank16term", JSON: generateDank16Variants(primaryDark, primaryLight, surfaceDark, surfaceLight, containerDark, containerLight, opts.Mode, opts.TerminalPalette)}
++		var dank16Term paletteInjection
++		if opts.Spec == Spec2025 && specColors != "" && opts.Contrast == 0 && (opts.TerminalPalette == "" || opts.TerminalPalette == "default") {
++			dank16Term = paletteInjection{Namespace: "dank16term", JSON: wardenTerminal(dank16.VariantOptions{
++				PrimaryDark: primaryDark, PrimaryLight: primaryLight,
++				BackgroundDark: extract("surface_container_high", "dark"), BackgroundLight: surfaceLight,
++				ContainerDark: containerDark, ContainerLight: containerLight,
++				UseDPS: true, IsLightMode: opts.Mode == ColorModeLight,
++			})}
++		} else {
++			dank16Term = paletteInjection{Namespace: "dank16term", JSON: generateDank16Variants(primaryDark, primaryLight, surfaceDark, surfaceLight, containerDark, containerLight, opts.Mode, opts.TerminalPalette)}
++		}

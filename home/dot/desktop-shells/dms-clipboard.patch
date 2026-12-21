@@ -1,0 +1,257 @@
+--- a/Modals/Clipboard/ClipboardHeader.qml
++++ b/Modals/Clipboard/ClipboardHeader.qml
+@@ -12,18 +12,22 @@
+
+     ClipboardActions {
+         id: actions
+-        anchors.fill: parent
++        anchors.right: parent.right
++        anchors.verticalCenter: parent.verticalCenter
+         modal: header.modal
+     }
+
+     StyledText {
+-        anchors.centerIn: parent
+-        width: Math.max(0, parent.width - 2 * (actions.sideWidth + Theme.spacingM))
+-        text: (header.savedTab ? I18n.tr("Clipboard Saved") : I18n.tr("Clipboard History")) + ` (${header.savedTab ? header.modal.pinnedEntries.length : header.modal.unpinnedEntries.length})`
+-        font.pixelSize: Theme.fontSizeMedium
+-        font.weight: Theme.fontWeightMedium
++        anchors.left: parent.left
++        anchors.leftMargin: Theme.spacingS
++        anchors.right: actions.left
++        anchors.rightMargin: Theme.spacingS
++        anchors.verticalCenter: parent.verticalCenter
++        text: (header.savedTab ? I18n.tr("Clipboard Saved") : I18n.tr("Clipboard History")) + `  ·  ${header.savedTab ? header.modal.pinnedEntries.length : header.modal.unpinnedEntries.length}`
++        font.pixelSize: Theme.fontSizeLarge
++        font.weight: Font.DemiBold
+         color: Theme.surfaceText
+-        horizontalAlignment: Text.AlignHCenter
++        horizontalAlignment: Text.AlignLeft
+         elide: Text.ElideRight
+     }
+ }
+--- a/Modals/Clipboard/ClipboardContent.qml
++++ b/Modals/Clipboard/ClipboardContent.qml
+@@ -141,6 +141,7 @@
+
+             DSearchField {
+                 id: searchField
++                cornerRadius: height / 2
+
+                 anchors.left: parent.left
+                 anchors.right: inlineActions.visible ? inlineActions.left : parent.right
+@@ -274,7 +275,9 @@
+                 required property var modelData
+
+                 width: clipboardListView.width
+-                height: ClipboardConstants.itemHeight
++                height: entryType === "image" ? ClipboardConstants.itemHeight + 36
++                    : entryType === "long_text" ? ClipboardConstants.itemHeight
++                    : Math.max(48, Theme.listItemHeight)
+                 entry: modelData
+                 itemIndex: index
+                 isSelected: clipboardContent.modal?.keyboardNavigationActive && index === clipboardContent.modal.selectedIndex
+--- a/Modals/Clipboard/ClipboardEntry.qml
++++ b/Modals/Clipboard/ClipboardEntry.qml
+@@ -19,7 +19,11 @@
+     signal previewRequested
+
+     readonly property string entryType: modal ? modal.getEntryType(entry) : "text"
+-    readonly property string entryPreview: modal ? modal.getEntryPreview(entry) : ""
++    readonly property string entryPreview: {
++        const preview = modal ? modal.getEntryPreview(entry) : "";
++        // 后端按字节截断时可能留下不完整的中文字符。只处理预览末尾的替换符。
++        return entryType === "long_text" ? preview.replace(/\uFFFD+(?:\.{3}|…)$/, "…") : preview;
++    }
+     readonly property var pinnedDuplicateEntry: !entry.pinned ? ClipboardService.getPinnedEntryByHash(entry.hash) : null
+     readonly property bool hasPinnedDuplicate: pinnedDuplicateEntry !== null
+     readonly property bool effectivePinned: entry.pinned || hasPinnedDuplicate
+@@ -33,6 +37,15 @@
+     readonly property bool showPinnedIndicator: effectivePinned && !showPinAction
+     readonly property bool showAnyAction: showCopyAction || showPasteAction || showPinAction || showEditAction || showDeleteAction || showPinnedIndicator || showPreviewAction
+
++    // 子按钮接管指针时，整行的悬停状态仍需保持。
++    HoverHandler { id: rowHover }
++    readonly property bool revealActions: isSelected || rowHover.hovered || visualFocus || actionButtons.activeFocus
++    radius: isSelected ? Math.min(22, height / 2) : Theme.groupedListInnerRadius
++    Behavior on radius {
++        enabled: !Theme.springMotionDisabled && !root._pooled
++        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
++    }
++
+     keyForwardTargets: [modal.modalFocusScope]
+     firstInGroup: itemIndex === 0
+     lastInGroup: itemIndex === listView.count - 1
+@@ -52,7 +65,7 @@
+         anchors.rightMargin: Theme.spacingS
+         anchors.verticalCenter: parent.verticalCenter
+         spacing: Theme.spacingXS
+-        visible: root.showAnyAction
++        visible: root.showAnyAction && root.revealActions && !root._pooled
+
+         DActionButton {
+             Keys.forwardTo: [root.modal.modalFocusScope]
+@@ -149,11 +162,11 @@
+
+     Item {
+         anchors.left: parent.left
+-        anchors.leftMargin: Theme.spacingM
+-        anchors.right: root.showAnyAction ? actionButtons.left : parent.right
+-        anchors.rightMargin: root.showAnyAction ? Theme.spacingM : Theme.spacingS
++        anchors.leftMargin: root.entryType === "image" ? Theme.spacingS : Theme.spacingL
++        anchors.right: actionButtons.visible ? actionButtons.left : parent.right
++        anchors.rightMargin: Theme.spacingM
+         anchors.verticalCenter: parent.verticalCenter
+-        height: ClipboardConstants.itemHeight
++        height: root.height
+         clip: true
+
+         ClipboardThumbnail {
+@@ -161,34 +174,39 @@
+             iconColor: root.colorForRole(Theme.primary)
+             anchors.left: parent.left
+             anchors.verticalCenter: parent.verticalCenter
+-            width: entryType === "image" ? ClipboardConstants.thumbnailSize : Theme.iconSize
+-            height: entryType === "image" ? ClipboardConstants.itemHeight - Theme.spacingXS : Theme.iconSize
++            visible: root.entryType === "image"
++            width: visible ? Math.min(144, parent.width * 0.42) : 0
++            height: root.height - 2 * Theme.spacingS
++            radius: Theme.cornerRadiusM
++            row: root
+             entry: root.entry
+             entryType: root.entryType
+             modal: root.modal
+             listView: root.listView
+-            itemIndex: root.itemIndex
++        }
++
++        DIcon {
++            id: pinMark
++            visible: root.effectivePinned && !actionButtons.visible
++            name: "push_pin"
++            size: Theme.iconSizeSmall
++            color: root.colorForRole(Theme.primary)
++            anchors.right: parent.right
++            anchors.verticalCenter: parent.verticalCenter
+         }
+
+         Column {
+             id: contentColumn
+             anchors.left: thumbnail.right
+-            anchors.leftMargin: Theme.spacingM
++            anchors.leftMargin: thumbnail.visible ? Theme.spacingM : 0
++            anchors.rightMargin: pinMark.visible ? pinMark.width + Theme.spacingS : 0
+             anchors.right: parent.right
+             anchors.verticalCenter: parent.verticalCenter
+             spacing: Theme.spacingXS
+
+             StyledText {
+-                text: {
+-                    switch (entryType) {
+-                    case "image":
+-                        return I18n.tr("Image") + " • " + entryPreview;
+-                    case "long_text":
+-                        return I18n.tr("Long Text");
+-                    default:
+-                        return I18n.tr("Text");
+-                    }
+-                }
++                visible: root.entryType === "image"
++                text: I18n.tr("Image")
+                 font.pixelSize: Theme.fontSizeSmall
+                 color: root.colorForRole(Theme.primary)
+                 font.weight: Theme.fontWeightMedium
+@@ -197,12 +215,21 @@
+             }
+
+             StyledText {
+-                text: entryPreview
++                text: {
++                    if (root.entryType !== "image")
++                        return root.entryPreview;
++                    // 图片描述由后端生成。格式不匹配时只显示 MIME 子类型。
++                    const info = /^\[\[\s*image\s+(.+?)\s+(\w+)\s+(\d+)x(\d+)\s*\]\]$/i.exec(root.entryPreview);
++                    if (info)
++                        return `${info[3]} × ${info[4]}   ·   ${info[2].toUpperCase()}   ·   ${info[1]}`;
++                    return (root.entry.mimeType || "").split("/").pop().toUpperCase();
++                }
+                 font.pixelSize: Theme.fontSizeMedium
++                font.weight: root.isSelected ? Theme.fontWeightMedium : Font.Normal
+                 color: root.contentColor
+                 width: parent.width
+                 wrapMode: Text.WordWrap
+-                maximumLineCount: entryType === "long_text" ? 3 + Math.min(0, Theme.densityLevel) : 1
++                maximumLineCount: root.entryType === "long_text" ? 2 : 1
+                 elide: Text.ElideRight
+                 textFormat: Text.PlainText
+             }
+--- a/Modals/Clipboard/ClipboardThumbnail.qml
++++ b/Modals/Clipboard/ClipboardThumbnail.qml
+@@ -12,7 +12,7 @@
+     required property string entryType
+     required property var modal
+     required property var listView
+-    required property int itemIndex
++    required property Item row
+     property bool disposed: false
+     property color iconColor: Theme.primary
+
+@@ -41,8 +41,8 @@
+         cache: false
+         visible: entryType === "image" && status === Image.Ready && source != ""
+         asynchronous: true
+-        sourceSize.width: 128
+-        sourceSize.height: 128
++        sourceSize.width: 256
++        sourceSize.height: 256
+
+         onCurrentEntryIdChanged: {
+             if (thumbnailImage.completed) {
+@@ -187,10 +187,10 @@
+                 return;
+             }
+
+-            const itemY = itemIndex * (ClipboardConstants.itemHeight + listView.spacing);
++            const itemY = thumbnail.row.y;
+             const viewTop = listView.contentY;
+             const viewBottom = viewTop + listView.height;
+-            isVisible = (itemY + ClipboardConstants.itemHeight >= viewTop && itemY <= viewBottom);
++            isVisible = (itemY + thumbnail.row.height >= viewTop && itemY <= viewBottom);
+
+             if (isVisible) {
+                 tryLoadImage();
+@@ -212,16 +212,22 @@
+             if (thumbnail.disposed || entryType !== "image" || listView.height <= 0 || isVisible || !thumbnailImage.hasValidEntryId()) {
+                 return;
+             }
+-            const itemY = itemIndex * (ClipboardConstants.itemHeight + listView.spacing);
++            const itemY = thumbnail.row.y;
+             const viewTop = listView.contentY - ClipboardConstants.viewportBuffer;
+             const viewBottom = viewTop + listView.height + ClipboardConstants.extendedBuffer;
+-            const nowVisible = (itemY + ClipboardConstants.itemHeight >= viewTop && itemY <= viewBottom);
++            const nowVisible = (itemY + thumbnail.row.height >= viewTop && itemY <= viewBottom);
+             if (nowVisible) {
+                 isVisible = true;
+                 tryLoadImage();
+             }
+         }
+
++        // 每行高度随内容变化，复用或重排后按实际位置检查可见性。
++        readonly property real rowY: thumbnail.row?.y ?? 0
++        onRowYChanged: {
++            if (!isVisible && entryType === "image")
++                visibilityTimer.restart();
++        }
+         readonly property real listContentY: listView.contentY
+         readonly property real listHeight: listView.height
+
+--- a/Modals/Clipboard/ClipboardConstants.qml
++++ b/Modals/Clipboard/ClipboardConstants.qml
+@@ -13,7 +13,6 @@
+     readonly property int popoutWidth: 550
+     readonly property int popoutHeight: 500
+     readonly property real itemHeight: Theme.listItemTwoLineHeight + Theme.densityStepM
+-    readonly property int thumbnailSize: 100
+     readonly property int retryInterval: 50
+     readonly property int viewportBuffer: 100
+     readonly property int extendedBuffer: 200

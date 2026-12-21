@@ -1,0 +1,272 @@
+--- a/DCommon/Widgets/DIcon.qml
++++ b/DCommon/Widgets/DIcon.qml
+@@ -4,7 +4,8 @@
+ Item {
+     id: root
+
+-    property alias name: icon.text
++    property string name: ""
++    readonly property string wardenGlyph: WardenGlyphs.lookup("symbols", name)
+     property alias size: icon.font.pixelSize
+     property alias color: icon.color
+     property bool filled: false
+@@ -60,10 +61,11 @@
+
+         StyledText {
+             id: icon
++            text: root.wardenGlyph || root.name
+
+             anchors.fill: parent
+
+-            font.family: Fonts.icons
++            font.family: root.wardenGlyph ? WardenGlyphs.family : Fonts.icons
+             font.pixelSize: Math.round(Style.fontSizeMedium)
+             font.weight: root._shownWeight
+             font.hintingPreference: Font.PreferNoHinting
+@@ -90,7 +92,7 @@
+
+         sourceComponent: StyledText {
+             text: icon.text
+-            font.family: Fonts.icons
++            font.family: root.wardenGlyph ? WardenGlyphs.family : Fonts.icons
+             font.pixelSize: icon.font.pixelSize
+             font.weight: root.weight
+             font.hintingPreference: Font.PreferNoHinting
+--- a/DCommon/Widgets/AppIconRenderer.qml
++++ b/DCommon/Widgets/AppIconRenderer.qml
+@@ -46,7 +46,8 @@
+         return "";
+     }
+     readonly property string svgCornerIcon: isSvgCorner ? (iconValue.substring(11).split("|")[1] || "") : ""
+-    readonly property bool hasSpecialPrefix: isMaterial || isUnicode || isSvg || isSvgCorner || isImage
++    readonly property string appGlyph: (isMaterial || isUnicode || isSvg || isSvgCorner || isImage) ? "" : WardenGlyphs.app(iconValue)
++    readonly property bool hasSpecialPrefix: !!appGlyph || isMaterial || isUnicode || isSvg || isSvgCorner || isImage
+     readonly property string iconPath: {
+         if (hasSpecialPrefix || !iconValue)
+             return "";
+@@ -54,7 +55,7 @@
+     }
+     readonly property int iconRequestSize: Style.iconRasterSize(iconSize)
+     readonly property string poolKey: iconPath ? `${iconPath}|${iconRequestSize}|${Screen.name}` : ""
+-    readonly property int iconStatus: _icon?.status ?? Image.Null
++    readonly property int iconStatus: appGlyph ? Image.Ready : (_icon?.status ?? Image.Null)
+     property Item _icon: null
+     property Item _outgoing: null
+     property bool _ready: false
+@@ -99,7 +100,18 @@
+     // Load only the face in use; a hidden empty Text slows every move of its parents.
+     Loader {
+         anchors.centerIn: parent
+-        sourceComponent: root.isMaterial ? materialFace : root.isUnicode ? unicodeFace : root.isSvg || root.isSvgCorner ? svgFace : null
++        sourceComponent: root.appGlyph ? appFace : root.isMaterial ? materialFace : root.isUnicode ? unicodeFace : root.isSvg || root.isSvgCorner ? svgFace : null
++    }
++
++    Component {
++        id: appFace
++
++        Text {
++            text: root.appGlyph
++            font.family: WardenGlyphs.family
++            font.pixelSize: Math.max(1, root.iconSize - 2 * root.iconMargins)
++            color: root.hasColorOverride ? root.colorOverride : root.iconColor
++        }
+     }
+
+     Component {
+--- a/Modules/DBar/Widgets/TrayItemIcon.qml
++++ b/Modules/DBar/Widgets/TrayItemIcon.qml
+@@ -1,6 +1,8 @@
+ import QtQuick
+ import QtQuick.Effects
+ import Quickshell.Widgets
++import Quickshell
++import Quickshell.Services.SystemTray as Sni
+ import qs.Common
+ import qs.DCommon.Widgets
+
+@@ -19,6 +21,29 @@
+     property real fallbackTextSize: 10
+     property string fallbackSource: ""
+     property bool hasImage: false
++
++    readonly property string knownGlyph: WardenGlyphs.tray(trayItem, source)
++    readonly property bool chromiumTray: /^chrome_status_icon_[0-9]+$/.test(trayItem?.id ?? "")
++    readonly property string appGlyph: trayItem?.status === Sni.Status.NeedsAttention ? ""
++        : knownGlyph || (brandMenu.isQQ ? WardenGlyphs.app("qq") : "")
++
++    // QQ 与其他 Chromium 应用会复用同一 ID。仅对未识别项核对菜单动作，保留原生提醒图。
++    QsMenuOpener {
++        id: brandMenu
++        menu: root.chromiumTray && !root.knownGlyph && root.trayItem?.hasMenu ? root.trayItem.menu : null
++        readonly property bool isQQ: !!menu &&
++            WardenGlyphs.isQQMenu(children.values)
++    }
++
++    Text {
++        anchors.centerIn: parent
++        visible: !!root.appGlyph
++        text: root.appGlyph
++        font.family: WardenGlyphs.family
++        font.pixelSize: Math.max(1, Math.round(root.iconSize))
++        font.variableAxes: root.trayItem?.id === "blueman" ? { "wght": 520, "opsz": 20 } : ({})
++        color: root.fallbackTextColor
++    }
+
+     onSourceChanged: fallbackSource = ""
+
+@@ -45,7 +70,7 @@
+         }
+         smooth: true
+         mipmap: true
+-        visible: status === Image.Ready || (status === Image.Loading && root.hasImage)
++        visible: !root.appGlyph && (status === Image.Ready || (status === Image.Loading && root.hasImage))
+         layer.enabled: root.iconTintEnabled
+         layer.effect: MultiEffect {
+             saturation: root.iconSaturation
+@@ -56,7 +80,7 @@
+
+     StyledText {
+         anchors.centerIn: parent
+-        visible: !iconImg.visible
++        visible: !root.appGlyph && !iconImg.visible
+         text: {
+             const itemId = root.trayItem?.id || "";
+             if (!itemId)
+--- a/Modules/DBar/Widgets/SystemTrayBar.qml
++++ b/Modules/DBar/Widgets/SystemTrayBar.qml
+@@ -565,6 +565,7 @@
+         id: inlineExpandedTrayItemDelegate
+
+         Item {
++            id: inlineDelegate
+             property var trayItem: modelData.item
+             property string itemKey: modelData.key
+             property string iconSource: root.trayIconSourceFor(trayItem)
+@@ -610,8 +611,8 @@
+                 TrayItemIcon {
+                     anchors.fill: parent
+                     tray: root
+-                    trayItem: trayItem
+-                    source: iconSource
++                    trayItem: inlineDelegate.trayItem
++                    source: inlineDelegate.iconSource
+                 }
+
+                 DRipple {
+--- a/Modules/DBar/Widgets/WorkspaceSwitcher.qml
++++ b/Modules/DBar/Widgets/WorkspaceSwitcher.qml
+@@ -135,6 +135,7 @@
+                 byApp[key] = {
+                     "type": "icon",
+                     "icon": icon,
++                    "appId": moddedId,
+                     "isQuickshell": isQuickshell,
+                     "isSteamApp": isSteamApp,
+                     "active": !!(w.activated || w.is_focused),
+@@ -1058,8 +1059,10 @@
+                                         readonly property color appGlyphColor: appHighlightActive ? focusedBorderColor : Theme.primary
+                                         readonly property real appOpacity: modelData.active || root.opt("workspaceUnfocusedAppsFullOpacity") ? 1.0 : rowAppHover.hovered ? root.hoveredAppAlpha : root.unfocusedAppAlpha
+
+-                                        IconImage {
++                                        WardenAppIcon {
+                                             id: rowAppIcon
++                                            appId: modelData.appId || ""
++                                            iconColor: delegateRoot.contentInk
+                                             anchors.fill: parent
+                                             source: modelData.icon || ""
+                                             opacity: appOpacity
+@@ -1209,8 +1212,10 @@
+                                         readonly property color appGlyphColor: appHighlightActive ? focusedBorderColor : Theme.primary
+                                         readonly property real appOpacity: modelData.active || root.opt("workspaceUnfocusedAppsFullOpacity") ? 1.0 : colAppHover.hovered ? root.hoveredAppAlpha : root.unfocusedAppAlpha
+
+-                                        IconImage {
++                                        WardenAppIcon {
+                                             id: colAppIcon
++                                            appId: modelData.appId || ""
++                                            iconColor: delegateRoot.contentInk
+                                             anchors.fill: parent
+                                             source: modelData.icon || ""
+                                             opacity: appOpacity
+--- a/Modules/DBar/Widgets/FocusedApp.qml
++++ b/Modules/DBar/Widgets/FocusedApp.qml
+@@ -143,8 +143,10 @@
+             implicitHeight: root.contentThickness
+             clip: false
+
+-            IconImage {
++            WardenAppIcon {
+                 id: appIcon
++                appId: activeWindow?.appId || ""
++                iconColor: root.contentColor
+                 anchors.centerIn: parent
+                 width: 18
+                 height: 18
+@@ -203,8 +205,10 @@
+
+                     readonly property real iconSize: Theme.barIconSize(root.barThickness, undefined, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
+
+-                    IconImage {
++                    WardenAppIcon {
+                         id: horizontalAppIcon
++                        appId: activeWindow?.appId || ""
++                        iconColor: root.contentColor
+                         width: contentRow.iconSize
+                         height: contentRow.iconSize
+                         anchors.verticalCenter: parent.verticalCenter
+--- a/Modules/DBar/Widgets/RunningApps.qml
++++ b/Modules/DBar/Widgets/RunningApps.qml
+@@ -292,8 +292,10 @@
+                     color: Theme.withAlpha(isFocused ? Theme.onSelectedContainer : Theme.onSurface, mouseArea.pressed ? Theme.stateLayerPressed : mouseArea.containsMouse ? Theme.stateLayerHover : 0)
+                 }
+
+-                IconImage {
++                WardenAppIcon {
+                     id: iconImg
++                    appId: delegateItem.effectiveAppId || ""
++                    iconColor: isFocused ? Theme.onSelectedContainer : Theme.widgetTextColor
+                     anchors.left: parent.left
+                     anchors.leftMargin: root.compactMode ? Math.round((parent.width - root.appIconSize) / 2) : Theme.spacingXS
+                     anchors.verticalCenter: parent.verticalCenter
+--- a/DCommon/Widgets/DNFIcon.qml
++++ b/DCommon/Widgets/DNFIcon.qml
+@@ -135,7 +135,8 @@
+             "moon_waning_crescent": "\u{F0F65}"
+         })
+
+-    readonly property string text: iconMap[name] || iconMap["file"] || ""
++    readonly property string desktopGlyph: name === "sunrise" || name === "sunset" ? WardenGlyphs.lookup("desktop", "mc_" + name) : ""
++    readonly property string text: desktopGlyph || iconMap[name] || iconMap["file"] || ""
+
+     function getIconForFile(fileName) {
+         const lowerName = fileName.toLowerCase();
+@@ -151,7 +152,7 @@
+
+         anchors.centerIn: parent
+
+-        font.family: Fonts.nerd
++        font.family: root.desktopGlyph ? WardenGlyphs.family : Fonts.nerd
+         font.pixelSize: root.size
+         color: Style.surfaceText
+         text: root.text
+--- a/Modules/ProcessList/DeviceIcon.qml
++++ b/Modules/ProcessList/DeviceIcon.qml
+@@ -28,8 +28,18 @@
+         color: root.color
+     }
+
++    readonly property string gpuGlyph: name === "gpu" ? WardenGlyphs.lookup("desktop", "mc_gpu") : ""
++    Text {
++        anchors.centerIn: parent
++        visible: !!root.gpuGlyph
++        text: root.gpuGlyph
++        font.family: WardenGlyphs.family
++        font.pixelSize: root.size
++        color: root.color
++    }
++
+     Shape {
+-        visible: root.drawn !== null
++        visible: root.drawn !== null && !root.gpuGlyph
+         width: 24
+         height: 24
+         scale: root.size / 24

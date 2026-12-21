@@ -1,0 +1,609 @@
+--- a/Modals/DLauncherV2/Components/LauncherRow.qml
++++ b/Modals/DLauncherV2/Components/LauncherRow.qml
+@@ -83,9 +83,9 @@
+         fallbackRightMargin: root.iconFallbackRightMargin
+         fallbackBottomMargin: root.iconFallbackBottomMargin
+         unicodeIconScale: root.iconUnicodeScale
+-        fallbackRadius: Theme.fullRadius(width, height)
+-        fallbackBackgroundColor: Theme.primaryContainer
+-        fallbackTextColor: Theme.onPrimaryContainer
++        fallbackRadius: Theme.warden && root.isSelected ? Math.min(12, height / 2) : Theme.fullRadius(width, height)
++        fallbackBackgroundColor: Theme.warden && root.isSelected ? Theme.primary : Theme.primaryContainer
++        fallbackTextColor: Theme.warden && root.isSelected ? Theme.onPrimary : Theme.onPrimaryContainer
+         iconSize: root.iconSize
+         fallbackText: (root.item?.name?.length > 0) ? root.item.name.charAt(0).toUpperCase() : "?"
+         materialIconSizeAdjustment: root.iconMaterialSizeAdjustment
+--- a/Modules/ControlCenter/Components/CcTileGrid.qml
++++ b/Modules/ControlCenter/Components/CcTileGrid.qml
+@@ -2,6 +2,7 @@
+
+ import QtQuick
+ import qs.Common
++import qs.Services
+ import qs.Widgets
+ import qs.Modules.ControlCenter
+ import "../utils/sections.js" as Sections
+@@ -87,7 +88,14 @@
+     }
+
+     function clamped(items) {
+-        return items.map(widget => Object.assign({}, widget, WidgetUtils.clampSize(widget, columns, maximumRows)));
++        // 空闲时只收起展示行，保留编辑器中的用户尺寸。
++        const compactMedia = !!Theme.warden && !root.editMode && !MprisController.activePlayer;
++        return items.map(widget => {
++            const size = WidgetUtils.clampSize(widget, columns, maximumRows);
++            if (compactMedia && widget.id === "wardenMedia")
++                size.h = 1;
++            return Object.assign({}, widget, size);
++        });
+     }
+
+     function sizeWithHiddenTwin(index) {
+--- a/Modules/ControlCenter/Models/WidgetModel.qml
++++ b/Modules/ControlCenter/Models/WidgetModel.qml
+@@ -2,6 +2,7 @@
+
+ import QtQuick
+ import qs.Common
++import qs.Modules.DDash.Overview as Overview
+ import qs.Services
+ import qs.Modules.ControlCenter
+ import qs.Modules.ControlCenter.BuiltinPlugins
+@@ -137,11 +138,39 @@
+         BrightnessSliderRow {}
+     }
+
++    readonly property Component wardenMediaTile: Component {
++        Item {
++            id: mediaHost
++
++            // 由 CcTileLoader 绑定网格属性，播放控制和封面沿用仪表盘的媒体卡片。
++            property var widgetData: ({})
++            property var widgetDef: null
++            property var host: null
++            property bool live: false
++            property bool interactive: true
++            property real columns: 8
++            property real rows: 4
++            property bool compact: false
++            readonly property real bodyRadius: card.restRadius
++
++            Overview.MediaOverviewCard {
++                id: card
++                anchors.fill: parent
++                live: mediaHost.live
++                interactive: mediaHost.interactive
++                clickable: false
++                artworkMinHeight: 0
++            }
++        }
++    }
++
+     function componentForWidget(widgetData) {
+         const id = widgetData.id || "";
+         if (id.startsWith("builtin_") || id.startsWith("plugin_"))
+             return pluginTile;
+         switch (id) {
++        case "wardenMedia":
++            return wardenMediaTile;
+         case "wifi":
+             return networkTile;
+         case "bluetooth":
+@@ -200,6 +229,15 @@
+
+     readonly property var baseWidgetDefinitions: [
+         {
++            "id": "wardenMedia",
++            "text": I18n.tr("Media"),
++            "description": "",
++            "icon": "music_note",
++            "type": "info",
++            "category": "system",
++            "enabled": true
++        },
++        {
+             "id": "user",
+             "text": I18n.tr("User"),
+             "description": I18n.tr("Profile"),
+--- a/Modules/ControlCenter/Widgets/CcTile.qml
++++ b/Modules/ControlCenter/Widgets/CcTile.qml
+@@ -79,13 +79,18 @@
+     readonly property bool tall: height >= CcMetrics.gridRowUnit * 2
+     readonly property bool hasIconBox: (showExpand || opensPage || expanded) && !compact
+     readonly property bool showsActive: active && interactive
++    readonly property bool wardenTile: widgetData?.wardenTile === true && !compact && !small && !bare && !tall
+     readonly property real restRadius: {
++        if (wardenTile && Theme.warden)
++            return Math.min(width / 2, bodyHeight / 2, showsActive ? Theme.warden.corner(18) : bodyHeight / 2);
++        if (wardenTile)
++            return Math.min(width / 2, bodyHeight / 2, showsActive ? bodyHeight / 2 : Theme.cornerRadiusL);
+         if (showsActive && Theme.shapeMorph)
+             return Math.min(CcMetrics.tileActiveRadius, width / 2, bodyHeight / 2);
+         return tall ? Math.min(CcMetrics.tallTileRadius, width / 2, height / 2) : CcMetrics.pillRadius(width, bodyHeight);
+     }
+     property bool acceptsInput: interactive && enabled
+-    readonly property bool bodyActive: showsActive && !hasIconBox && !bare
++    readonly property bool bodyActive: showsActive && (wardenTile || !hasIconBox) && !bare
+     readonly property color bodyColor: {
+         if (bare)
+             return "transparent";
+@@ -107,7 +112,7 @@
+         if (!available)
+             return Theme.onSurface_38;
+         if (hasIconBox)
+-            return showsActive ? CcMetrics.tileActiveContent : CcMetrics.tileInactiveContent;
++            return wardenTile && bodyActive && Theme.warden ? Theme.primary : showsActive ? CcMetrics.tileActiveContent : CcMetrics.tileInactiveContent;
+         // Without a body, toggles show their state in the icon tint alone.
+         if (bare && showsActive)
+             return CcMetrics.bareActiveIcon;
+@@ -118,7 +123,7 @@
+     readonly property color iconBoxColor: {
+         if (!available)
+             return Theme.onSurface_12;
+-        return showsActive ? CcMetrics.tileActiveColor : CcMetrics.iconBoxInactiveColor;
++        return wardenTile && bodyActive && Theme.warden ? Theme.onPrimary : showsActive ? CcMetrics.tileActiveColor : CcMetrics.iconBoxInactiveColor;
+     }
+
+     property real bodyRadius: bodyLayer.pressed && Theme.shapeMorph ? Math.min(Theme.cornerRadiusM, width / 2, bodyHeight / 2) : restRadius
+--- a/Modules/ControlCenter/utils/widgets.js
++++ b/Modules/ControlCenter/utils/widgets.js
+@@ -108,6 +108,10 @@
+         "maxH": rows,
+         "step": ControlCenter.CcMetrics.gridStep
+     };
++    if (widget?.id === "wardenMedia") {
++        spec.w = Math.min(8, columns);
++        spec.h = 4;
++    }
+     if (widget?.id === "user")
+         spec.w = (Number.isFinite(columns) ? columns : ControlCenter.CcMetrics.defaultColumns) - ACTION_IDS.length;
+     if (BUTTON_IDS.includes(widget?.id))
+--- a/Modules/DBar/BarSection.qml
++++ b/Modules/DBar/BarSection.qml
+@@ -13,6 +13,20 @@
+     property var surfaceContext: barContent?.surfaceContext ?? null
+     property var widgetsModel: barContent?.[section + "WidgetsModel"] ?? null
+     property var components: barContent?.allComponents ?? null
++    // 两侧分区随内容收缩，中间分区占满顶栏，需单独取实际内容范围。
++    property real islandStart: 0
++    property real islandExtent: implicitWidth
++    Rectangle {
++        visible: root.barConfig?.wardenIslands === true && !root.isVertical && width > 0
++        z: -1
++        x: root.islandStart
++        width: root.islandExtent
++        height: root.barThickness
++        anchors.verticalCenter: parent.verticalCenter
++        radius: height / 2
++        color: Theme.withAlpha(Theme.hostSurface, Theme.wardenIslandAlpha)
++    }
++
+     property bool noBackground: barConfig?.noBackground ?? false
+     required property var axis
+     property string section: "center"
+@@ -161,7 +175,7 @@
+     readonly property bool isVertical: overrideAxisLayout ? forceVerticalLayout : (axis?.isVertical ?? false)
+     readonly property bool segmented: widgetStyle === "segments" && !noBackground
+     readonly property real outlineThickness: (barConfig?.widgetOutlineEnabled ?? false) ? (barConfig?.widgetOutlineThickness ?? Theme.outlineWidth) : 0
+-    readonly property real widgetSpacing: (segmented ? BarMetrics.segmentGap : noBackground ? BarMetrics.bareGap : BarMetrics.pillGap) + outlineThickness * 2
++    readonly property real widgetSpacing: barConfig?.wardenExpressive && !isVertical ? 6 : (segmented ? BarMetrics.segmentGap : noBackground ? BarMetrics.bareGap : BarMetrics.pillGap) + outlineThickness * 2
+
+     function refreshBlur() {
+         blurBarWindow?.refreshBlurRegion?.();
+--- a/Modules/DBar/CenterSection.qml
++++ b/Modules/DBar/CenterSection.qml
+@@ -13,6 +13,8 @@
+     property real contentStart: 0
+     property real contentSize: 0
+     readonly property var bounds: barContent?.centerBounds ?? null
++    islandStart: contentStart
++    islandExtent: contentSize
+     entryRepeater: centerRepeater
+     onLayoutRequested: layoutTimer.restart()
+
+--- a/Modules/DBar/SectionEntry.qml
++++ b/Modules/DBar/SectionEntry.qml
+@@ -34,6 +34,14 @@
+     visible: active && widgetLoader.widgetEnabled && !inOverflow
+     width: participates ? (sectionContext.isVertical ? sectionContext.width : itemWidth) : 0
+     height: participates ? itemHeight : 0
++
++    Loader {
++        anchors.fill: parent
++        active: root.sectionContext.barConfig?.wardenExpressive === true && !root.sectionContext.isVertical && root.participates
++        sourceComponent: Item {
++            ExpressiveTile { entry: root }
++        }
++    }
+
+     Item {
+         id: slot
+--- a/Modules/DBar/Widgets/Clock.qml
++++ b/Modules/DBar/Widgets/Clock.qml
+@@ -38,6 +38,7 @@
+
+                 ClockContent {
+                     id: clock
++                    visible: !expressiveClock.active
+                     vertical: root.isVerticalOrientation
+                     segmented: root.surfaceContext?.kind !== "dock" && BarMetrics.widgetStyle(root.barConfig) === "segments" && !root.noBackground
+                     displayMode: SettingsData.widgetOption("clock", root.widgetData, "clockCompactMode") ? "time" : "both"
+@@ -46,6 +47,69 @@
+                     availableWidth: root.widgetThickness
+                     textColor: root.contentColor
+                     dateColor: vertical ? Theme.primary : root.contentColor
++                }
++
++                Loader {
++                    id: expressiveClock
++                    active: root.barConfig?.wardenExpressive === true && !root.isVerticalOrientation && root.surfaceContext?.kind !== "dock"
++                    visible: active
++                    sourceComponent: Row {
++                        spacing: 9
++                        DMaterialShape {
++                            anchors.verticalCenter: parent.verticalCenter
++                            width: 24
++                            height: 24
++                            shape: "cookie12"
++                            color: Theme.onPrimary
++                            Rectangle {
++                                width: 3
++                                height: 3
++                                radius: 1.5
++                                anchors.centerIn: parent
++                                color: Theme.primary
++                            }
++                            Repeater {
++                                model: 2
++                                Rectangle {
++                                    required property int index
++                                    width: 2
++                                    height: index ? 8 : 6
++                                    x: 11
++                                    y: 13 - height
++                                    radius: 1
++                                    color: Theme.primary
++                                    transform: Rotation {
++                                        origin.x: 1
++                                        origin.y: index ? 7 : 5
++                                        angle: index ? 6 * clock.date.getMinutes() : 30 * clock.date.getHours() + clock.date.getMinutes() / 2
++                                    }
++                                }
++                            }
++                        }
++                        NumericText {
++                            anchors.verticalCenter: parent.verticalCenter
++                            text: clock.timeText
++                            font.pixelSize: Math.round(clock.fontSize * 1.42)
++                            font.weight: Font.Bold
++                            color: Theme.onPrimary
++                        }
++                        Rectangle {
++                            anchors.verticalCenter: parent.verticalCenter
++                            visible: clock.showDate
++                            width: dayText.implicitWidth + 18
++                            height: 26
++                            radius: 13
++                            color: Theme.primaryContainer
++                            StyledText {
++                                id: dayText
++                                anchors.centerIn: parent
++                                text: clock.date.toLocaleDateString(clock.locale, "M/d  ddd")
++                                color: Theme.onPrimaryContainer
++                                font.pixelSize: clock.fontSize
++                                font.weight: Theme.fontWeightMedium
++                            }
++                        }
++                    }
+                 }
+
+                 Rectangle {
+--- a/Modules/DBar/Widgets/LauncherButton.qml
++++ b/Modules/DBar/Widgets/LauncherButton.qml
+@@ -1,5 +1,6 @@
+ import QtQuick
+ import qs.Common
++import qs.DCommon.Widgets as Material
+ import qs.Modules.Plugins
+ import qs.Services
+ import qs.Widgets
+@@ -20,7 +21,50 @@
+             implicitWidth: root.contentThickness
+             implicitHeight: root.contentThickness
+
++            Material.DMaterialShape {
++                id: blossom
++                anchors.centerIn: parent
++                readonly property bool expressive: root.barConfig?.wardenExpressive === true && !root.isVerticalOrientation
++                visible: expressive || root.barConfig?.wardenIslands === true
++                rotation: expressive && root.isMouseHovered ? 25 : 0
++                Behavior on rotation {
++                    enabled: !Theme.reduceMotion && !Theme.springMotionDisabled
++                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
++                }
++                width: expressive ? (root.pressed ? 29 : 34) : logo.size
++                height: width
++                shape: "cookie12"
++                color: expressive ? Theme.tertiaryContainer : Theme.primary
++
++                Grid {
++                    visible: blossom.expressive
++                    anchors.centerIn: parent
++                    columns: 2
++                    spacing: 2
++                    Repeater {
++                        model: 4
++                        Rectangle {
++                            required property int index
++                            width: 6
++                            height: 6
++                            radius: index === 1 ? 3 : 1.5
++                            color: Theme.onTertiaryContainer
++                        }
++                    }
++                }
++                Rectangle {
++                    visible: !blossom.expressive
++                    anchors.centerIn: parent
++                    width: parent.width * 0.32
++                    height: width
++                    radius: width / 2
++                    color: blossom.expressive ? Theme.onTertiaryContainer : Theme.hostSurface
++                }
++            }
++
+             LauncherLogo {
++                id: logo
++                visible: !blossom.visible
+                 anchors.centerIn: parent
+                 mode: root.opt("launcherLogoMode")
+                 size: Theme.barIconSize(root.barThickness, root.opt("launcherLogoSizeOffset"), root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
+--- a/Modules/DBar/Widgets/NotificationCenterButton.qml
++++ b/Modules/DBar/Widgets/NotificationCenterButton.qml
+@@ -20,7 +20,7 @@
+                 anchors.centerIn: parent
+                 name: SessionData.doNotDisturb ? "notifications_off" : "notifications"
+                 size: Theme.barIconSize(root.barThickness, -Theme.spacingXS, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
+-                color: SessionData.doNotDisturb ? Theme.primary : (root.isActive ? Theme.primary : Theme.widgetIconColor)
++                color: root.barConfig?.wardenExpressive === true && !root.isVerticalOrientation ? (root.isActive ? Theme.onPrimary : Theme.onTertiaryContainer) : SessionData.doNotDisturb ? Theme.primary : (root.isActive ? Theme.primary : Theme.widgetIconColor)
+             }
+
+             Rectangle {
+--- a/Modules/DDash/Overview/MediaOverviewCard.qml
++++ b/Modules/DDash/Overview/MediaOverviewCard.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+
+ import QtQuick
++import "../../../DCommon/Common/Contrast.js" as Contrast
+ import Quickshell.Services.Mpris
+ import qs.Common
+ import qs.Services
+@@ -22,7 +23,8 @@
+     readonly property bool compact: height < DashMetrics.heightForRows(2)
+     readonly property bool narrow: width - pad * 2 < DashMetrics.overviewTransportWidth
+     readonly property bool tiny: compact && width - pad * 2 < DashMetrics.overviewTransportWidth + Theme.iconButtonSize
+-    readonly property bool showArtwork: !compact && !narrow && height >= DashMetrics.heightForRows(3)
++    property real artworkMinHeight: DashMetrics.heightForRows(3)
++    readonly property bool showArtwork: !compact && !narrow && height >= artworkMinHeight
+     readonly property string titleText: MprisController.stableTitle || I18n.tr("Unknown Track")
+     readonly property string artistText: MprisController.stableArtist || I18n.tr("Unknown Artist")
+     readonly property string artUrl: TrackArtService.resolvedArtUrl
+@@ -69,10 +71,52 @@
+         }
+     }
+
++    Row {
++        anchors.centerIn: parent
++        visible: !root.activePlayer && !!Theme.warden && root.width >= 218 && root.height >= 56
++        spacing: Theme.spacingM
++        DMaterialShape {
++            shape: "cookie12"
++            width: 36
++            height: width
++            color: Theme.tertiaryContainer
++            DIcon {
++                anchors.centerIn: parent
++                name: "music_note"
++                size: Theme.iconSize
++                color: Theme.onTertiaryContainer
++            }
++        }
++        StyledText {
++            anchors.verticalCenter: parent.verticalCenter
++            width: Math.min(implicitWidth, Math.max(0, root.width - 150))
++            text: I18n.tr("No Media")
++            font.pixelSize: Theme.fontSizeMedium
++            font.weight: Theme.fontWeightMedium
++            elide: Text.ElideRight
++            color: Theme.onSurface
++        }
++        Row {
++            height: 36
++            spacing: 3
++            Repeater {
++                model: [6, 14, 22, 10, 18, 12, 6]
++                Rectangle {
++                    required property int modelData
++                    anchors.verticalCenter: parent.verticalCenter
++                    width: 4
++                    height: modelData
++                    radius: 2
++                    color: Theme.primary
++                }
++            }
++        }
++    }
++
+     Column {
+         anchors.centerIn: parent
+         spacing: Theme.spacingXS
+-        visible: !root.activePlayer
++        visible: !root.activePlayer && (!Theme.warden || root.width < 218 || root.height < 56)
+
+         DIcon {
+             anchors.horizontalCenter: parent.horizontalCenter
+@@ -131,7 +175,9 @@
+                 // The regular weight selects the variable font, so the title axes apply, see BentoChrome.
+                 font.weight: root.bento ? Font.Normal : Theme.fontWeightMedium
+                 font.variableAxes: root.bento ? DashMetrics.mediaTitleFontAxes : ({})
+-                color: root.bento ? MediaAccentService.readableHighlight : root.contentColor
++                color: !root.bento ? root.contentColor : Theme.warden
++                    ? Contrast.readableOn(root.surfaceColor, [MediaAccentService.readableHighlight, root.contentColor, Theme.onSurface])
++                    : MediaAccentService.readableHighlight
+                 elide: Text.ElideRight
+                 maximumLineCount: root.showArtwork ? 2 : 1
+                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+--- a/Modules/Notifications/Center/NotificationEmptyState.qml
++++ b/Modules/Notifications/Center/NotificationEmptyState.qml
+@@ -14,7 +14,23 @@
+         width: parent.width
+         spacing: Theme.spacingM
+
++        DMaterialShape {
++            visible: !!Theme.warden
++            anchors.horizontalCenter: parent.horizontalCenter
++            width: 74
++            height: width
++            shape: "cookie12"
++            color: Theme.tertiaryContainer
++            DIcon {
++                anchors.centerIn: parent
++                name: "done_all"
++                size: 34
++                color: Theme.onTertiaryContainer
++            }
++        }
++
+         DIcon {
++            visible: !Theme.warden
+             anchors.horizontalCenter: parent.horizontalCenter
+             name: "emoji_events"
+             size: Theme.iconSizeLarge + Theme.spacingL
+--- a/Modules/Notifications/NotificationCard.qml
++++ b/Modules/Notifications/NotificationCard.qml
+@@ -178,9 +178,9 @@
+             iconColor: Theme.onSurfaceVariant
+             colorOverride: root.dmsIcon ? Theme.primary : "transparent"
+             fallbackText: (root.notificationData?.appName || "?").charAt(0).toUpperCase()
+-            fallbackRadius: Theme.fullRadius(width, height)
+-            fallbackBackgroundColor: Theme.secondaryContainer
+-            fallbackTextColor: Theme.onSecondaryContainer
++            fallbackRadius: Theme.warden ? Math.min(12, height / 2) : Theme.fullRadius(width, height)
++            fallbackBackgroundColor: Theme.warden ? Theme.tertiaryContainer : Theme.secondaryContainer
++            fallbackTextColor: Theme.warden ? Theme.onTertiaryContainer : Theme.onSecondaryContainer
+         }
+     }
+
+@@ -298,7 +298,7 @@
+                     visible: !root.headerOnly && text.length > 0
+                     text: root.notificationData?.summary || ""
+                     horizontalAlignment: Text.AlignLeft
+-                    font.pixelSize: NotificationMetrics.summarySize
++                    font.pixelSize: NotificationMetrics.summarySize + (Theme.warden ? 1 : 0)
+                     font.weight: Theme.fontWeightMedium
+                     color: Theme.onSurface
+                     elide: root.descriptionExpanded ? Text.ElideNone : Text.ElideRight
+--- a/Modules/OSD/OsdIcon.qml
++++ b/Modules/OSD/OsdIcon.qml
+@@ -41,7 +41,7 @@
+         id: indicator
+
+         Rectangle {
+-            radius: Theme.fullRadius(width, height)
++            radius: Theme.warden ? Math.min(width / 2, height / 2, Theme.warden.fieldRadius) : Theme.fullRadius(width, height)
+             color: !root.tonal ? "transparent" : root.available ? root.backgroundColor : Theme.onSurface_12
+
+             DIcon {
+--- a/Modules/Settings/ThemeSurfacesTab.qml
++++ b/Modules/Settings/ThemeSurfacesTab.qml
+@@ -75,6 +75,8 @@
+         };
+         PopoutService.colorPickerModal.open();
+     }
++
++    WardenSettings {}
+
+     SettingsCard {
+         tab: "theme"
+--- a/Modules/Settings/Widgets/SettingsSidebarItem.qml
++++ b/Modules/Settings/Widgets/SettingsSidebarItem.qml
+@@ -68,7 +68,7 @@
+     topRightRadius: topRadius
+     bottomLeftRadius: bottomRadius
+     bottomRightRadius: bottomRadius
+-    color: active ? SettingsMetrics.selectedRowColor : SettingsMetrics.sidebarRowColor
++    color: active ? (Theme.warden ? Theme.primary : SettingsMetrics.selectedRowColor) : (Theme.warden ? Theme.hostSurface : SettingsMetrics.sidebarRowColor)
+     border.width: SettingsMetrics.groupEdgeWidth
+     border.color: Theme.outlineMedium
+
+@@ -121,11 +121,11 @@
+         id: iconCircle
+         width: SettingsMetrics.navIconSize
+         height: SettingsMetrics.navIconSize
+-        radius: Theme.fullRadius(width, height)
++        radius: Theme.warden && root.active ? 11 : Theme.fullRadius(width, height)
+         anchors.left: parent.left
+         anchors.leftMargin: Theme.spacingL
+         anchors.verticalCenter: parent.verticalCenter
+-        color: root.badgeColor
++        color: Theme.warden && root.active ? Theme.onPrimary : root.badgeColor
+
+         Behavior on color {
+             enabled: Theme.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
+@@ -140,7 +140,7 @@
+             anchors.centerIn: parent
+             name: root.iconName
+             size: Theme.iconSizeMedium
+-            color: root.glyphColor
++            color: Theme.warden && root.active ? Theme.primary : root.glyphColor
+             filled: root.active
+         }
+     }
+@@ -159,7 +159,7 @@
+             text: root.title
+             font.pixelSize: Theme.fontSizeMedium
+             font.weight: Theme.fontWeightMedium
+-            color: root.active ? Theme.onSelectedContainer : Theme.surfaceText
++            color: root.active ? (Theme.warden ? Theme.onPrimary : Theme.onSelectedContainer) : Theme.surfaceText
+             wrapMode: Text.WordWrap
+             horizontalAlignment: Text.AlignLeft
+         }
+@@ -168,7 +168,7 @@
+             width: parent.width
+             text: root.hint
+             font.pixelSize: Theme.fontSizeSmall
+-            color: root.active ? Theme.onSelectedContainer : Theme.surfaceVariantText
++            color: root.active ? (Theme.warden ? Theme.onPrimary : Theme.onSelectedContainer) : Theme.surfaceVariantText
+             wrapMode: Text.WordWrap
+             visible: root.hint !== ""
+             horizontalAlignment: Text.AlignLeft
+--- a/Modules/SurfaceWidgets/BarPill.qml
++++ b/Modules/SurfaceWidgets/BarPill.qml
+@@ -26,6 +26,7 @@
+     property bool isLast: false
+     property real sectionSpacing: 0
+     property bool enableBackgroundHover: true
++    property bool wardenTileActive: false
+     property bool enableCursor: true
+     property bool isAutoHideBar: false
+     property bool edgeHovered: false
+@@ -306,7 +307,7 @@
+                     bottomRightRadius: fill.bottomRightRadius
+                     enableRipple: false
+                     acceptedButtons: Qt.LeftButton | Qt.RightButton
+-                    disabled: !root.enableBackgroundHover || root.noBackground
++                    disabled: root.wardenTileActive || !root.enableBackgroundHover || root.noBackground
+                     cursorShape: root.enableCursor ? Qt.PointingHandCursor : Qt.ArrowCursor
+                     onContainsMouseChanged: visualContent.hovered = containsMouse
+                     onPressed: mouse => root.handlePress(mouse, stateLayer)
+--- a/Services/SettingsSearchService.qml
++++ b/Services/SettingsSearchService.qml
+@@ -70,6 +70,7 @@
+     }
+
+     readonly property var conditionMap: ({
++            "wardenAvailable": () => Theme.wardenAvailable,
+             "isNiri": () => CompositorService.isNiri,
+             "pointerCapable": () => CompositorService.supportsPointerConfig,
+             "inputCapable": () => CompositorService.supportsInputConfig,

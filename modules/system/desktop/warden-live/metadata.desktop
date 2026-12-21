@@ -1,0 +1,9 @@
+[SddmGreeterTheme]
+Name=Warden Live
+Description=Mountain lake with time-aware lighting
+Type=sddm-theme
+Version=1.0
+Theme-Id=warden-live
+Theme-API=2.0
+MainScript=Main.qml
+QtVersion=6

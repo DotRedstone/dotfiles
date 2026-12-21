@@ -10,5 +10,6 @@
     ./packages.nix
     ./desktop-entry.nix
     ./notify-bridge.nix
+    ./theme.nix
   ];
 }

@@ -9,7 +9,7 @@ let
   # nixpkgs 尚未同步 3.2.36，临时覆写官方最新 Linux deb；上游跟进后可移除 overrideAttrs。
   qq = (pkgs.qq.override {
     # 显式启用原生 Wayland 与 text-input-v3，避免未继承 NIXOS_OZONE_WL 时回退到 XWayland/XIM 导致快速打字漏字母。
-    commandLineArgs = "--password-store=gnome-libsecret --ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true --wayland-text-input-version=3";
+    commandLineArgs = "--password-store=gnome-libsecret --ozone-platform=wayland --enable-features=WaylandWindowDecorations --enable-wayland-ime=true --wayland-text-input-version=3";
   }).overrideAttrs (finalAttrs: old: {
     version = "3.2.36-2026-12-02";
     src = old.passthru.fetchqq
@@ -17,5 +17,6 @@ let
       "sha256-opS/qGqhxmBzSgYTAe4/45szSdcHzSf3u68Ms9ZiHsk=";
   });
 in {
+  imports = [ ./theme.nix ];
   home.packages = [ qq ];
 }

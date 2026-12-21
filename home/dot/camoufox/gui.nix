@@ -20,7 +20,9 @@ let
     import subprocess
     import sys
 
+    from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import (
+        QFrame,
         QApplication,
         QCheckBox,
         QComboBox,
@@ -34,6 +36,7 @@ let
         QMainWindow,
         QMessageBox,
         QPushButton,
+        QStyledItemDelegate,
         QTableWidget,
         QTableWidgetItem,
         QVBoxLayout,
@@ -45,6 +48,9 @@ let
     spec.loader.exec_module(cc)
 
     LAUNCHER_BIN = "${launcher}/bin/camoufox-profile"
+
+    STYLE_FILE = "${./manager.qss}"
+    ${builtins.readFile ./appearance.py}
 
     PRESETS = [
         ("美国西部 (Los Angeles / en-US)", "America/Los_Angeles", "en-US"),
@@ -62,21 +68,34 @@ let
         def __init__(self, parent=None, account="", proxy="", tz="America/Los_Angeles", locale="en-US", note="", qr_sms_helper=False, edit=False):
             super().__init__(parent)
             self.setWindowTitle("编辑账号" if edit else "新建 Camoufox 账号")
-            self.setMinimumWidth(460)
+            self.setMinimumWidth(580)
 
             layout = QVBoxLayout(self)
+            layout.setContentsMargins(24, 22, 24, 22)
+            layout.setSpacing(20)
+            layout.addLayout(title_row("编辑账号" if edit else "新建账号"))
             form = QFormLayout()
+            form.setHorizontalSpacing(18)
+            form.setVerticalSpacing(10)
+            form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
 
             self.account_edit = QLineEdit(account)
             self.account_edit.setPlaceholderText("例如 google-01（仅字母、数字、._-）")
             self.account_edit.setReadOnly(edit)
-            form.addRow("账号名称:", self.account_edit)
+            form.addRow("账号名称", self.account_edit)
 
             self.proxy_edit = QLineEdit(proxy)
-            self.proxy_edit.setPlaceholderText("socks5h://user:pass@host:port 或 http://127.0.0.1:7890（留空直连）")
-            form.addRow("代理地址:", self.proxy_edit)
+            self.proxy_edit.setPlaceholderText("填写完整地址，留空直连")
+            form.addRow("代理地址", self.proxy_edit)
 
             self.preset_combo = QComboBox()
+            self.preset_combo.setItemDelegate(QStyledItemDelegate(self.preset_combo))
+            arrow = QLabel("⌄", self.preset_combo)
+            arrow.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            arrow_box = QHBoxLayout(self.preset_combo)
+            arrow_box.setContentsMargins(0, 0, 14, 4)
+            arrow_box.addWidget(arrow, alignment=Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self.preset_combo.addItem("自定义", None)
             matched_idx = 0
             for idx, (label, p_tz, p_loc) in enumerate(PRESETS, start=1):
@@ -85,26 +104,28 @@ let
                     matched_idx = idx
             self.preset_combo.setCurrentIndex(matched_idx)
             self.preset_combo.currentIndexChanged.connect(self._apply_preset)
-            form.addRow("地区预设:", self.preset_combo)
+            form.addRow("地区预设", self.preset_combo)
 
             self.tz_edit = QLineEdit(tz)
             self.locale_edit = QLineEdit(locale)
-            form.addRow("时区 (TZ):", self.tz_edit)
-            form.addRow("语言 (Locale):", self.locale_edit)
+            form.addRow("时区 (TZ)", self.tz_edit)
+            form.addRow("语言 (Locale)", self.locale_edit)
 
             self.note_edit = QLineEdit(note)
             self.note_edit.setPlaceholderText("可选备注（如邮箱/用途）")
-            form.addRow("备注:", self.note_edit)
+            form.addRow("备注", self.note_edit)
 
-            self.qr_helper_check = QCheckBox("启用 Google QR 降级短信扩展（会在 accounts.google.com 伪装 iPad）")
+            self.qr_helper_check = QCheckBox("启用 Google QR 降级短信扩展\n（会在 accounts.google.com 伪装 iPad）")
             self.qr_helper_check.setChecked(bool(qr_sms_helper))
-            form.addRow("扩展:", self.qr_helper_check)
+            form.addRow("扩展", self.qr_helper_check)
 
             layout.addLayout(form)
 
             buttons = QDialogButtonBox(
                 QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
             )
+            buttons.button(QDialogButtonBox.StandardButton.Ok).setText("保存" if edit else "新建")
+            buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("取消")
             buttons.accepted.connect(self._on_accept)
             buttons.rejected.connect(self.reject)
             layout.addWidget(buttons)
@@ -134,15 +155,30 @@ let
         def __init__(self):
             super().__init__()
             self.setWindowTitle("Camoufox 多账号指纹管理")
-            self.resize(960, 520)
+            self.resize(1080, 570)
 
             central = QWidget()
             self.setCentralWidget(central)
             root = QVBoxLayout(central)
 
-            header = QLabel("每个账号拥有独立 Profile 目录、固定硬件指纹及独立代理（双击条目直接启动）")
-            root.addWidget(header)
+            root.setContentsMargins(22, 20, 22, 18)
+            root.setSpacing(18)
+            header = title_row("Camoufox")
+            for text, role, slot in [("刷新", "secondary", self.refresh), ("＋ 新建账号", "primary", self.create_profile)]:
+                button = QPushButton(text)
+                button.setObjectName(role)
+                button.clicked.connect(slot)
+                header.addWidget(button)
+            root.addLayout(header)
 
+            sheet = QFrame()
+            sheet.setObjectName("sheet")
+            content = QVBoxLayout(sheet)
+            content.setContentsMargins(8, 6, 8, 8)
+            root.addWidget(sheet, 1)
+            self.empty = QLabel("暂无账号")
+            self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            content.addWidget(self.empty)
             self.table = QTableWidget(0, 6)
             self.table.setHorizontalHeaderLabels(["账号", "备注", "代理", "时区 / 语言", "屏幕", "WebGL 显卡指纹"])
             self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -151,18 +187,28 @@ let
             self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
             self.table.horizontalHeader().setStretchLastSection(True)
             self.table.itemDoubleClicked.connect(lambda _: self.launch_selected())
-            root.addWidget(self.table)
+            self.table.setShowGrid(False)
+            self.table.verticalHeader().hide()
+            self.table.verticalHeader().setDefaultSectionSize(48)
+            self.table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            self.table.setHorizontalScrollMode(QTableWidget.ScrollMode.ScrollPerPixel)
+            self.table.setVerticalScrollMode(QTableWidget.ScrollMode.ScrollPerPixel)
+            content.addWidget(self.table)
 
             btn_bar = QHBoxLayout()
-            for text, slot in [
-                ("新建账号", self.create_profile),
-                ("启动窗口", self.launch_selected),
-                ("编辑代理/地区", self.edit_selected),
-                ("重随指纹", self.reroll_fingerprint),
-                ("删除账号", self.delete_selected),
-                ("刷新", self.refresh),
+            btn_bar.setSpacing(10)
+            self.summary = QLabel()
+            self.summary.setObjectName("summary")
+            btn_bar.addWidget(self.summary)
+            btn_bar.addStretch()
+            for text, role, slot in [
+                ("删除账号", "remove", self.delete_selected),
+                ("重随指纹", "secondary", self.reroll_fingerprint),
+                ("编辑代理/地区", "secondary", self.edit_selected),
+                ("启动窗口", "primary", self.launch_selected),
             ]:
                 btn = QPushButton(text)
+                btn.setObjectName(role)
                 btn.clicked.connect(slot)
                 btn_bar.addWidget(btn)
             root.addLayout(btn_bar)
@@ -177,9 +223,7 @@ let
 
         def refresh(self) -> None:
             self.table.setRowCount(0)
-            if not cc.BASE_DIR.exists():
-                return
-            for p in sorted(cc.BASE_DIR.iterdir()):
+            for p in sorted(cc.BASE_DIR.iterdir()) if cc.BASE_DIR.exists() else ():
                 if not p.is_dir():
                     continue
                 meta_file = p / "meta.json"
@@ -199,7 +243,13 @@ let
                 ]
                 for col, v in enumerate(vals):
                     self.table.setItem(row, col, QTableWidgetItem(str(v)))
+            count = self.table.rowCount()
+            self.empty.setVisible(count == 0)
+            self.table.setVisible(count > 0)
+            self.summary.setText(f"{count} 个账号")
             self.table.resizeColumnsToContents()
+            for col in range(self.table.columnCount() - 1):
+                self.table.setColumnWidth(col, max(110, self.table.columnWidth(col) + 10))
 
         def create_profile(self) -> None:
             dlg = ProfileDialog(self)
@@ -315,6 +365,7 @@ let
         args, qt_args = parser.parse_known_args()
 
         app = QApplication([sys.argv[0], *qt_args])
+        install_theme(app)
         win = CamoufoxManager()
         if args.smoke_test:
             win.close()

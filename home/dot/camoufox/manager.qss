@@ -1,0 +1,110 @@
+QMainWindow, QDialog { background: palette(window); }
+QLabel, QCheckBox { color: palette(window-text); }
+QLabel#heading { font-size: 23px; font-weight: 600; }
+QLabel#logo {
+    background: palette(midlight);
+    color: palette(window-text);
+    font-family: "MonetCraft Solid";
+    font-size: 28px;
+    border-radius: 16px;
+}
+QLabel#summary, QHeaderView::section { color: palette(placeholder-text); }
+QPushButton {
+    padding: 0 16px;
+    min-height: 38px;
+    border: 2px solid transparent;
+    border-radius: 21px;
+    background: palette(button);
+    color: palette(button-text);
+}
+QPushButton:hover { background: palette(midlight); }
+QPushButton:focus { border-color: palette(highlight); }
+QPushButton#primary, QDialogButtonBox QPushButton:default {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+QPushButton#primary:hover, QDialogButtonBox QPushButton:default:hover {
+    border-color: palette(midlight);
+}
+QPushButton#primary:focus, QDialogButtonBox QPushButton:default:focus {
+    border-color: palette(window-text);
+}
+QPushButton#remove { background: transparent; color: palette(link); }
+QPushButton#remove:hover { background: palette(link); color: palette(base); }
+QPushButton:pressed, QPushButton#primary:pressed, QPushButton#remove:pressed {
+    border-radius: 13px;
+    background: palette(window-text);
+    color: palette(window);
+}
+QFrame#sheet { background: palette(base); border-radius: 22px; }
+QTableWidget { selection-background-color: transparent; }
+QTableWidget, QHeaderView {
+    background: palette(base);
+    border: none;
+    outline: none;
+}
+QHeaderView::section {
+    border: none;
+    padding: 10px 12px;
+    background: palette(base);
+    font-size: 14px;
+}
+QTableWidget::item {
+    padding: 0 12px;
+    border: none;
+    color: palette(text);
+}
+QTableWidget::item:hover { background: palette(alternate-base); }
+QTableWidget::item:selected { background: palette(midlight); color: palette(text); }
+QTableWidget::item:selected:first { border-top-left-radius: 14px; border-bottom-left-radius: 14px; }
+QTableWidget::item:selected:last { border-top-right-radius: 14px; border-bottom-right-radius: 14px; }
+QTableWidget::item:selected:focus { font-weight: 600; }
+QLineEdit, QComboBox {
+    background: palette(base);
+    color: palette(text);
+    placeholder-text-color: palette(placeholder-text);
+    selection-background-color: palette(highlight);
+    selection-color: palette(highlighted-text);
+    border: 2px solid transparent;
+    padding: 0 14px;
+    min-height: 40px;
+    border-radius: 15px;
+}
+QComboBox { padding-right: 30px; }
+QComboBox::drop-down { border: none; width: 36px; }
+QComboBox QAbstractItemView::item { min-height: 34px; padding: 0 10px; border-radius: 10px; }
+QComboBox QAbstractItemView::item:selected { background: palette(midlight); color: palette(text); }
+QLineEdit:read-only { color: palette(placeholder-text); background: palette(button); }
+QLineEdit:hover, QComboBox:hover { border-color: palette(mid); }
+QLineEdit:focus, QComboBox:focus { border-color: palette(highlight); }
+QComboBox QAbstractItemView, QMenu {
+    padding: 6px;
+    background: palette(base);
+    color: palette(text);
+    border: 1px solid palette(mid);
+    border-radius: 16px;
+    selection-background-color: palette(midlight);
+    selection-color: palette(text);
+}
+QMenu::item { padding: 8px 16px; border-radius: 10px; }
+QMenu::item:selected { background: palette(midlight); }
+QCheckBox { spacing: 10px; }
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+    border: 2px solid palette(placeholder-text);
+    border-radius: 6px;
+    background: palette(base);
+}
+QCheckBox::indicator:checked {
+    border-color: palette(highlight);
+    background: palette(highlight);
+}
+QCheckBox::indicator:hover, QCheckBox::indicator:focus { border-color: palette(window-text); }
+QScrollBar { background: transparent; border: none; }
+QScrollBar:vertical { width: 10px; }
+QScrollBar:horizontal { height: 10px; }
+QScrollBar::handle { background: palette(mid); border-radius: 4px; min-width: 30px; min-height: 30px; }
+QScrollBar::handle:hover { background: palette(highlight); }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; border: none; }

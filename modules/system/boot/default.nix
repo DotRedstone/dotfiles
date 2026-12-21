@@ -9,6 +9,7 @@
     ./kernel.nix
     ./loader.nix
     ./plymouth.nix
+    ./warden/live.nix
     ./rollback.nix
   ];
 }

@@ -1,0 +1,119 @@
+# 使用与登录界面一致的山湖，按屏幕中心等比裁切。
+w = Window.GetWidth();
+h = Window.GetHeight();
+cx = Window.GetX() + w / 2;
+cy = Window.GetY() + h * 0.73;
+sky = Image("warden-sky.png");
+if (sky.GetWidth() < 1) sky = Image("themes/warden/Night.png");
+scale = w / sky.GetWidth();
+if (scale * sky.GetHeight() < h) scale = h / sky.GetHeight();
+landscape = sky.Scale(sky.GetWidth() * scale, sky.GetHeight() * scale);
+lake = Sprite(landscape);
+lake.SetPosition(cx - landscape.GetWidth()/2, Window.GetY() + h/2 - landscape.GetHeight()/2, -10);
+
+size = h * 0.20;
+if (size > w * 0.32) size = w * 0.32;
+petals = Image("themes/warden/flower.png").Scale(size, size);
+snow = Image("themes/warden/snowflake.png").Scale(size*0.72, size*0.72);
+flower = Sprite(petals);
+flake = Sprite(snow);
+flower.SetZ(0);
+flake.SetZ(1);
+flower.SetOpacity(0);
+flake.SetOpacity(0);
+
+track = Image("themes/warden/track.png");
+bar = Sprite(track.Scale(size, 6));
+bar.SetPosition(cx - size/2, cy + size*0.76, 1);
+fill = Image("themes/warden/fill.png");
+progress = Sprite();
+progress.SetPosition(cx - size/2, cy + size*0.76, 2);
+progress.SetOpacity(0);
+bar.SetOpacity(0);
+frame = 0;
+target = 0;
+shown = 0;
+last_width = 0;
+
+fun on_progress(duration, fraction) {
+    if (fraction > global.target && fraction <= 1)
+        global.target = fraction;
+}
+Plymouth.SetBootProgressFunction(on_progress);
+
+# 刷新回调只更新徽标和进度，不在每帧重采样山湖。输入提示随时可中断入场。
+fun refresh() {
+    global.frame++;
+    t = global.frame / 28;
+    if (global.asking) {
+        global.frame = 29;
+        t = 1;
+    }
+    if (t > 1) t = 1;
+    f = 1 - (1-t)*(1-t)*(1-t);
+    pulse = Math.Sin(global.frame * 0.051);
+    if (global.asking) pulse = 0;
+    y = cy + size * (0.18*(1-f) + 0.018*pulse);
+    flower.SetPosition(cx-size/2, y-size/2, 0);
+    flake.SetPosition(cx-size*0.36, y-size*0.36 - size*0.10*(1-f), 1);
+    flower.SetOpacity(f);
+    flake.SetOpacity(f*f);
+    bar.SetOpacity(f);
+    if (global.frame <= 28)
+        flake.SetImage(snow.Rotate((1-f)*0.55));
+    if (global.asking) flake.SetImage(snow);
+
+    global.shown += (global.target - global.shown)*0.16;
+    pixels = Math.Int(size*global.shown+0.5);
+    if (pixels > global.last_width) {
+        progress.SetImage(fill.Scale(pixels, 6));
+        progress.SetOpacity(1);
+        global.last_width = pixels;
+    }
+}
+Plymouth.SetRefreshFunction(refresh);
+
+panel = Sprite(Image("themes/warden/panel.png").Scale(w*0.86, 94));
+panel.SetPosition(cx - w*0.43, Window.GetY() + h*0.36, 4);
+panel.SetOpacity(0);
+label = Sprite();
+fun notice(text) {
+    if (!text || text == "") {
+        panel.SetOpacity(0);
+        label.SetOpacity(0);
+        return;
+    }
+    line = Image.Text(text, 1, 1, 1);
+    if (line.GetWidth() > w*0.80)
+        line = line.Scale(w*0.80, line.GetHeight()*w*0.80/line.GetWidth());
+    label.SetImage(line);
+    label.SetPosition(cx - line.GetWidth()/2, Window.GetY() + h*0.36 + 47 - line.GetHeight()/2, 5);
+    panel.SetOpacity(1);
+    label.SetOpacity(1);
+}
+fun normal() {
+    global.asking = 0;
+    notice("");
+}
+fun password(prompt, bullets) {
+    global.asking = 1;
+    if (!prompt) prompt = "Password";
+    value = "";
+    for (i = 0; i < bullets && i < 32; i++) value += "*";
+    notice(prompt + "  " + value);
+}
+fun question(prompt, answer) {
+    global.asking = 1;
+    notice(prompt + "  " + answer);
+}
+fun message(text) {
+    if (!global.asking) notice(text);
+}
+fun hide(text) {
+    if (!global.asking) notice("");
+}
+Plymouth.SetDisplayNormalFunction(normal);
+Plymouth.SetDisplayPasswordFunction(password);
+Plymouth.SetDisplayQuestionFunction(question);
+Plymouth.SetDisplayMessageFunction(message);
+Plymouth.SetHideMessageFunction(hide);

@@ -55,9 +55,18 @@ Rectangle {
     Component.onCompleted: resetInput()
     Landscape { anchors.fill: parent; phase: root.phase }
 
+    // 登录卡片按屏幕高度缩放，文字直接绘制曲线，小图标按最终尺寸栅格化。
+    component Glyph: IconImage {
+        sourceSize.width: Math.ceil(width * root.unit)
+        sourceSize.height: Math.ceil(height * root.unit)
+    }
+    function labelFamily(value) {
+        return /[一-鿿]/.test(value) ? "Sarasa UI SC" : "Maple Mono NF"
+    }
     component LabelText: Text {
+        renderType: Text.CurveRendering
         color: root.ink
-        font.family: "sans-serif"
+        font.family: root.labelFamily(text)
         font.pixelSize: 23
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
@@ -84,7 +93,7 @@ Rectangle {
                 id: body
                 anchors.centerIn: parent
                 spacing: 12
-                IconImage {
+                Glyph {
                     visible: action.glyph !== ""
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.round(action.height * 0.44); height: width
@@ -110,6 +119,7 @@ Rectangle {
         implicitHeight: 62
         enabled: !root.pending && count > 0
         onPressedChanged: if (pressed && heading) secret.clear()
+        font.family: root.labelFamily(displayText)
         font.pixelSize: heading ? 42 : 22
         font.weight: heading ? Font.DemiBold : Font.Medium
         textRole: "name"
@@ -120,7 +130,7 @@ Rectangle {
             radius: height / 2
             border.color: root.accent
             border.width: choice.visualFocus ? 3 : 0
-            IconImage {
+            Glyph {
                 visible: choice.glyph !== ""
                 source: visible ? "assets/" + choice.glyph + ".svg" : ""
                 color: root.ink
@@ -133,7 +143,7 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter
             font: choice.font
         }
-        indicator: IconImage {
+        indicator: Glyph {
             visible: choice.count > 1
             source: "assets/down.svg"
             color: root.ink
@@ -180,7 +190,7 @@ Rectangle {
 
         Row {
             x: 52; y: 44; spacing: 12
-            Image { source: "assets/snowflake.svg"; width: 46; height: 46 }
+            Image { source: "assets/snowflake.svg"; width: 46; height: 46; sourceSize.width: Math.ceil(width * root.unit) }
             LabelText {
                 text: "Warden"; color: root.skyInk; font.weight: Font.DemiBold
                 font.pixelSize: 27; height: 46
@@ -215,10 +225,11 @@ Rectangle {
             Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 47; width: 202; height: 202
-                IconImage { anchors.fill: parent; source: "assets/flower.svg"; color: root.accent }
+                Glyph { anchors.fill: parent; source: "assets/flower.svg"; color: root.accent }
                 Image {
                     anchors.fill: parent
                     source: "assets/fox.svg"
+                    sourceSize.width: Math.ceil(width * root.unit)
                     visible: face.status !== Image.Ready
                 }
                 Image {
@@ -230,7 +241,7 @@ Rectangle {
                     source: !root.manual && users.currentValue && !String(users.currentValue).endsWith("/faces/.face.icon")
                             ? users.currentValue : ""
                 }
-                IconImage {
+                Glyph {
                     visible: face.status === Image.Ready
                     anchors.centerIn: parent
                     width: 128; height: 128
@@ -250,6 +261,8 @@ Rectangle {
             }
             TextField {
                 id: account
+                font.family: "Sarasa UI SC"
+                renderType: TextInput.CurveRendering
                 visible: root.manual
                 x: 52; y: 260; width: 396; height: 70
                 placeholderText: "用户名"
@@ -263,6 +276,8 @@ Rectangle {
                 x: 50; y: 362; spacing: 12
                 TextField {
                     id: secret
+                    font.family: "Sarasa UI SC"
+                    renderType: TextInput.CurveRendering
                     width: 310; height: 78
                     echoMode: TextInput.Password
                     passwordMaskDelay: 0
@@ -275,7 +290,7 @@ Rectangle {
                     background: Rectangle {
                         radius: height / 2
                         color: root.field
-                        IconImage {
+                        Glyph {
                             anchors.verticalCenter: parent.verticalCenter
                             x: 26; width: 24; height: 24
                             source: "assets/lock.svg"

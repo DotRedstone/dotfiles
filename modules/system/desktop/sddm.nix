@@ -8,6 +8,9 @@
 let
   # 保留原主题作为回退，认证和会话策略由系统模块管理。
   useWardenLive = true;
+  cursorTheme = "Bibata-Modern-Classic";
+  cursorSize = 48;
+  cursorPath = "${pkgs.bibata-cursors}/share/icons";
   wardenLive = pkgs.runCommand "warden-live-sddm" { } ''
     mkdir -p "$out/share/sddm/themes"
     cp -r ${./warden-live} "$out/share/sddm/themes/warden-live"
@@ -16,6 +19,11 @@ in {
   imports = [ inputs.silent-sddm.nixosModules.default ];
 
   services.xserver.enable = true;
+  # SDDM 在 Xsetup 之前设置根窗口指针可能失败，显式按尺寸加载 Xcursor。
+  services.xserver.displayManager.setupCommands = ''
+    printf 'Xcursor.theme: %s\nXcursor.size: %s\n' ${cursorTheme} ${toString cursorSize} | ${pkgs.xrdb}/bin/xrdb -merge -nocpp || true
+    ${pkgs.xsetroot}/bin/xsetroot -xcf ${cursorPath}/${cursorTheme}/cursors/left_ptr ${toString cursorSize} || true
+  '';
   environment.systemPackages = lib.optional useWardenLive wardenLive;
 
   services.displayManager.sddm = {
@@ -29,10 +37,11 @@ in {
     settings = {
       General = {
         Numlock = "on";
+        GreeterEnvironment = "XCURSOR_THEME=${cursorTheme},XCURSOR_SIZE=${toString cursorSize},XCURSOR_PATH=${cursorPath}";
       };
       Theme = {
-        CursorTheme = "Bibata-Modern-Classic";
-        CursorSize = 24;
+        CursorTheme = cursorTheme;
+        CursorSize = cursorSize;
       };
       Users = {
         HideUsers = "devguest";
@@ -50,7 +59,7 @@ in {
   # 登录界面光标主题
   systemd.services.display-manager = {
     environment = {
-      XCURSOR_PATH = "/run/current-system/sw/share/icons";
+      XCURSOR_PATH = cursorPath;
     };
   };
 }

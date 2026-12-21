@@ -6,7 +6,8 @@ cy = Window.GetY() + h * 0.73;
 panel_y = Window.GetY() + h * 0.36;
 shift = 0;
 mode = Plymouth.GetMode();
-if (mode == "shutdown" || mode == "reboot") {
+leaving = mode == "shutdown" || mode == "reboot";
+if (leaving) {
     cy = Window.GetY() + h / 2;
     panel_y = Window.GetY() + h * 0.25 - 47;
     # 晨暮的太阳靠近画面中心，给居中的徽标让出空间。
@@ -34,11 +35,20 @@ flower.SetOpacity(0);
 flake.SetOpacity(0);
 
 track = Image("themes/warden/track.png");
-bar = Sprite(track.Scale(size, 6));
-bar.SetPosition(cx - size/2, cy + size*0.76, 1);
+bar_width = Math.Int(size);
+bar_x = Math.Int(cx - bar_width/2);
+bar_y = Math.Int(cy + size*0.76);
+bar = Sprite(track.Scale(bar_width, 6));
+bar.SetPosition(bar_x, bar_y, 1);
 fill = Image("themes/warden/fill.png");
 progress = Sprite();
-progress.SetPosition(cx - size/2, cy + size*0.76, 2);
+progress.SetPosition(bar_x, bar_y, 2);
+if (leaving) {
+    # 关机没有可靠的百分比，短滑块往返表示正在退出，避免结束前只填了一小段。
+    segment = Math.Int(bar_width * 0.34);
+    progress.SetImage(fill.Scale(segment, 6));
+    Plymouth.SetRefreshRate(50);
+}
 progress.SetOpacity(0);
 bar.SetOpacity(0);
 frame = 0;
@@ -74,8 +84,14 @@ fun refresh() {
         flake.SetImage(snow.Rotate((1-f)*0.55));
     if (global.asking) flake.SetImage(snow);
 
+    if (leaving) {
+        x = (bar_width - segment) * (1 - Math.Cos(global.frame * 0.105)) / 2;
+        progress.SetX(bar_x + Math.Int(x + 0.5));
+        progress.SetOpacity(f);
+        return;
+    }
     global.shown += (global.target - global.shown)*0.16;
-    pixels = Math.Int(size*global.shown+0.5);
+    pixels = Math.Int(bar_width*global.shown+0.5);
     if (pixels > global.last_width) {
         progress.SetImage(fill.Scale(pixels, 6));
         progress.SetOpacity(1);

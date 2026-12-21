@@ -1,7 +1,11 @@
-/* ---
- * Module: Zen Browser - Noctalia Color Interface
- * Description: Injects Noctalia primary color into Zen Browser's native accent color variable
- * --- */
+/* 浏览器启动时读入两套壁纸配色，切换系统明暗时无需重写界面样式。 */
 :root {
-  --zen-primary-color: {{colors.primary.default.hex}} !important;
+  color-scheme: light dark !important;
+  --wd-surface: light-dark({{colors.surface_container_low.light.hex}}, {{colors.surface_container.dark.hex}});
+  --wd-field: light-dark({{colors.surface_container_high.light.hex}}, {{colors.surface_container_highest.dark.hex}});
+  --wd-fg: light-dark({{colors.on_surface.light.hex}}, {{colors.on_surface.dark.hex}});
+  --wd-muted: light-dark({{colors.on_surface_variant.light.hex}}, {{colors.on_surface_variant.dark.hex}});
+  --wd-accent: light-dark({{colors.primary.light.hex}}, {{colors.primary.dark.hex}});
+  --wd-selected: light-dark({{colors.secondary_container.light.hex}}, {{colors.secondary_container.dark.hex}});
+  --wd-selected-fg: light-dark({{colors.on_secondary_container.light.hex}}, {{colors.on_secondary_container.dark.hex}});
 }

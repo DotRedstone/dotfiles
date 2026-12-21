@@ -1,301 +1,271 @@
 # ---
 # Module: Zen Browser - Theme
-# Description: Web terminal monospace font harmonization
+# Description: Zen 浏览器界面、动态配色和网页终端字体
 # Scope: Home Manager
 # ---
 
-{ ... }: {
+{ config, ... }: {
   programs.zen-browser.profiles.dot = {
     userChrome = ''
-      /* ==========================================================================
-         Zen Browser - Noctalia Dynamic Theme Integration
-         ========================================================================== */
-      @import url("/home/dot/.cache/noctalia/zen-browser/zen-userChrome.css");
+      @import url("file://${config.home.homeDirectory}/.cache/noctalia/zen-browser/zen-userChrome.css");
 
-      /* ==========================================================================
-         Sidebar & Navigation Contrast Enhancements
-         ========================================================================== */
-
-      /* 0. 全局配色变量与消灭任何白色底色（彻底解决书签侧边栏、活动标签白色问题） */
-      :root,
-      #main-window,
-      zen-workspace,
-      .zen-workspace-tabs-section,
-      #tabbrowser-tabs,
-      #TabsToolbar,
-      #vertical-tabs {
-        color-scheme: light dark !important;
-        --sidebar-background-color: var(--base) !important;
-        --sidebar-text-color: var(--text) !important;
-        --sidebar-border-color: var(--outline) !important;
-        --tab-background-color-selected: var(--hl_med) !important;
-        --tab-box-shadow-selected: none !important;
-        --zen-essential-tab-selected-bg: var(--hl_med) !important;
-        --zen-essential-tab-selected-bg-hover: var(--hl_high) !important;
-        --zen-selected-bg: var(--hl_med) !important;
-        --zen-toolbar-element-bg: var(--surface) !important;
+      /* 限定浏览器控件，保留网页和扩展图标自己的字体。 */
+      :root, .tab-label, #urlbar-input, .urlbarView-row,
+      .toolbarbutton-text, .menu-text, .menu-iconic-text, .subviewbutton {
+        font-family: "Maple Mono NF", "FZYJHK B", sans-serif !important;
       }
 
-      /* 书签、历史侧边栏外框跟随配色变量 */
-      #sidebar-box,
-      #sidebar-box #sidebar,
-      #sidebar-header,
-      #sidebar-search-container,
-      .sidebar-panel,
-      .sidebar-placesTree {
-        background-color: var(--base) !important;
-        background: var(--base) !important;
-        color: var(--text) !important;
-        color-scheme: light dark !important;
+      /* 中性底只混入少量壁纸色，选中项使用完整的容器色对。 */
+      :root {
+        --wd-panel: color-mix(in srgb, light-dark(#f2f3f6, #202126) 72%, var(--wd-surface, Canvas)) !important;
+        --wd-raised: color-mix(in srgb, light-dark(white, #2c2d33) 80%, var(--wd-field, ButtonFace)) !important;
+        --wd-inset: color-mix(in srgb, var(--wd-panel) 94%, var(--wd-fg, CanvasText)) !important;
+        --zen-element-separation: 6px !important;
+        --zen-native-inner-radius: 12px !important;
+        --zen-main-browser-background-toolbar: var(--wd-panel) !important;
+        --zen-compact-mode-toolbar-background: var(--wd-panel) !important;
+        --zen-browser-content-background: var(--wd-panel) !important;
+        --zen-toolbar-element-bg: var(--wd-inset) !important;
+        --zen-dialog-background: var(--wd-raised) !important;
+        --zen-compact-mode-toolbar-outline-color: transparent !important;
+        --zen-urlbar-floating-outline-color: transparent !important;
+        --zen-urlbar-floating-shadow: 0 8px 28px rgb(0 0 0 / 16%) !important;
+        --wd-hover: color-mix(in srgb, var(--wd-fg, CanvasText) 8%, var(--wd-panel)) !important;
+        --zen-main-browser-background: var(--wd-panel) !important;
+        --zen-themed-toolbar-bg: var(--wd-panel) !important;
+        --zen-colors-tertiary: var(--wd-panel) !important;
+        --zen-colors-primary: var(--wd-field, ButtonFace) !important;
+        --zen-primary-color: var(--wd-accent, AccentColor) !important;
+        --toolbar-bgcolor: var(--wd-panel) !important;
+        --toolbar-color: var(--wd-fg, CanvasText) !important;
+        --toolbarbutton-icon-fill: var(--wd-muted, ButtonText) !important;
+        --toolbarbutton-hover-background: var(--wd-hover) !important;
+        --toolbarbutton-active-background: var(--wd-selected, SelectedItem) !important;
+        --toolbar-field-color: var(--wd-fg, CanvasText) !important;
+        --toolbar-field-focus-color: var(--wd-fg, CanvasText) !important;
+        --sidebar-background-color: var(--wd-panel) !important;
+        --sidebar-text-color: var(--wd-fg, CanvasText) !important;
+        --arrowpanel-background: var(--wd-raised) !important;
+        --arrowpanel-color: var(--wd-fg, CanvasText) !important;
+        --tab-selected-textcolor: var(--wd-selected-fg, SelectedItemText) !important;
       }
 
-      #sidebar-header {
-        background-color: var(--base) !important;
-        border-bottom: 1px solid var(--outline) !important;
+      #zen-browser-background, #navigator-toolbox, #zen-tabbox-wrapper,
+      #zen-appcontent-navbar-container, #TabsToolbar, #zen-sidebar-splitter,
+      #sidebar-box, #sidebar-header {
+        background: var(--wd-panel) !important;
+        color: var(--wd-fg, CanvasText) !important;
+        backdrop-filter: none !important;
       }
-      #sidebar-header #sidebar-title,
-      #sidebar-header .sidebar-header-button {
-        color: var(--primary) !important;
-        fill: var(--primary) !important;
-      }
-
-      #sidebar-search-container,
-      #sidebar-search-container input,
-      #search-box {
-        background-color: var(--surface) !important;
-        color: var(--primary) !important;
-        border: 1px solid var(--outline) !important;
-        border-radius: 6px !important;
-      }
-
-      /* 1. 侧边栏容器变量：全量统一为与刷新/下载一致的亮青强调色 (Primary Cyan) */
-      #navigator-toolbox,
-      #zen-tabbox-wrapper,
-      #TabsToolbar,
-      #vertical-tabs {
-        color-scheme: light dark !important;
-        --toolbarbutton-icon-fill: var(--primary) !important;
-        --toolbar-field-color: var(--primary) !important;
-        --toolbar-field-focus-color: var(--primary) !important;
-        --toolbar-color: var(--primary) !important;
-        --toolbox-textcolor: var(--primary) !important;
-        --toolbox-textcolor-inactive: var(--primary) !important;
-        --sidebar-text-color: var(--primary) !important;
-        --lwt-text-color: var(--primary) !important;
-        --lwt-sidebar-text-color: var(--primary) !important;
-        --tab-selected-textcolor: var(--primary) !important;
-      }
-
-      /* 2. 顶部导航与底部操作栏按钮（...、侧边栏折叠、刷新、后退、前进、新建工作区+、下载等） */
-      #zen-sidebar-top-buttons toolbarbutton,
-      #zen-sidebar-foot-buttons toolbarbutton,
-      #nav-bar toolbarbutton {
-        color: var(--primary) !important;
-      }
-
-      #zen-sidebar-top-buttons toolbarbutton:not([disabled]) .toolbarbutton-icon,
-      #zen-sidebar-foot-buttons toolbarbutton:not([disabled]) .toolbarbutton-icon,
-      #nav-bar toolbarbutton:not([disabled]) .toolbarbutton-icon,
-      #zen-sidebar-top-buttons toolbarbutton:not([disabled]) > image,
-      #zen-sidebar-foot-buttons toolbarbutton:not([disabled]) > image {
-        fill: var(--primary) !important;
-        color: var(--primary) !important;
-        opacity: 1 !important;
-      }
-
-      /* 3. 搜索/地址栏边框、文字、占位符与图标 */
-      #urlbar-background,
-      .urlbar-background {
-        border: 1px solid color-mix(in srgb, var(--primary) 50%, var(--outline)) !important;
-        background-color: var(--surface) !important;
-      }
-      #urlbar-input,
-      .urlbar-input {
-        color: var(--primary) !important;
-      }
-      #urlbar-input::placeholder,
-      .urlbar-input::placeholder {
-        color: var(--primary) !important;
-        opacity: 0.8 !important;
-      }
-      #urlbar-search-button,
-      .urlbar-icon,
-      #identity-icon {
-        fill: var(--primary) !important;
-        color: var(--primary) !important;
-      }
-
-      /* 4. 工作区区域（Space 标题、图标、右侧更多按钮 ...） */
-      .zen-current-workspace-indicator-name,
-      #zen-current-workspace-indicator .zen-current-workspace-indicator-name,
-      #zen-workspaces-button {
-        color: var(--primary) !important;
-        font-weight: 600 !important;
-      }
-      .zen-current-workspace-indicator-icon,
-      #zen-current-workspace-indicator .zen-current-workspace-indicator-icon,
-      #zen-workspaces-button .toolbarbutton-icon,
-      #zen-workspaces-button * {
-        fill: var(--primary) !important;
-        color: var(--primary) !important;
-      }
-
-      /* 5. 侧边栏标签页文字与新建标签页文字统一为亮青强调色 */
-      tabbrowser-tabs tab .tab-text,
-      tab .tab-text,
-      .tabbrowser-tab .tab-text,
-      #tabs-newtab-button .toolbarbutton-text,
-      #vertical-tabs-newtab-button .toolbarbutton-text,
-      #newtab-button-container toolbarbutton .toolbarbutton-text {
-        color: var(--primary) !important;
-      }
-
-      #tabs-newtab-button .toolbarbutton-icon,
-      #vertical-tabs-newtab-button .toolbarbutton-icon,
-      #newtab-button-container toolbarbutton .toolbarbutton-icon,
-      .tabbrowser-tab .tab-icon-image {
-        fill: var(--primary) !important;
-      }
-
-      /* 标签页关闭按钮 */
-      .tab-close-button {
-        fill: var(--primary) !important;
-        color: var(--primary) !important;
-        opacity: 0.7 !important;
-      }
-      .tab-close-button:hover {
-        opacity: 1 !important;
-      }
-
-      /* 6. 新建标签页按钮背景与各状态（彻底消灭白底，与普通选中标签页保持一致） */
-      #tabs-newtab-button,
-      #vertical-tabs-newtab-button,
-      #newtab-button-container toolbarbutton,
-      #tabbrowser-tabs toolbarbutton#tabs-newtab-button,
-      toolbarbutton[command="cmd_newNavigatorTab"],
-      toolbarbutton[data-l10n-id="tabs-toolbar-new-tab"] {
-        background-image: none !important;
-        color: var(--primary) !important;
-        border-radius: var(--border-radius-medium, 8px) !important;
-        border: 1px solid transparent !important;
-        box-shadow: none !important;
-      }
-
-      #tabs-newtab-button *,
-      #vertical-tabs-newtab-button *,
-      toolbarbutton[command="cmd_newNavigatorTab"] * {
-        background: transparent !important;
-        background-color: transparent !important;
-      }
-
-      #tabs-newtab-button::before,
-      #tabs-newtab-button::after,
-      #vertical-tabs-newtab-button::before,
-      #vertical-tabs-newtab-button::after,
-      toolbarbutton[command="cmd_newNavigatorTab"]::before,
-      toolbarbutton[command="cmd_newNavigatorTab"]::after {
-        background-image: none !important;
-        box-shadow: none !important;
-      }
-
-      #tabs-newtab-button:hover:not([in-urlbar]):not([selected]),
-      #vertical-tabs-newtab-button:hover:not([in-urlbar]):not([selected]),
-      #newtab-button-container toolbarbutton:hover:not([in-urlbar]):not([selected]),
-      toolbarbutton[command="cmd_newNavigatorTab"]:hover:not([in-urlbar]):not([selected]) {
-        background-image: none !important;
-        background: var(--hl_low) !important;
-        background-color: var(--hl_low) !important;
-        color: var(--primary) !important;
-        border: 1px solid transparent !important;
-        box-shadow: none !important;
-      }
-
-      #tabs-newtab-button:is(:active, :focus, :focus-visible, [open], [checked], [selected], [in-urlbar]),
-      #tabs-newtab-button[in-urlbar],
-      #tabs-newtab-button[in-urlbar="true"],
-      #vertical-tabs-newtab-button:is(:active, :focus, :focus-visible, [open], [checked], [selected], [in-urlbar]),
-      #vertical-tabs-newtab-button[in-urlbar],
-      #vertical-tabs-newtab-button[in-urlbar="true"],
-      #newtab-button-container toolbarbutton:is(:active, :focus, :focus-visible, [open], [checked], [selected], [in-urlbar]),
-      toolbarbutton[command="cmd_newNavigatorTab"]:is(:active, :focus, :focus-visible, [open], [checked], [selected], [in-urlbar]),
-      toolbarbutton[command="cmd_newNavigatorTab"][in-urlbar],
-      #tabbrowser-tabs toolbarbutton#tabs-newtab-button:is(:active, :focus, :focus-visible, [open], [checked], [selected], [in-urlbar]),
-      #tabbrowser-tabs toolbarbutton#tabs-newtab-button[in-urlbar] {
-        background-image: none !important;
-        background: var(--hl_med) !important;
-        background-color: var(--hl_med) !important;
-        color: var(--primary) !important;
-        border: none !important;
-        box-shadow: none !important;
+      /* Zen 紧凑模式用伪元素另画侧栏背景，窗口外角交给 Niri 裁切。 */
+      .zen-browser-generic-background,
+      .zen-browser-generic-background::before, .zen-browser-generic-background::after {
+        background: var(--wd-panel) !important;
         outline: none !important;
+        backdrop-filter: none !important;
       }
-
-      #tabs-newtab-button:is([in-urlbar], [selected]):hover,
-      #vertical-tabs-newtab-button:is([in-urlbar], [selected]):hover,
-      toolbarbutton[command="cmd_newNavigatorTab"]:is([in-urlbar], [selected]):hover {
-        background-image: none !important;
-        background: var(--hl_med) !important;
-        background-color: var(--hl_med) !important;
-        border: none !important;
+      #navigator-toolbox, #navigator-toolbox .zen-toolbar-background,
+      #tabbrowser-tabpanels .browserSidebarContainer:not([zen-split]):not(.zen-glance-overlay) {
         box-shadow: none !important;
       }
-
-      /* 7. 选中标签页高对比度深色底色与清晰边框（彻底移除 Zen 原生白色渐变 background-image） */
-      tabbrowser-tabs tab[selected] .tab-background,
-      tabbrowser-tabs tab[selected],
-      tab[selected] .tab-background,
-      tab[selected],
-      tab[visuallyselected] .tab-background,
-      tab[visuallyselected],
-      .tabbrowser-tab[selected="true"] .tab-background,
-      .tabbrowser-tab[visuallyselected="true"] .tab-background,
-      .tabbrowser-tab[selected] .tab-background,
-      .tabbrowser-tab[multiselected] .tab-background,
-      .tabbrowser-tab[zen-essential="true"][selected] .tab-background,
-      .tabbrowser-tab[zen-essential="true"][visuallyselected] .tab-background {
-        background-image: none !important;
-        background: var(--hl_med) !important;
-        background-color: var(--hl_med) !important;
-        border: none !important;
-        border-radius: 8px !important;
-        box-shadow: none !important;
+      :root[zen-compact-mode="true"] #navigator-toolbox {
+        border-radius: 16px !important;
+      }
+      .browserSidebarContainer {
+        --zen-transparent-browser-background: var(--wd-panel) !important;
+      }
+      #navigator-toolbox toolbarbutton:not([disabled]) {
+        color: var(--wd-muted, ButtonText) !important;
+      }
+      #navigator-toolbox toolbarbutton:is([open], [checked]):not([disabled]) {
+        color: var(--wd-accent, AccentColor) !important;
+      }
+      .zen-current-workspace-indicator-name, #zen-current-workspace-indicator {
+        color: var(--wd-muted, ButtonText) !important;
+        font-weight: 500 !important;
       }
 
-      tabbrowser-tabs tab[selected] .tab-text,
-      tab[selected] .tab-text,
-      .tabbrowser-tab[selected="true"] .tab-text,
-      .tabbrowser-tab[visuallyselected="true"] .tab-text,
-      .tabbrowser-tab[selected] .tab-text,
-      #tabs-newtab-button:is(:active, :focus, [selected], [in-urlbar]) .toolbarbutton-text,
-      #vertical-tabs-newtab-button:is(:active, :focus, [selected], [in-urlbar]) .toolbarbutton-text {
-        color: var(--primary) !important;
+      /* 聚焦后只由外层绘制搜索面板，结果行只绘制一次选中底色。 */
+      #urlbar .urlbar-background, #urlbar-background {
+        background: var(--wd-inset) !important;
+        border: none !important;
+        outline: none !important;
+        border-radius: 24px !important;
+        box-shadow: none !important;
+        backdrop-filter: none !important;
+      }
+      #urlbar-container:has(#urlbar[open][zen-floating-urlbar="true"]) {
+        background: transparent !important;
+      }
+      #urlbar[breakout-extend], #urlbar[breakout-extend] .urlbar-background {
+        border-radius: 24px !important;
+      }
+      #urlbar[breakout-extend] .urlbar-background {
+        background: var(--wd-raised) !important;
+        box-shadow: var(--zen-urlbar-floating-shadow) !important;
+      }
+      #urlbar-input {
+        color: var(--wd-fg, CanvasText) !important;
+        caret-color: var(--wd-accent, AccentColor) !important;
+      }
+      #urlbar-input::placeholder, #urlbar .urlbar-icon {
+        color: var(--wd-muted, ButtonText) !important;
+        opacity: 1 !important;
+      }
+      #urlbar .urlbarView-body-inner {
+        border-top: none !important;
+      }
+      #urlbar .urlbarView-row {
+        border-color: transparent !important;
+        border-radius: 16px !important;
+        color: var(--wd-fg, CanvasText) !important;
+      }
+      #urlbar .urlbarView-row-inner {
+        background: transparent !important;
+        box-shadow: none !important;
+        border-radius: inherit !important;
+      }
+      #urlbar .urlbarView-row:hover {
+        background: var(--wd-hover) !important;
+      }
+      #urlbar .urlbarView-row[selected] {
+        background: var(--wd-selected, SelectedItem) !important;
+        outline: none !important;
+        box-shadow: none !important;
+      }
+      #urlbar .urlbarView-row[selected],
+      #urlbar .urlbarView-row[selected] :is(.urlbarView-title, .urlbarView-url, .urlbarView-action,
+          .urlbarView-title-separator, .urlbarView-title strong, .urlbarView-favicon) {
+        color: var(--wd-selected-fg, SelectedItemText) !important;
+      }
+
+      /* 未选中的标签保持平面。品牌图标沿用站点原色。 */
+      .tabbrowser-tab .tab-background {
+        background: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        border-radius: 12px !important;
+      }
+      .tabbrowser-tab .tab-text {
+        color: var(--wd-fg, CanvasText) !important;
+      }
+      .tabbrowser-tab:hover .tab-background {
+        background: var(--wd-hover) !important;
+      }
+      .tabbrowser-tab:is([selected], [visuallyselected], [multiselected]) .tab-background {
+        background: var(--wd-selected, SelectedItem) !important;
+        border-radius: 24px !important;
+      }
+      .tabbrowser-tab:is([selected], [visuallyselected], [multiselected]) .tab-text {
+        color: var(--wd-selected-fg, SelectedItemText) !important;
         font-weight: 600 !important;
       }
-
-      tabbrowser-tabs tab:not([selected]):hover .tab-background,
-      tab:not([selected]):hover .tab-background,
-      .tabbrowser-tab:not([selected="true"]):hover .tab-background {
-        background-image: none !important;
-        background: var(--hl_low) !important;
-        background-color: var(--hl_low) !important;
-        border-radius: 8px !important;
+      #tabs-newtab-button, #vertical-tabs-newtab-button {
+        color: var(--wd-fg, CanvasText) !important;
+        background: color-mix(in srgb, var(--wd-accent, AccentColor) 12%, var(--wd-panel)) !important;
+        border-radius: 16px !important;
         box-shadow: none !important;
       }
+      :is(#tabs-newtab-button, #vertical-tabs-newtab-button):hover {
+        background: color-mix(in srgb, var(--wd-accent, AccentColor) 20%, var(--wd-panel)) !important;
+      }
+      :is(#tabs-newtab-button, #vertical-tabs-newtab-button) .toolbarbutton-icon {
+        fill: var(--wd-accent, AccentColor) !important;
+      }
+      /* 侧栏使用工具栏菜单，地址栏和浏览器输入框有独立的编辑菜单。排除表单下拉框。 */
+      @media (forced-colors: none) {
+        :is(#contentAreaContextMenu, #toolbar-context-menu, #tabContextMenu,
+            #new-tab-button-popup, .new-tab-popup, #zenCreateNewPopup,
+            #zenFolderActions, #zenWorkspaceMoreActions, #placesContext, #sidebar-context-menu,
+            #sidebar-history-context-menu, #sidebar-bookmarks-context-menu,
+            #sidebar-opentabs-context-menu, #sidebar-synced-tabs-context-menu,
+            #textbox-contextmenu, .textbox-contextmenu, #sidebar-context,
+            menupopup:has(> menuitem:is([command="cmd_undo"], [cmd="cmd_undo"]))) {
+          &, & menupopup {
+            appearance: none !important;
+            --panel-background-color: var(--wd-field, Menu) !important;
+            --panel-border-color: transparent !important;
+            --panel-text-color: var(--wd-fg, MenuText) !important;
+            --panel-border-radius: 22px !important;
+            --panel-padding: 7px !important;
+            min-width: 208px !important;
+            --menuitem-border-radius: 11px !important;
+            --menuitem-padding-block: 7px !important;
+            --menuitem-padding-inline: 16px !important;
+            & > :is(menu, menuitem) {
+              appearance: none !important;
+              color: var(--wd-fg, MenuText) !important;
+              min-height: 34px !important;
+              border-radius: var(--menuitem-border-radius) !important;
+              &[disabled] {
+                color: var(--wd-muted, GrayText) !important;
+                opacity: .72 !important;
+              }
+              &:is([_moz-menuactive], [open="true"]):not([disabled]) {
+                background: var(--wd-selected, SelectedItem) !important;
+                color: var(--wd-selected-fg, SelectedItemText) !important;
+              }
+            }
+            & > menuseparator {
+              appearance: none !important;
+              margin: 2px 12px !important;
+              padding: 0 !important;
+              border: 0 !important;
+              height: 2px !important;
+              background: transparent !important;
+              opacity: 0 !important;
+            }
+          }
+        }
+        /* 剪贴板为空时，Zen 会插入尚无标签的禁用项。 */
+        #paste-and-go[disabled]:not([label]):not([data-l10n-id]) { display: none !important; }
+        #context-navigation {
+          background: var(--wd-selected, SelectedItem) !important;
+          color: var(--wd-selected-fg, SelectedItemText) !important;
+          border-radius: 16px !important;
+          margin: 0 0 3px !important;
+          padding: 3px !important;
+        }
+        #context-navigation > menuitem {
+          border-radius: 14px !important;
+          padding-block: 7px !important;
+        }
+      }
 
-      /* 8. 地址栏激活与原地输入状态对比度 */
-      #urlbar[focused="true"] #urlbar-background,
-      #urlbar[breakout-extend="true"] #urlbar-background,
-      #urlbar:is([focused], [open]) .urlbar-background {
-        background-color: var(--surface) !important;
-        border: 1px solid var(--primary) !important;
+      @media (prefers-reduced-motion: no-preference) {
+        .tabbrowser-tab .tab-background, #urlbar .urlbar-background, #tabs-newtab-button {
+          transition: background-color 150ms ease-out, border-radius 210ms cubic-bezier(.2, 0, 0, 1) !important;
+        }
       }
     '';
 
     userContent = ''
       /* ==========================================================================
-         Zen Browser - Noctalia Dynamic Content Integration
+         Zen Browser - DMS Dynamic Content Integration
          ========================================================================== */
-      @import url("/home/dot/.cache/noctalia/zen-browser/zen-userContent.css");
+      @import url("file://${config.home.homeDirectory}/.cache/noctalia/zen-browser/zen-userContent.css");
+
+      /* 复用 Matugen 的深色色板。仅覆盖 Dark Reader 动态模式的中性色，保留站点图片和品牌色。 */
+      @media (prefers-color-scheme: dark) and (forced-colors: none) {
+        :root[data-darkreader-mode="dynamic"][data-darkreader-scheme="dark"] {
+          --wd-reader-accent: var(--primary, #cec0ec) !important;
+          --wd-reader-bg: color-mix(in srgb, var(--hl_low, #25222b) 96%, var(--wd-reader-accent)) !important;
+          --wd-reader-card: color-mix(in srgb, var(--wd-reader-bg) 94%, var(--text, #eae3ef)) !important;
+          --darkreader-background-ffffff: var(--wd-reader-bg) !important;
+          --darkreader-background-fafafa: var(--wd-reader-card) !important;
+          --darkreader-background-f8f9fa: var(--wd-reader-card) !important;
+          --darkreader-background-f5f5f5: var(--wd-reader-card) !important;
+          --darkreader-background-f1f3f5: var(--wd-reader-card) !important;
+          --darkreader-text-000000: var(--text, #eae3ef) !important;
+          --darkreader-selection-background: var(--wd-reader-accent) !important;
+          --darkreader-selection-text: var(--base, #211e25) !important;
+
+          /* 限定在正文内的普通文字链接，跳过按钮和图标。 */
+          & :is(p, li, article) a:any-link:not([class], [role], [style], :has(*)) {
+            color: var(--wd-reader-accent) !important;
+          }
+        }
+      }
 
       /* ==========================================================================
          Web Terminal & Monospace Typography Harmonization
@@ -308,7 +278,7 @@
       .xterm-screen canvas,
       .jp-Terminal-body,
       .jp-Terminal {
-        font-family: "Maple Mono NF", "Sarasa Mono SC", monospace !important;
+        font-family: "Maple Mono NF", "FZYJHK B", "Sarasa Mono SC", monospace !important;
         letter-spacing: 0px !important;
       }
 

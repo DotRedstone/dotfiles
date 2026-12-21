@@ -66,6 +66,8 @@ let
 in
 {
   config = lib.mkIf (config.networking.hostName == "warden") {
+    # i915 在切根后才接管屏幕，先用固件帧缓冲显示开机动画。
+    boot.kernelParams = [ "plymouth.use-simpledrm=1" ];
     boot.plymouth = {
       theme = "warden";
       themePackages = [ theme ];

@@ -49,6 +49,12 @@ let
     root = ./.;
     fileset = lib.fileset.unions [ ./install.py ./art ];
   };
+  esp = config.boot.loader.efi.efiSysMountPoint;
+  firmware = pkgs.writeShellApplication {
+    name = "warden-boot";
+    runtimeInputs = with pkgs; [ coreutils efibootmgr gawk gnugrep systemd util-linux ];
+    text = "esp=" + lib.escapeShellArg esp + "\n" + builtins.readFile ./firmware.sh;
+  };
   installer = pkgs.writeShellApplication {
     name = "warden-install-menu";
     runtimeInputs = [ pkgs.python3 pkgs.librsvg pkgs.imagemagick ];
@@ -70,14 +76,24 @@ in
     systemd.services.plymouth-reboot.preStart = prepareSky;
     systemd.services.plymouth-halt.preStart = prepareSky;
     boot.loader.systemd-boot.extraInstallCommands = ''
-      ${lib.getExe installer} ${lib.escapeShellArg config.boot.loader.efi.efiSysMountPoint}
+      ${lib.getExe installer} ${lib.escapeShellArg esp}
     '';
     system.build.wardenMenuInstaller = installer;
-    environment.systemPackages = [ (pkgs.writeShellApplication {
-      name = "warden-boot";
-      runtimeInputs = with pkgs; [ coreutils efibootmgr gawk gnugrep util-linux ];
-      text = "esp=" + lib.escapeShellArg config.boot.loader.efi.efiSysMountPoint + "\n"
-        + builtins.readFile ./firmware.sh;
-    }) ];
+    environment.systemPackages = [ firmware ];
+
+    # 关机时在卸载 ESP 前执行。正常切换配置或手动停止服务不写固件变量。
+    systemd.services.warden-boot-next = {
+      description = "Prepare the Warden generation menu on normal shutdown";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "local-fs.target" "sys-firmware-efi-efivars.mount" ];
+      unitConfig.RequiresMountsFor = esp;
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${pkgs.coreutils}/bin/true";
+        ExecStop = "${lib.getExe firmware} prepare-next";
+        TimeoutStopSec = "8s";
+      };
+    };
   };
 }

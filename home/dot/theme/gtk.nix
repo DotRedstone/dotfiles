@@ -39,10 +39,10 @@
       package = customPapirus; 
     };
 
-    cursorTheme = { 
-      name = "Bibata-Modern-Classic"; 
-      package = pkgs.bibata-cursors; 
-      size = 24; 
+    cursorTheme = {
+      name = "Bibata-Modern-Classic";
+      package = pkgs.bibata-cursors;
+      size = 24;
     };
 
     font = {

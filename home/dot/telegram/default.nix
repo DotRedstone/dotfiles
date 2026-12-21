@@ -15,6 +15,6 @@
     QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
     QT_IM_MODULE = "fcitx";
     # Optional: Fix for some QT6 apps if fcitx doesn't trigger
-    # QT_IM_MODULES = "fcitx;ibus"; 
+    # QT_IM_MODULES = "fcitx;ibus";
   };
 }

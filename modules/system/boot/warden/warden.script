@@ -1,15 +1,26 @@
-# 使用与登录界面一致的山湖，按屏幕中心等比裁切。
+# 使用与登录界面一致的山湖，等比裁切。
 w = Window.GetWidth();
 h = Window.GetHeight();
 cx = Window.GetX() + w / 2;
 cy = Window.GetY() + h * 0.73;
+panel_y = Window.GetY() + h * 0.36;
+shift = 0;
+mode = Plymouth.GetMode();
+if (mode == "shutdown" || mode == "reboot") {
+    cy = Window.GetY() + h / 2;
+    panel_y = Window.GetY() + h * 0.25 - 47;
+    # 晨暮的太阳靠近画面中心，给居中的徽标让出空间。
+    shift = h * 0.21;
+}
 sky = Image("warden-sky.png");
-if (sky.GetWidth() < 1) sky = Image("themes/warden/Night.png");
-scale = w / sky.GetWidth();
+# 加载失败时拿不到有效宽度，不能只和零比较。
+if (!sky || !sky.GetWidth() || sky.GetWidth() < 2)
+    sky = Image("themes/warden/Night.png");
+scale = (w + 2 * shift) / sky.GetWidth();
 if (scale * sky.GetHeight() < h) scale = h / sky.GetHeight();
 landscape = sky.Scale(sky.GetWidth() * scale, sky.GetHeight() * scale);
 lake = Sprite(landscape);
-lake.SetPosition(cx - landscape.GetWidth()/2, Window.GetY() + h/2 - landscape.GetHeight()/2, -10);
+lake.SetPosition(cx - shift - landscape.GetWidth()/2, Window.GetY() + h/2 - landscape.GetHeight()/2, -10);
 
 size = h * 0.20;
 if (size > w * 0.32) size = w * 0.32;
@@ -74,7 +85,7 @@ fun refresh() {
 Plymouth.SetRefreshFunction(refresh);
 
 panel = Sprite(Image("themes/warden/panel.png").Scale(w*0.86, 94));
-panel.SetPosition(cx - w*0.43, Window.GetY() + h*0.36, 4);
+panel.SetPosition(cx - w*0.43, panel_y, 4);
 panel.SetOpacity(0);
 label = Sprite();
 fun notice(text) {
@@ -87,7 +98,7 @@ fun notice(text) {
     if (line.GetWidth() > w*0.80)
         line = line.Scale(w*0.80, line.GetHeight()*w*0.80/line.GetWidth());
     label.SetImage(line);
-    label.SetPosition(cx - line.GetWidth()/2, Window.GetY() + h*0.36 + 47 - line.GetHeight()/2, 5);
+    label.SetPosition(cx - line.GetWidth()/2, panel_y + 47 - line.GetHeight()/2, 5);
     panel.SetOpacity(1);
     label.SetOpacity(1);
 }

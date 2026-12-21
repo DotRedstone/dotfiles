@@ -15,6 +15,7 @@ let
     buildPhase = builtins.readFile ./build.sh;
   };
   assets = ../../desktop/warden-live/assets;
+  prepareSky = lib.mkAfter (builtins.readFile ./phase.sh);
   theme = pkgs.runCommand "warden-plymouth" {
     nativeBuildInputs = [ pkgs.librsvg ];
   } ''
@@ -63,7 +64,11 @@ in
       theme = "warden";
       themePackages = [ theme ];
     };
-    boot.initrd.systemd.services.plymouth-start.preStart = lib.mkAfter (builtins.readFile ./phase.sh);
+    boot.initrd.systemd.services.plymouth-start.preStart = prepareSky;
+    # 关机与重启会重新启动 plymouthd，此时开机留下的链接可能已失效或跨过时段。
+    systemd.services.plymouth-poweroff.preStart = prepareSky;
+    systemd.services.plymouth-reboot.preStart = prepareSky;
+    systemd.services.plymouth-halt.preStart = prepareSky;
     boot.loader.systemd-boot.extraInstallCommands = ''
       ${lib.getExe installer} ${lib.escapeShellArg config.boot.loader.efi.efiSysMountPoint}
     '';

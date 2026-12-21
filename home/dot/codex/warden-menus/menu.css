@@ -1,0 +1,59 @@
+/* 颜色跟随 Codex 当前的窗口主题，避免右键菜单叠加透明底和描边。 */
+[data-radix-menu-content][role="menu"], [data-warden-edit] {
+  --wm-fg: var(--color-token-text-primary, CanvasText);
+  --wm-accent: var(--color-accent, Highlight);
+  --wm-base: var(--color-token-bg-primary, Canvas);
+  --wm-hover: color-mix(in srgb, var(--wm-accent) 18%, transparent);
+  --app-menu-gutter: 7px;
+  --app-menu-item-height: 36px;
+  --app-menu-item-padding: 7px 13px;
+  --app-menu-separator-gutter: 5px;
+  box-sizing: border-box;
+  max-width: min(100vw - 16px, 32rem);
+  --wm-surface: color-mix(in srgb, var(--wm-accent) 7%, var(--wm-base));
+  background: linear-gradient(var(--wm-surface), var(--wm-surface)), Canvas !important;
+  color: var(--wm-fg) !important;
+  font: 400 14px/1.4 "Maple Mono NF", "FZYJHK B", sans-serif !important;
+  border: 0 !important;
+  border-radius: 24px !important;
+  padding: var(--app-menu-gutter) !important;
+  box-shadow: 0 5px 22px #0002, 0 1px 4px #0001 !important;
+  backdrop-filter: none !important;
+}
+:is([data-radix-menu-content], [data-warden-edit]) [role^="menuitem"] {
+  box-sizing: border-box;
+  border-radius: 18px !important;
+  font-family: inherit !important;
+  min-height: var(--app-menu-item-height);
+  padding-inline: 13px !important;
+}
+:is([data-radix-menu-content], [data-warden-edit]) [role^="menuitem"]:not([data-disabled]):is([data-highlighted], [data-state="open"]) {
+  background-color: var(--wm-hover) !important;
+}
+:is([data-radix-menu-content], [data-warden-edit]) [role^="menuitem"]:not([data-disabled]):active {
+  background-color: color-mix(in srgb, var(--wm-accent) 28%, transparent) !important;
+}
+:is([data-radix-menu-content], [data-warden-edit]) [role="separator"] {
+  margin: 5px 13px !important;
+  height: 1px;
+  border: 0 !important;
+  background: color-mix(in srgb, var(--wm-fg) 15%, transparent);
+}
+[data-warden-edit] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: min(228px, 100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  user-select: none;
+}
+[data-warden-edit] [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  cursor: default;
+}
+[data-warden-edit] [data-disabled] { opacity: .48; }
+[data-warden-edit] kbd { font: inherit; font-size: 12px; opacity: .76; }

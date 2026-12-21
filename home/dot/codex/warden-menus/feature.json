@@ -1,0 +1,7 @@
+{
+  "id": "warden-menus",
+  "title": "Warden menus",
+  "description": "Match the local Codex context menus to the desktop theme.",
+  "defaultEnabled": false,
+  "entrypoints": { "patchDescriptors": "./patch.js" }
+}

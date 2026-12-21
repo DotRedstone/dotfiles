@@ -4,6 +4,10 @@
 
 世代菜单用独立计时器控制四秒超时，方向键取消倒计时并在约 200 毫秒内过渡高亮。动画仅重绘变化行，回车和 Esc 无需等待。Plymouth 在前 28 次刷新中淡入花形与旋转的雪花，随后轻微浮动并平滑推进进度。输入提示会立即结束入场动画。
 
+开机、关机和重启分别在 Plymouth 启动前执行 [时段选择](phase.sh)，避免跨时段
+复用开机背景或依赖上一次启动留下的临时链接。若背景不可用，脚本回退到主题
+自带的夜间山湖。关机和重启时徽标居中，背景向左裁切，避免日月与徽标重叠。
+
 ## 安装与试启动
 
 以下命令用于完整安装，`nixos-rebuild boot` 会切换默认系统世代，只有固件入口为单次生效。安装会按原来的五个世代限制更新 systemd-boot，并把独立菜单和约 30 MiB 的图形数据写到 ESP 的 `EFI/warden/`。新程序为未签名 x86-64 EFI 应用。启用 Secure Boot 时不要试启动。
@@ -14,8 +18,17 @@ sudo nixos-rebuild boot --store-path "$(readlink -f result-warden)"
 sudo ./result-warden/sw/bin/warden-boot trial
 ```
 
-`trial` 仅为下一次开机设置 BootNext，已有一次性请求时停止。菜单等待四秒，方向键选择并取消倒计时，回车通过 [LoaderEntryOneShot](https://systemd.io/BOOT_LOADER_INTERFACE/) 交给同一 ESP 上的原版 systemd-boot，保留其一秒菜单。Esc 让原版菜单显示十秒。固件中选择 Linux Boot Manager 可直接使用原版。已有 systemd-boot 选项覆盖、世代文件缺失、默认项变化或图形界面不可用时跳过 Warden 菜单。
+常规启动只显示一次 NixOS 世代菜单。方向键选择世代并取消倒计时，回车或超时
+通过 [LoaderEntryOneShot](https://systemd.io/BOOT_LOADER_INTERFACE/) 将选择交给同一 ESP
+上的 systemd-boot。成功传递选择且没有用户超时覆盖时，仅为本次启动设置易失的
+`LoaderConfigTimeout=menu-disabled`，避免再次打开文字列表。不要用
+`LoaderConfigTimeoutOneShot` 隐藏列表，systemd-boot 262 读取它时会强制显示菜单。
 
+按 Esc 或传递选择失败时请求原版菜单显示十秒。固件中选择 Linux Boot Manager
+可直接使用原版的一秒菜单。已有一次性请求、永久默认项覆盖、世代文件缺失、
+默认项变化或图形界面不可用时，Warden 将控制权交还给 systemd-boot。
+
+`trial` 仅为下一次开机设置 BootNext，已有一次性请求时停止。
 试启动成功后可运行 `sudo warden-boot status` 检查 BootCurrent。只有本次从 Warden 启动时才可用 `sudo warden-boot default` 把入口放到首位。用 `sudo warden-boot restore` 取消 Warden 的一次性请求并将其移出启动顺序，保留其他固件入口的相对顺序。首次重启前从构建目录调用同名工具。
 
 ## 独立试用镜像

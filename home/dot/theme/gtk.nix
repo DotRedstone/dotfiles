@@ -1,6 +1,6 @@
 # ---
 # Module: GTK Configuration
-# Description: Standardizes GTK3/4 behavior and links to Noctalia-generated CSS
+# Description: 配置 GTK 字体和控件，将 GTK 3 主题切换交给 DMS
 # Scope: Home Manager
 # ---
 
@@ -12,7 +12,8 @@
     # Forcing null to prevent pre-packaged themes from overriding custom CSS
     gtk4.theme = lib.mkForce null;
 
-    theme = {
+    # 通用 theme 还会写入 GTK 3 settings.ini 和 dconf，覆盖 DMS 选定的明暗变体。
+    gtk2.theme = {
       name = "adw-gtk3-dark";
       package = pkgs.adw-gtk3;
     };
@@ -34,7 +35,7 @@
     };
 
     iconTheme = { 
-      name = "Papirus-Dark"; 
+      name = "MonetCraft-Warden";
       package = customPapirus; 
     };
 
@@ -52,10 +53,9 @@
 
 
   # [Interface Preference]
-  # color-scheme is owned at runtime by the desktop shell (DMS / Noctalia).
+  # gtk-theme 和 color-scheme 由 DMS 在运行时管理。
   dconf.settings = {
     "org/gnome/desktop/interface" = {
-      gtk-theme = "adw-gtk3-dark";
       font-name = "Maple Mono NF 11";
       document-font-name = "Maple Mono NF 11";
       monospace-font-name = "Maple Mono NF 11";

@@ -1,6 +1,6 @@
 # ---
 # Module: QT Configuration
-# Description: Provides dark Qt theming for shell-launched and systemd-launched apps
+# Description: 为 qt5ct 和 qt6ct 配置动态色板、字体及原生对话框样式
 # Scope: Home Manager
 # ---
 
@@ -14,7 +14,7 @@ let
     [Appearance]
     color_scheme_path=${colorSchemePath}
     custom_palette=true
-    icon_theme=Papirus-Dark
+    icon_theme=MonetCraft-Warden
     standard_dialogs=default
     style=Fusion
 
@@ -32,7 +32,7 @@ let
     keyboard_scheme=2
     menus_have_icons=true
     show_shortcuts_in_context_menus=true
-    stylesheets=@Invalid()
+    stylesheets=${./controls/qt.qss}
     toolbutton_style=4
     underline_shortcut=1
     wheel_scroll_lines=3

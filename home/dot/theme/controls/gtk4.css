@@ -1,0 +1,26 @@
+entry.search:not(.error):not(.warning):focus-within,
+searchentry:not(.error):not(.warning):focus-within {
+  background: @warden_selection;
+  color: @warden_on_selection;
+  outline: none;
+}
+popover.menu > contents {
+  padding: 6px;
+  border-radius: 18px;
+  background: @popover_bg_color;
+  color: @popover_fg_color;
+}
+popover.menu modelbutton {
+  min-height: 30px;
+  padding: 3px 12px;
+  border-radius: 12px;
+}
+popover.menu modelbutton:hover, popover.menu modelbutton:focus {
+  background: @warden_selection;
+  color: @warden_on_selection;
+}
+window.dialog:not(.csd) {
+  background: @dialog_bg_color;
+  color: @dialog_fg_color;
+}
+.dialog-action-area button.text-button { margin: 0 3px; }

@@ -10,5 +10,6 @@
     ./gtk.nix
     ./qt.nix
     ./cursor.nix
+    ./surface-colors.nix
   ];
 }

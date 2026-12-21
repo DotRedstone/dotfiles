@@ -1,0 +1,45 @@
+
+/* 跟随 Matugen 输出，保留应用自己的错误、警告和危险操作状态。 */
+@define-color warden_group {{colors.surface_container_high.default.hex}};
+@define-color warden_selection {{colors.primary_container.default.hex}};
+@define-color warden_on_selection {{colors.on_primary_container.default.hex}};
+
+entry.search:not(.error):not(.warning), searchentry:not(.error):not(.warning) {
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 24px;
+  background: @warden_group;
+  color: @window_fg_color;
+  border: none;
+  box-shadow: none;
+}
+entry.search image:first-child, searchentry image:first-child { margin-right: 9px; }
+entry.search image:last-child, searchentry image:last-child { margin-left: 9px; }
+
+.dialog-action-area { margin: 4px 14px 14px; }
+.dialog-action-area button.text-button:not(.destructive-action) {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 22px;
+  text-shadow: none;
+  border: none;
+  background: @warden_group;
+  color: @window_fg_color;
+  box-shadow: none;
+}
+.dialog-action-area button.text-button.suggested-action:not(.destructive-action) {
+  background: @accent_bg_color;
+  color: @accent_fg_color;
+}
+.dialog-action-area button.text-button:not(.destructive-action):hover {
+  background: @warden_selection;
+  color: @warden_on_selection;
+}
+.dialog-action-area button.text-button:not(.destructive-action):active {
+  border-radius: 12px;
+  background: @accent_bg_color;
+  color: @accent_fg_color;
+}
+.dialog-action-area button.text-button:not(.destructive-action):disabled {
+  opacity: 0.6;
+}

@@ -99,7 +99,7 @@ in
         autohint = false;
       };
       defaultFonts = {
-        sansSerif = [ "Inter" "FZYJHK B" "Noto Sans CJK SC" ];
+        sansSerif = [ "Maple Mono NF" "FZYJHK B" "Noto Sans CJK SC" ];
         serif     = [ "FZYJHK B" "Noto Serif CJK SC" ];
         monospace = [ "Maple Mono NF" "FZYJHK B" "Sarasa Mono SC" "Noto Sans Mono CJK SC" ];
         emoji     = [ "Noto Color Emoji" ];
@@ -112,8 +112,8 @@ in
           <!-- 常见硬编码 CJK UI 字体强优先回退到 FZYJHK B -->
           ${lib.concatMapStringsSep "\n          " (mkFamilyMatch "prepend" [ "FZYJHK B" ]) cjkUiFonts}
 
-          <!-- Noto Sans 保持西文走 Inter、中文走 FZYJHK B，与 defaultFonts.sansSerif 一致 -->
-          ${mkFamilyMatch "prepend" [ "Inter" "FZYJHK B" ] "Noto Sans"}
+          <!-- Noto Sans 保持西文走 Maple Mono NF、中文走 FZYJHK B，与 defaultFonts.sansSerif 一致 -->
+          ${mkFamilyMatch "prepend" [ "Maple Mono NF" "FZYJHK B" ] "Noto Sans"}
 
           <!-- 常见西文无衬线字体在缺字时强绑定补充 FZYJHK B，避免 65-nonlatin 先落回 Noto Sans CJK SC -->
           ${lib.concatMapStringsSep "\n          " (mkFamilyMatch "append" [ "FZYJHK B" ]) latinSansFallbackFonts}

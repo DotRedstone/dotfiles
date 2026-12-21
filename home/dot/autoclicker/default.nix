@@ -108,7 +108,7 @@ in
     name = "连点器";
     comment = "切换左键连点器（12 次/秒）";
     exec = "autoclicker toggle";
-    icon = "input-mouse";
+    icon = "autoclicker";
     terminal = false;
     categories = [ "Utility" ];
   };

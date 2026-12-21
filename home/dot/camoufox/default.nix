@@ -29,7 +29,7 @@ in
     genericName = "防关联指纹浏览器管理";
     comment = "管理独立设备指纹与代理端口的 Camoufox 账号";
     exec = "camoufox-manager";
-    icon = "firefox";
+    icon = "camoufox-manager";
     terminal = false;
     categories = [ "Network" "WebBrowser" ];
   };

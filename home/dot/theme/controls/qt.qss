@@ -1,0 +1,59 @@
+/* qtct 使用 Matugen 调色板，Light 对应 outline，Midlight 对应 outline_variant。 */
+QMenu {
+    background: palette(window);
+    color: palette(window-text);
+    border: 1px solid palette(midlight);
+    padding: 6px 10px;
+}
+QMenu::icon { padding-left: 7px; }
+QMenu::item {
+    padding: 8px 20px 8px 12px;
+    border-radius: 12px;
+}
+QMenu::item:selected {
+    color: palette(highlighted-text);
+    background: palette(highlight);
+}
+QMenu::item:disabled { color: palette(light); }
+QMenu::separator {
+    height: 1px;
+    background: palette(midlight);
+    margin: 5px 12px;
+}
+QDialogButtonBox QPushButton {
+    padding: 0 16px;
+    min-height: 36px;
+    min-width: 48px;
+    border-radius: 19px;
+    border: 1px solid transparent;
+    background: palette(button);
+    color: palette(button-text);
+}
+QDialogButtonBox QPushButton:default:enabled,
+QDialogButtonBox QPushButton:hover:enabled {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+QDialogButtonBox QPushButton:focus { border-color: palette(window-text); }
+QDialogButtonBox QPushButton:pressed:enabled {
+    border-radius: 12px;
+    background: palette(midlight);
+    color: palette(window-text);
+}
+QDialogButtonBox QPushButton:disabled {
+    color: palette(light);
+    background: palette(window);
+    border-color: palette(midlight);
+}
+QDialog QLineEdit[clearButtonEnabled="true"][frame="true"] {
+    border: 2px solid transparent;
+    border-radius: 16px;
+    padding: 0 16px;
+    min-height: 36px;
+    background: palette(button);
+    color: palette(text);
+}
+QDialog QLineEdit[clearButtonEnabled="true"][frame="true"]:focus {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}

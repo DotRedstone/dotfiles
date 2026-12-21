@@ -18,7 +18,11 @@
 | `remote-desktop.nix` | 通过 Homebrew 安装共享桌面应用并启用 macOS 屏幕共享 (VNC) |
 | `services/` | 保存待迁移的 Minecraft 与 Ollama 模块，默认均关闭 |
 
-首次切换不改主机名、SSH 授权、网络入口或现有服务。OpenClaw 不属于这份配置。
+本模块不设置静态 IP，也不管理 SSH 授权。Warden 的 `ssh beacon` 目标由
+[加密地址清单](../../docs/secrets-sops.md) 中的 `vps/beacon` 提供。局域网地址由 DHCP
+分配时，建议在路由器保留租约。地址变化后先确认主机身份，再更新加密值并切换
+Warden 的 Home Manager，用 `ssh -G beacon` 和实际连接分别核对配置与目标。
+OpenClaw 不属于这份配置。
 Ovis 默认只监听 `127.0.0.1:7317`；手机访问需另行配置可信的 HTTPS
 通道和设备配对，不直接开放该端口。Herdr Core 的终端运行时由 `hc` 按需启动，
 Ovis 的 LaunchAgent 在用户登录时启动，不接管已有终端。Google Chrome 由
@@ -40,6 +44,14 @@ Ovis 的一键安装器，以免另建一份服务。切换后先用 `hc server 
 `devShell` 中声明。Python 项目用 `uv` 管版本、依赖锁和 `.venv`，`direnv` 加载
 项目环境；现有 Conda 环境保留，逐项目验证后迁移。
 
+Rust 通过 `rustup` 按用户管理。首次使用先运行 `rustup toolchain list`。未配置默认工具链时，
+在对应用户下执行 `rustup toolchain install stable --profile minimal --no-self-update`
+和 `rustup default stable`，再用 `rustc -V`、`cargo -V` 核验。项目已有版本约束时按项目选择。
+
+系统默认使用 Apple Clang。EDK2 的 CLANGPDB 构建可使用
+`~/.local/share/edk2-llvm/bin/` 下的 Clang、LLVM 和 LLD。仅在对应项目中引用此目录，
+避免将它加入全局 `PATH` 后遮蔽 Xcode 工具链。
+
 现机已有 `.zshrc`，Home Manager 暂不改它。首次部署后，将以下 hook 手动合并到
 现有 `.zshrc` 末尾并重新打开 shell，之后每个项目的 `.envrc` 仍需单独执行
 `direnv allow`：
@@ -60,30 +72,30 @@ Python 项目可先执行 `uv sync`，平时用 `uv run` 运行命令。如果�
 1. **Python / Node 等语言依赖**：在项目目录内使用 `uv`（`uv venv`、`uv pip install`、`uv python install`）或项目局部包管理器解决，不修改只读的全局 `python3`。
 2. **临时或项目级原生工具**：使用 `nix shell nixpkgs#<pkg>` 或项目自己的 `flake.nix`（`nix develop` / `direnv`）。
 3. **用户级常用 CLI**：使用 `nix profile install nixpkgs#<pkg>` 安装到 `dawn` 自己的 `~/.nix-profile`。
-4. **全局工具链或 GUI 应用**：需纳入 `hosts/beacon/` 统一声明时，由 `dot` 侧修改并执行 `darwin-rebuild switch --flake ~/.dotfiles#beacon`。
+4. **全局工具链或 GUI 应用**：需纳入 `hosts/beacon/` 统一声明时，由 `dot` 侧修改并按下节验证、切换。
 
-## 验证与首次部署
+## 验证与更新
 
-在工作站上先验证求值：
+在工作站上先验证求值。
 
 ```bash
 nix eval --raw --no-write-lock-file .#darwinConfigurations.beacon.system.drvPath
 ```
 
-目标 Mac 尚未安装 Nix。安装需要在 Mac 本机以管理员身份完成；安装方式参照
-[nix-darwin 的前置要求](https://github.com/nix-darwin/nix-darwin#prerequisites)。
-获得 Nix 后，应先将**包含本配置的仓库修订**放到 Mac 的工作目录，检查
-`git status --short`，再执行：
+Mac 已使用 Determinate Nix，保留 `nix.enable = false`，由 nix-darwin 管理系统配置。
+在 Mac 的仓库根目录确认修订和未提交改动，构建后比较目标路径与当前系统。
 
 ```bash
-nix build --no-link .#darwinConfigurations.beacon.system
-sudo nix run nix-darwin#darwin-rebuild -- switch --flake .#beacon
+git status --short
+git rev-parse HEAD
+nix build --no-write-lock-file --no-link --print-out-paths .#darwinConfigurations.beacon.system
+readlink /run/current-system
 ```
 
-首次切换要在可访问 Mac 本地控制台或已有 SSH 会话保活时执行；切换后核对
-`darwin-rebuild --version`、Home Manager 用户包、原有 SSH、OpenClaw 与 Minecraft
-的状态。构建成功不能替代这些实机检查。后续更新使用
-`sudo darwin-rebuild switch --flake <仓库路径>#beacon`。
+确认目标版本后，保留本地控制台或现有 SSH 会话，执行
+`sudo darwin-rebuild switch --flake .#beacon`。切换后重新核对系统路径、SSH 新连接、
+用户工具链和上文列出的服务。Minecraft 与 OpenClaw 需按各自的启动方式另行核验。
 
-若首次切换产生问题，可用 `darwin-rebuild --rollback` 回退到上一个
-nix-darwin generation；Nix 安装本身的卸载步骤取决于所选安装器。
+需要回退时用 `darwin-rebuild --list-generations` 查找原世代，再执行
+`sudo darwin-rebuild --switch-generation <世代号>`。用户自行安装的 Rust 工具链与
+Homebrew 状态需单独核对。

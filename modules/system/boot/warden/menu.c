@@ -195,8 +195,15 @@ static VOID menu(EFI_FILE_HANDLE root) {
                 StrCpy(id, L"warden-trial.conf");
             else
                 SPrint(id, sizeof(id), L"%a", c.ids[pos]);
-            EFI_STATUS status = once(L"LoaderEntryOneShot", id);
-            if (EFI_ERROR(status)) once(L"LoaderConfigTimeoutOneShot", L"10");
+            if (EFI_ERROR(once(L"LoaderEntryOneShot", id))) {
+                once(L"LoaderConfigTimeoutOneShot", L"10");
+            } else {
+                // systemd-boot 读取 LoaderConfigTimeoutOneShot 会强制显示菜单。仅在没有用户覆盖时
+                // 写入易失的 LoaderConfigTimeout，避免回车连发再次打开列表，重启后仍用原版设置。
+                UINTN size = 0;
+                if (RT->GetVariable(L"LoaderConfigTimeout", &loader, NULL, &size, NULL) == EFI_NOT_FOUND)
+                    once(L"LoaderConfigTimeout", L"menu-disabled");
+            }
             break;
         }
         if (key.ScanCode == SCAN_ESC) {

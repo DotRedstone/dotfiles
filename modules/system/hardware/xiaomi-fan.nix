@@ -100,11 +100,16 @@ let
 
       file = fopen("/proc/acpi/call", "r");
       if (file == NULL) {
-        result[0] = '\0';
-        return 0;
+        fprintf(stderr, "failed to read /proc/acpi/call: %s\n", strerror(errno));
+        return 1;
       }
 
       size_t read = fread(result, 1, result_size - 1, file);
+      if (ferror(file) || read == 0 || result[0] == '\0') {
+        fprintf(stderr, "missing ACPI fan mode response\n");
+        fclose(file);
+        return 1;
+      }
       result[read] = '\0';
       fclose(file);
       return 0;
@@ -180,38 +185,7 @@ let
     exit 1
   '';
 
-  xiaomiFanPowerSync = pkgs.writeShellScriptBin "xiaomi-fan-power-sync" ''
-    set -u
-
-    apply_profile() {
-      profile="$1"
-      case "$profile" in
-        performance)
-          ${xiaomiFanModeRoot}/bin/xiaomi-fan-mode-root performance >/dev/null 2>&1 || true
-          ;;
-        power-saver)
-          ${xiaomiFanModeRoot}/bin/xiaomi-fan-mode-root quiet >/dev/null 2>&1 || true
-          ;;
-        balanced|*)
-          ${xiaomiFanModeRoot}/bin/xiaomi-fan-mode-root balanced >/dev/null 2>&1 || true
-          ;;
-      esac
-    }
-
-    # Initial sync on service start
-    current_profile="$(${pkgs.systemd}/bin/busctl get-property org.freedesktop.UPower.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile 2>/dev/null | ${pkgs.coreutils}/bin/cut -d'"' -f2 || true)"
-    if [ -n "$current_profile" ]; then
-      apply_profile "$current_profile"
-    fi
-
-    # Monitor D-Bus property changes from power-profiles-daemon
-    ${pkgs.coreutils}/bin/stdbuf -oL ${pkgs.dbus}/bin/dbus-monitor --system "type='signal',path='/net/hadess/PowerProfiles',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'" 2>/dev/null | \
-    while read -r line; do
-      if [[ "$line" =~ variant[[:space:]]+string[[:space:]]+\"([^\"]+)\" ]]; then
-        apply_profile "''${BASH_REMATCH[1]}"
-      fi
-    done
-  '';
+  python = pkgs.python3.withPackages (ps: [ ps.pygobject3 ]);
 in
 {
   security.wrappers.xiaomi-fan-mode-root = {
@@ -231,7 +205,7 @@ in
       Type = "simple";
       Restart = "always";
       RestartSec = "5s";
-      ExecStart = "${xiaomiFanPowerSync}/bin/xiaomi-fan-power-sync";
+      ExecStart = "${python}/bin/python3 -I -u ${./xiaomi-fan-power-sync.py} ${xiaomiFanModeRoot}/bin/xiaomi-fan-mode-root";
     };
   };
 

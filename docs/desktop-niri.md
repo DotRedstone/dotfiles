@@ -7,6 +7,9 @@ Niri 是 Warden 的窗口管理器。主配置位于
 ## 启动与桌面外壳
 
 登录界面使用 [Warden Live](../modules/system/desktop/warden-live/README.md)。SDDM 使用 X11 显示登录界面，选定的 Niri 会话仍使用 Wayland。
+登录页的中文标签使用 Sarasa UI SC，英文使用 Maple Mono NF，小图标按画布缩放后的尺寸加载。
+[SDDM 配置](../modules/system/desktop/sddm.nix) 通过 Xsetup 同时设置 X 资源和根窗口指针，
+使用 48 像素的 Bibata，不影响登录后的桌面设置。
 
 Niri 的 `spawn-at-startup` 同步 D-Bus/systemd 环境并启动 `xembedsniproxy`。
 用户级 `dms.service` 启动 DMS 2。外壳快捷键由 `dms/binds.kdl` 提供，

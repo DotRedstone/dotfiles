@@ -7,6 +7,8 @@
 开机、关机和重启分别在 Plymouth 启动前执行 [时段选择](phase.sh)，避免跨时段
 复用开机背景或依赖上一次启动留下的临时链接。若背景不可用，脚本回退到主题
 自带的夜间山湖。关机和重启时徽标居中，背景向左裁切，避免日月与徽标重叠。
+开机进度跟随 Plymouth 回调。关机和重启没有可靠的完成比例，改用轨道内往返的滑块，
+动画不会延长系统退出时间。
 
 ## 安装与试启动
 
@@ -30,6 +32,22 @@ sudo ./result-warden/sw/bin/warden-boot trial
 
 `trial` 仅为下一次开机设置 BootNext，已有一次性请求时停止。
 试启动成功后可运行 `sudo warden-boot status` 检查 BootCurrent。只有本次从 Warden 启动时才可用 `sudo warden-boot default` 把入口放到首位。用 `sudo warden-boot restore` 取消 Warden 的一次性请求并将其移出启动顺序，保留其他固件入口的相对顺序。首次重启前从构建目录调用同名工具。
+
+## 固件自动恢复原版启动顺序时
+
+如果 `default` 已经核验成功，但冷启动后 `BootOrder` 又将 Linux Boot Manager
+放到首位，可在确认 `trial` 能启动后执行 `sudo warden-boot auto`。该命令仅在 ESP
+的 `EFI/warden/` 创建 `auto-next` 标记。通过 `sudo warden-boot status` 检查
+`AutoNext=on`，并确认 `systemctl is-active warden-boot-next.service` 返回 `active`。
+
+正常关机或重启时，服务在卸载 ESP 前为已注册的 Warden 入口设置一次性
+`BootNext`，保留 `BootOrder`。已有 BootNext、LoaderEntryOneShot 或
+LoaderConfigTimeoutOneShot 时跳过。正常运行期间手动停止服务不会写入变量。
+断电、强制复位或未启用此服务的旧世代仍可能从原版入口启动。
+
+下一次开机要核对 `BootCurrent` 是否匹配 Warden，并查看上次启动的
+`journalctl -b -1 -u warden-boot-next.service`。单看服务启用状态无法证明固件
+实际采用了请求。`sudo warden-boot restore` 同时移除自动标记并恢复原版入口。
 
 ## 独立试用镜像
 

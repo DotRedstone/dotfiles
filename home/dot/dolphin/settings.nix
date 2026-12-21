@@ -133,8 +133,10 @@ xbel_content = f"""<?xml version="1.0" encoding="UTF-8"?>
 {"".join(bookmarks_xml)}
 </xbel>
 """
-with open(places_path, "w", encoding="utf-8") as f:
-    f.write(xbel_content)
+# Dolphin 与 KDE 文件选择器共享此文件，只在首次安装时初始化。
+if not os.path.lexists(places_path):
+    with open(places_path, "x", encoding="utf-8") as f:
+        f.write(xbel_content)
 
 
 # 5. Modern toolbar layout matching Nautilus (kxmlgui5)

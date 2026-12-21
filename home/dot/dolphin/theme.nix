@@ -1,26 +1,37 @@
 # ---
 # Module: Dolphin Theme Sync
-# Description: Generates ~/.config/kdeglobals dynamically matching Noctalia palette
+# Description: 将 DMS 的 Matugen 色板同步到 Dolphin 和 KDE 文件选择器
 # Scope: Home Manager
 # ---
 
 { pkgs, ... }:
 
 let
+  iconPython = pkgs.python3.withPackages (ps: [ ps.fonttools ]);
   kdeglobalsInjector = pkgs.writeShellScriptBin "kdeglobals-injector" ''
     set -eu
+    palette="$HOME/.cache/dolphin-noctalia-theme/colors.json"
+    if [ -f "$palette" ]; then
+      if icons="$("${iconPython}/bin/python3" ${../theme/monetcraft.py} "$palette")"; then
+        export WARDEN_ICON_THEME="$icons"
+        if [ -n "''${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+          ${pkgs.glib}/bin/gsettings set org.gnome.desktop.interface icon-theme "$icons" || true
+        fi
+      fi
+    fi
     ${pkgs.python3}/bin/python3 - <<'EOF'
+from configparser import RawConfigParser
+from pathlib import Path
 import json
 import os
+import tempfile
 
-def hex_to_rgb(hex_str, alpha=None):
+def hex_to_rgb(hex_str):
     hex_str = hex_str.lstrip('#')
     if len(hex_str) == 6:
         r, g, b = int(hex_str[0:2], 16), int(hex_str[2:4], 16), int(hex_str[4:6], 16)
-        if alpha is not None:
-            return f"{r},{g},{b},{alpha}"
         return f"{r},{g},{b}"
-    return f"128,128,128,{alpha}" if alpha is not None else "128,128,128"
+    raise ValueError("Invalid KDE color")
 
 colors_file = os.path.expanduser("~/.cache/dolphin-noctalia-theme/colors.json")
 wal_file = os.path.expanduser("~/.cache/wal/colors.json")
@@ -55,24 +66,30 @@ if not data:
     exit(0)
 
 is_dark = data.get("mode", "dark") != "light"
-icon_theme = "Papirus-Dark" if is_dark else "Papirus-Light"
+icon_theme = os.getenv("WARDEN_ICON_THEME") or ("Papirus-Dark" if is_dark else "Papirus-Light")
 
-bg_window = hex_to_rgb(data.get("surface", "#141318" if is_dark else "#fdfbff"), alpha=120)
-variant_window = hex_to_rgb(data.get("surface_variant", "#484459" if is_dark else "#e5e1ec"), alpha=120)
+# 同一套不透明色阶用于工具栏、侧栏、文件画布和选中项。
+surface = data["surface"]
+container = data.get("surface_container", data["surface_variant"])
+def tint(base, strength):
+    bg = bytes.fromhex(base.lstrip("#"))
+    accent = bytes.fromhex(data["primary"].lstrip("#"))
+    return ",".join(str(round(x + (y-x)*strength)) for x,y in zip(bg, accent, strict=True))
 
-bg_view = hex_to_rgb(data.get("surface", "#141318" if is_dark else "#fdfbff"), alpha=180)
-variant_view = hex_to_rgb(data.get("surface_variant", "#484459" if is_dark else "#e5e1ec"), alpha=180)
-
-bg_header = hex_to_rgb(data.get("surface", "#141318" if is_dark else "#fdfbff"), alpha=120)
-variant_header = hex_to_rgb(data.get("surface_variant", "#484459" if is_dark else "#e5e1ec"), alpha=120)
-
-fg = hex_to_rgb(data.get("on_surface", "#e5e1e9" if is_dark else "#1a1b1f"))
-primary = hex_to_rgb(data.get("primary", "#c8bfff" if is_dark else "#5c53a6"))
-on_primary = hex_to_rgb(data.get("on_primary", "#141318" if is_dark else "#ffffff"))
-card = hex_to_rgb(data.get("primary_container", "#473f77" if is_dark else "#e5deff"), alpha=150)
-variant = hex_to_rgb(data.get("surface_variant", "#484459" if is_dark else "#e5e1ec"), alpha=150)
-variant_fg = hex_to_rgb(data.get("on_surface_variant", "#c9c5d0" if is_dark else "#48454e"))
-outline = hex_to_rgb(data.get("outline", "#938f99" if is_dark else "#787680"))
+bg_window = tint(data.get("surface_container_low", surface) if is_dark else container, 0.04)
+variant_window = hex_to_rgb(container)
+bg_view = hex_to_rgb(data.get("surface_container_high", container) if is_dark else surface)
+variant_view = hex_to_rgb(container if is_dark else data.get("surface_container_low", surface))
+bg_header = bg_window
+variant_header = variant_window
+fg = hex_to_rgb(data["on_surface"])
+variant_fg = hex_to_rgb(data["on_surface_variant"])
+primary = hex_to_rgb(data["primary"])
+selection = tint(data.get("secondary_container", data["primary_container"]), 0.14)
+on_selection = hex_to_rgb(data.get("on_secondary_container", data["on_surface"]))
+variant = tint(data.get("surface_container_high", container), 0.13)
+negative = hex_to_rgb(data.get("error", "#ffb4ab" if is_dark else "#ba1a1a"))
+positive = "143,218,166" if is_dark else "25,103,59"
 
 content = f"""[General]
 ColorScheme=noctalia
@@ -92,7 +109,7 @@ accentColorFromWallpaper=false
 colorScheme=noctalia
 widgetStyle=Breeze
 ShowIconsInMenuItems=true
-ShowIconsOnPushButtons=true
+ShowIconsOnPushButtons=false
 
 [Icons]
 Theme={icon_theme}
@@ -101,13 +118,13 @@ Theme={icon_theme}
 BackgroundNormal={bg_window}
 BackgroundAlternate={variant_window}
 ForegroundNormal={fg}
-ForegroundInactive={outline}
+ForegroundInactive={variant_fg}
 ForegroundActive={primary}
 ForegroundLink={primary}
 ForegroundVisited={variant_fg}
-ForegroundNegative=255,180,171
+ForegroundNegative={negative}
 ForegroundNeutral={primary}
-ForegroundPositive=180,255,180
+ForegroundPositive={positive}
 DecorationFocus={primary}
 DecorationHover={primary}
 
@@ -115,37 +132,37 @@ DecorationHover={primary}
 BackgroundNormal={bg_view}
 BackgroundAlternate={variant_view}
 ForegroundNormal={fg}
-ForegroundInactive={outline}
+ForegroundInactive={variant_fg}
 ForegroundActive={primary}
 ForegroundLink={primary}
 ForegroundVisited={variant_fg}
-ForegroundNegative=255,180,171
+ForegroundNegative={negative}
 ForegroundNeutral={primary}
-ForegroundPositive=180,255,180
+ForegroundPositive={positive}
 DecorationFocus={primary}
 DecorationHover={primary}
 
 [Colors:Button]
 BackgroundNormal={variant}
-BackgroundAlternate={card}
+BackgroundAlternate={selection}
 ForegroundNormal={fg}
-ForegroundInactive={outline}
+ForegroundInactive={variant_fg}
 ForegroundActive={primary}
 ForegroundLink={primary}
 ForegroundVisited={variant_fg}
-ForegroundNegative=255,180,171
+ForegroundNegative={negative}
 ForegroundNeutral={primary}
-ForegroundPositive=180,255,180
+ForegroundPositive={positive}
 DecorationFocus={primary}
 DecorationHover={primary}
 
 [Colors:Selection]
-BackgroundNormal={primary}
-BackgroundAlternate={primary}
-ForegroundNormal={on_primary}
-ForegroundInactive={on_primary}
-ForegroundActive={on_primary}
-ForegroundLink={on_primary}
+BackgroundNormal={selection}
+BackgroundAlternate={selection}
+ForegroundNormal={on_selection}
+ForegroundInactive={on_selection}
+ForegroundActive={on_selection}
+ForegroundLink={on_selection}
 DecorationFocus={primary}
 DecorationHover={primary}
 
@@ -153,7 +170,7 @@ DecorationHover={primary}
 BackgroundNormal={bg_header}
 BackgroundAlternate={variant_header}
 ForegroundNormal={fg}
-ForegroundInactive={outline}
+ForegroundInactive={variant_fg}
 ForegroundActive={primary}
 DecorationFocus={primary}
 DecorationHover={primary}
@@ -161,8 +178,8 @@ DecorationHover={primary}
 [Colors:Header][Inactive]
 BackgroundNormal={bg_header}
 BackgroundAlternate={variant_header}
-ForegroundNormal={outline}
-ForegroundInactive={outline}
+ForegroundNormal={variant_fg}
+ForegroundInactive={variant_fg}
 DecorationFocus={primary}
 DecorationHover={primary}
 
@@ -170,7 +187,7 @@ DecorationHover={primary}
 BackgroundNormal={variant}
 BackgroundAlternate={bg_window}
 ForegroundNormal={fg}
-ForegroundInactive={outline}
+ForegroundInactive={variant_fg}
 DecorationFocus={primary}
 DecorationHover={primary}
 
@@ -178,80 +195,39 @@ DecorationHover={primary}
 activeBackground={bg_window}
 activeForeground={fg}
 inactiveBackground={bg_window}
-inactiveForeground={outline}
+inactiveForeground={variant_fg}
 """
 
-scheme_dir = os.path.expanduser("~/.local/share/color-schemes")
-os.makedirs(scheme_dir, exist_ok=True)
-with open(os.path.join(scheme_dir, "noctalia.colors"), "w", encoding="utf-8") as f:
-    f.write(content)
+# 只接管模板列出的键，保留 KDE 写入的文件对话框偏好和其它应用设置。
+target = Path.home() / ".config/kdeglobals"
+scheme = Path.home() / ".local/share/color-schemes/noctalia.colors"
+config = RawConfigParser(strict=False, delimiters=("=",))
+config.optionxform = str
+if target.exists():
+    config.read_string(target.read_text(encoding="utf-8"))
+config.read_string(content)
+places = "KFileDialog Settings"
+if not config.has_section(places):
+    config.add_section(places)
+config[places].setdefault("Places Icons Auto-resize", "false")
+config[places].setdefault("Places Icons Static Size", "22")
 
-kde_globals_path = os.path.expanduser("~/.config/kdeglobals")
-with open(kde_globals_path, "w", encoding="utf-8") as f:
-    f.write(content)
-
-dolphin_dir = os.path.expanduser("~/.config/dolphin")
-os.makedirs(dolphin_dir, exist_ok=True)
-qss_content = f"""/* Dolphin Noctalia Stylesheet */
-KFilePlacesView, QListView#placesView, DolphinPlacesView {{
-    background-color: transparent;
-    border: none;
-    outline: none;
-    selection-background-color: transparent;
-    selection-color: #ffffff;
-}}
-
-KFilePlacesView::item, QListView#placesView::item {{
-    border-radius: 6px;
-    padding: 5px 8px;
-    margin: 2px 8px;
-    color: #e5e1e9;
-    border: none;
-}}
-
-KFilePlacesView::item:hover:!selected, QListView#placesView::item:hover:!selected {{
-    background-color: rgba(255, 255, 255, 0.07);
-    color: #ffffff;
-}}
-
-KFilePlacesView::item:selected, QListView#placesView::item:selected {{
-    background-color: rgba({primary}, 0.16);
-    color: #ffffff;
-    font-weight: 500;
-}}
-
-DolphinViewContainer > QWidget {{
-    border: none;
-}}
-
-QScrollBar:vertical {{
-    border: none;
-    background: transparent;
-    width: 6px;
-    margin: 0;
-}}
-
-QScrollBar::handle:vertical {{
-    background: rgba(255, 255, 255, 0.2);
-    min-height: 20px;
-    border-radius: 3px;
-}}
-
-QScrollBar::handle:vertical:hover {{
-    background: rgba(255, 255, 255, 0.4);
-}}
-
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
-QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
-    background: none;
-    border: none;
-}}
-"""
-with open(os.path.join(dolphin_dir, "dolphin.qss"), "w", encoding="utf-8") as f:
-    f.write(qss_content)
-
-print("Updated ~/.local/share/color-schemes/noctalia.colors, ~/.config/kdeglobals and ~/.config/dolphin/dolphin.qss")
+for path in (scheme, target):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as tmp:
+        if path == scheme:
+            tmp.write(content)
+        else:
+            config.write(tmp, space_around_delimiters=False)
+    os.replace(tmp.name, path)
 EOF
+    # 只广播调色板和图标变更，保留应用自己的控件样式。
+    if [ -n "''${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+      ${pkgs.dbus}/bin/dbus-send --session --type=signal /KGlobalSettings \
+        org.kde.KGlobalSettings.notifyChange int32:0 int32:0
+      ${pkgs.dbus}/bin/dbus-send --session --type=signal /KGlobalSettings \
+        org.kde.KGlobalSettings.notifyChange int32:4 int32:0
+    fi
   '';
 in {
   home.packages = [ kdeglobalsInjector ];

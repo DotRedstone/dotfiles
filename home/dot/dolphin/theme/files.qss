@@ -1,0 +1,163 @@
+/* 窗口、文件画布和控件分别读取 KDE 的 Window、Base 和 Button 色。 */
+QMainWindow, KFileWidget { background: palette(window); }
+KFileWidget QSplitter::handle { image: none; background: palette(window); }
+QMainWindow::separator, QSplitter::handle { background: palette(window); width: 6px; height: 6px; }
+QToolBar {
+    background: palette(window);
+    border: none;
+    padding: 10px 12px;
+    spacing: 5px;
+}
+QToolBar::separator { background: transparent; width: 5px; }
+/* 工具栏尺寸仅用于直接子按钮，避免挤压输入框内的清除按钮。 */
+QToolBar > QToolButton {
+    background: palette(base);
+    border: 2px solid transparent;
+    border-radius: 16px;
+    padding: 5px;
+    min-height: 20px;
+    min-width: 20px;
+}
+QToolBar > QToolButton::menu-indicator { image: none; width: 0; height: 0; }
+QToolBar > QToolButton::menu-button { width: 14px; border: none; }
+QToolBar > QToolButton[popupMode="1"] { padding-right: 13px; }
+KFileWidget QToolBar > QToolButton { background: transparent; }
+KFileWidget QToolBar > QToolButton:hover { background: palette(base); }
+KFileWidget QToolBar > QToolButton:checked { background: palette(highlight); }
+QToolBar > QToolButton:hover { background: palette(button); }
+QToolBar > QToolButton:pressed, QToolBar > QToolButton:checked {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+    border-radius: 11px;
+}
+KUrlNavigator, QLineEdit {
+    background: palette(button);
+    color: palette(text);
+    border: 2px solid transparent;
+    border-radius: 19px;
+    padding: 1px 16px;
+    min-height: 32px;
+}
+KUrlNavigator { margin: 0px; font-weight: 600; }
+KFileWidget KUrlNavigator { margin: 4px 0; }
+QLineEdit:focus, QToolBar > QToolButton:focus { border-color:palette(link); }
+
+/* 位置栏与图标项的选中背景由 WardenFiles 绘制。 */
+KFilePlacesView::item { padding: 5px 8px; }
+KFilePlacesView {
+    background: palette(window);
+    border: none;
+    padding: 6px 10px;
+    min-width: 178px;
+    selection-background-color: palette(highlight);
+    selection-color: palette(highlighted-text);
+    qproperty-spacing: 0;
+}
+QDockWidget, QStatusBar { border: none; background: palette(window); }
+QDockWidget::title { padding: 5px 10px; }
+QHeaderView::section {
+    background: palette(base);
+    color: palette(text);
+    border: none;
+    padding: 7px 10px;
+}
+KDirOperator QTreeView, KDirOperator QListView, KItemListContainer {
+    background: palette(base);
+    border: 12px solid palette(base);
+    border-right-width: 3px;
+    border-radius: 24px;
+    margin: 2px 10px 10px 0px;
+}
+/* 轨道保留 14px 的拖动范围，滑块外沿距画布边缘 7px。 */
+DolphinView KItemListContainer QScrollBar:vertical, KDirOperator QScrollBar:vertical {
+    background: transparent;
+    border: none;
+    width: 14px;
+    margin: 0;
+}
+DolphinView KItemListContainer QScrollBar::handle:vertical, KDirOperator QScrollBar::handle:vertical {
+    background: palette(placeholder-text);
+    margin: 0 4px;
+    min-height: 30px;
+    border-radius: 3px;
+}
+DolphinView KItemListContainer QScrollBar::handle:vertical:hover, KDirOperator QScrollBar::handle:vertical:hover { background: palette(link); }
+DolphinView KItemListContainer QScrollBar::add-line:vertical, DolphinView KItemListContainer QScrollBar::sub-line:vertical,
+KDirOperator QScrollBar::add-line:vertical, KDirOperator QScrollBar::sub-line:vertical {height: 0;}
+DolphinView KItemListContainer QScrollBar::add-page:vertical, DolphinView KItemListContainer QScrollBar::sub-page:vertical,
+KDirOperator QScrollBar::add-page:vertical, KDirOperator QScrollBar::sub-page:vertical {background: transparent;}
+DolphinViewContainer, DolphinTabWidget::pane { background: palette(window); border: none; }
+KFileWidget QDockWidget { background: palette(window); }
+
+/* 精确匹配普通按钮，避免路径导航按钮继承对话框按钮的最小宽度。 */
+QDialog .QPushButton, KFileWidget .QPushButton {
+    background: palette(button);
+    color: palette(button-text);
+    border: 2px solid transparent;
+    border-radius: 19px;
+    min-width: 66px;
+    min-height: 24px;
+    padding: 5px 14px;
+}
+QDialog .QPushButton:default, KFileWidget .QPushButton:default {
+    background: palette(link);
+    color: palette(base);
+}
+QDialog .QPushButton:hover, KFileWidget .QPushButton:hover,
+QDialog .QPushButton:focus, KFileWidget .QPushButton:focus {
+    border-color: palette(link);
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+QDialog .QPushButton:default:focus, KFileWidget .QPushButton:default:focus {
+    border-color: palette(text);
+    background: palette(link);
+    color: palette(base);
+}
+QDialog .QPushButton:pressed, KFileWidget .QPushButton:pressed {
+    border-radius: 12px;
+    background: palette(link);
+    color: palette(base);
+}
+QDialog .QPushButton:disabled, KFileWidget .QPushButton:disabled {
+    color: palette(button-text);
+    background: palette(window);
+    border-color: transparent;
+}
+/* KIO 的组合框由样式插件绘制箭头和圆角，文本编辑区沿用原生布局。 */
+KFileWidget QComboBox QLineEdit { padding: 0; border: none; min-height: 22px; }
+
+
+QDialogButtonBox { padding: 4px 10px; }
+KFileWidget .QPushButton { qproperty-iconSize: 0px 0px; }
+DolphinStatusBar { border: none; background: palette(window); }
+
+/* 文件类型下拉菜单与文件夹操作。 */
+QComboBox QAbstractItemView {
+    background: palette(window);
+    border: none;
+    border-radius: 16px;
+    padding: 7px;
+    outline: none;
+}
+QComboBox QAbstractItemView::item { min-height: 32px; padding: 0px 13px; border: none; margin: 1px; border-radius: 11px; }
+QComboBox QAbstractItemView::item:selected { background: palette(highlight); color: palette(highlighted-text); }
+QMenu QToolButton, QMenu QPushButton { background: palette(button); border: none; border-radius: 10px; padding: 4px; }
+
+QComboBoxPrivateContainer { background: palette(window); border: none; border-radius: 16px; }
+QComboBox QAbstractItemView::item:hover { background: palette(highlight); color: palette(highlighted-text); }
+QMenu QToolButton:hover, QMenu QPushButton:hover { background: palette(highlight); }
+
+/* 为可选的 F7 目录树保留可展开空间。 */
+FoldersPanel { min-height: 188px; }
+FoldersPanel KItemListContainer {
+    background: palette(base);
+    margin: 2px 6px;
+    border: 5px solid palette(base);
+    border-radius: 17px;
+}
+FoldersPanel QScrollBar { border: none; background: transparent; margin: 0; }
+FoldersPanel QScrollBar:vertical { width: 8px; }
+FoldersPanel QScrollBar:horizontal { height: 8px; }
+FoldersPanel QScrollBar::handle { background: palette(button); border-radius: 4px; min-width: 14px; min-height: 14px; }
+FoldersPanel QScrollBar::add-line, FoldersPanel QScrollBar::sub-line { width: 0; height: 0; }

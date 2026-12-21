@@ -1,6 +1,6 @@
 # ---
 # Module: Dolphin
-# Description: Feature-rich dual-pane KDE file manager with Breeze 6 & Noctalia theme
+# Description: Dolphin 和 KDE 文件选择器共用 Breeze 与 DMS 配色
 # Scope: Home Manager
 # ---
 

@@ -64,7 +64,12 @@
   outputs = { self, nixpkgs, home-manager, antigravity-nix, niri, ... }@inputs:
     let
       system = "x86_64-linux";
+      projectShells = import ./home/dot/dev/project-shells.nix {
+        pkgs = import nixpkgs { inherit system; config.allowUnfree = true; };
+      };
     in {
+    devShells.x86_64-linux.flutter = projectShells.flutter;
+    devShells.x86_64-linux.kernel-vm = projectShells.kernel-vm;
 
     # [System - nrs]
     nixosConfigurations.warden = nixpkgs.lib.nixosSystem {

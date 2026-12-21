@@ -63,6 +63,10 @@
     # [Redstone Link]
     extraConfig = ''
       Include ${config.sops.templates."ssh-config".path}
+
+      # 仅在 Ghostty 下为 SSH 指定通用终端类型，兼容缺少专用 terminfo 的远端。
+      Match exec "test \"$TERM\" = xterm-ghostty"
+          SetEnv TERM=xterm-256color
     '';
   };
 

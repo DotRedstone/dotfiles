@@ -10,6 +10,7 @@ let
   dotfilesGhostty = "${config.home.homeDirectory}/.dotfiles/home/dot/ghostty";
 in {
   home.packages = [ pkgs.ghostty ];
+  xdg.configFile."ghostty/dialog.css".source = ./dialog.css;
 
   # [Configuration Link]
   # 指向仓库内的 config，便于试用期直接改参数而不必每次 switch

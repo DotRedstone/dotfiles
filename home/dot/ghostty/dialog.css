@@ -1,0 +1,14 @@
+/* Adwaita 会把浮层遮罩的 alpha 加倍。关闭按钮跟随当前色板的错误色。 */
+dialog.alert, window.dialog-window.alert {
+  --shade-color: rgba(0, 0, 0, 0.16);
+  --destructive-color: var(--error-color);
+}
+
+/* Adwaita 的短提示默认使用固定灰底，改用随壁纸更新的成对容器色。 */
+toast {
+  background: @warden_selection;
+  color: @warden_on_selection;
+}
+toast button {
+  color: inherit;
+}

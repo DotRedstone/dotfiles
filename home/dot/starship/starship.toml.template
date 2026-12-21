@@ -7,22 +7,35 @@ format = """${custom.user_host_noenv}${custom.user_host_env} 󰜥 $directory $gi
 # >>> NOCTALIA STARSHIP PALETTE >>>
 [palettes.noctalia]
 primary = "{{colors.primary.default.hex}}"
-secondary = "{{colors.secondary.default.hex}}"
-tertiary = "{{colors.tertiary.default.hex}}"
 error = "{{colors.error.default.hex}}"
+<* if {{ is_dark_mode }} *>
+primary_pill = "{{colors.primary.dark.hex}}"
+on_primary_pill = "{{colors.on_primary.dark.hex}}"
+secondary_pill = "{{colors.secondary.dark.hex}}"
+on_secondary_pill = "{{colors.on_secondary.dark.hex}}"
+tertiary_pill = "{{colors.tertiary.dark.hex}}"
+on_tertiary_pill = "{{colors.on_tertiary.dark.hex}}"
+<* else *>
+primary_pill = "{{colors.primary_container.light.hex}}"
+on_primary_pill = "{{colors.on_primary_container.light.hex}}"
+secondary_pill = "{{colors.surface_container_highest.light.hex}}"
+on_secondary_pill = "{{colors.on_surface.light.hex}}"
+tertiary_pill = "{{colors.tertiary_container.light.hex}}"
+on_tertiary_pill = "{{colors.on_tertiary_container.light.hex}}"
+<* endif *>
 # <<< NOCTALIA STARSHIP PALETTE <<<
 
 [custom.user_host_noenv]
 when = 'test -z "$VIRTUAL_ENV" && test -z "$DIRENV_DIR" && test ! -f package.json && test ! -f Cargo.toml && test ! -f go.mod'
 command = 'printf "dot•%s" "${VIRTME_KERNEL:-warden}"'
 shell = ["/run/current-system/sw/bin/sh"]
-format = "[](bold primary)[$output](bold bg:primary fg:235)[](bold primary)"
+format = "[](bold primary_pill)[$output](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill)"
 
 [custom.user_host_env]
 when = 'test -n "$VIRTUAL_ENV" || test -n "$DIRENV_DIR" || test -f package.json || test -f Cargo.toml || test -f go.mod'
 command = 'printf "dot•%s" "${VIRTME_KERNEL:-warden}"'
 shell = ["/run/current-system/sw/bin/sh"]
-format = "[](bold tertiary)[$output](bold bg:tertiary fg:235)[](bold tertiary)"
+format = "[](bold tertiary_pill)[$output](bold bg:tertiary_pill fg:on_tertiary_pill)[](bold tertiary_pill)"
 
 [username]
 disabled = true
@@ -31,43 +44,43 @@ disabled = true
 
 [cmd_duration]
 min_time = 0
-format = " [](bold tertiary)[󰪢 $duration](bold bg:tertiary fg:235)[](bold tertiary)"
+format = " [](bold tertiary_pill)[󰪢 $duration](bold bg:tertiary_pill fg:on_tertiary_pill)[](bold tertiary_pill)"
 disabled = false
 
 [direnv]
-format = "[](bold primary)[ ](bold bg:primary fg:235)[](bold primary) "
+format = "[](bold primary_pill)[ ](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
 style = "bold"
 disabled = false
 
 [custom.venv]
 when = 'test -n "$VIRTUAL_ENV"'
 command = 'basename "$VIRTUAL_ENV"'
-format = "[](bold primary)[󰌠 $output](bold bg:primary fg:235)[](bold primary) "
+format = "[](bold primary_pill)[󰌠 $output](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
 
 [nodejs]
-format = "[](bold primary)[󰎙 $version](bold bg:primary fg:235)[](bold primary) "
+format = "[](bold primary_pill)[󰎙 $version](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
 detect_files = ["package.json", ".node-version", ".nvmrc"]
 style = "bold"
 
 [rust]
-format = "[](bold primary)[󱘗 $version](bold bg:primary fg:235)[](bold primary) "
+format = "[](bold primary_pill)[󱘗 $version](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
 style = "bold"
 
 [golang]
-format = "[](bold primary)[󰟓 $version](bold bg:primary fg:235)[](bold primary) "
+format = "[](bold primary_pill)[󰟓 $version](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
 style = "bold"
 
 [c]
-format = "[](bold primary)[ $version](bold bg:primary fg:235)[](bold primary) "
+format = "[](bold primary_pill)[ $version](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
 style = "bold"
 
 [directory]
-style = "bold bg:secondary fg:235"
+style = "bold bg:secondary_pill fg:on_secondary_pill"
 truncation_length = 6
 truncation_symbol = " ••/"
 home_symbol = "  "
 read_only = "  "
-format = "[](bold secondary)[󰉋 $path]($style)[](bold secondary)"
+format = "[](bold secondary_pill)[󰉋 $path]($style)[](bold secondary_pill)"
 
 [directory.substitutions]
 "Desktop" = "  "
@@ -80,10 +93,10 @@ format = "[](bold secondary)[󰉋 $path]($style)[](bold secondary)"
 ".dotfiles" = "  "
 
 [git_branch]
-style = "bold bg:primary fg:235"
+style = "bold bg:primary_pill fg:on_primary_pill"
 symbol = "󰘬"
 truncation_length = 12
-format = "[](bold primary)[$symbol $branch$all_status]($style)[](bold primary)"
+format = "[](bold primary_pill)[$symbol $branch$all_status]($style)[](bold primary_pill)"
 
 [git_status]
 disabled = false

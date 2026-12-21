@@ -1,48 +1,34 @@
 # ---
 # Module: SSH Client
-# Description: Self-contained SSH module with Sops-encrypted hostnames
+# Description: SSH client using the shared SOPS host declarations
 # Scope: Home Manager
 # ---
 
-{ config, inputs, lib, pkgs, ... }: {
-  imports = [ inputs.sops-nix.homeManagerModules.sops ];
+{ config, lib, pkgs, ... }: {
+  sops.templates."ssh-config".content = ''
+    Host beacon
+      HostName ${config.sops.placeholder."vps/beacon"}
+      User dot
 
-  sops = {
-    age.keyFile = "${config.home.homeDirectory}/.config/sops/age/keys.txt";
-    defaultSopsFile = ../../../secrets.yaml;
+    Host conduit
+      HostName ${config.sops.placeholder."vps/conduit"}
+      User dot
 
-    secrets = {
-      "vps/beacon"   = {};
-      "vps/conduit"  = {};
-      "vps/hopper"   = {};
-      "vps/repeater" = {};
-    };
+    Host hopper
+      HostName ${config.sops.placeholder."vps/hopper"}
+      User dot
+      ServerAliveInterval 30
+      ServerAliveCountMax 5
+      ControlMaster auto
+      ControlPath ~/.ssh/sockets/%r@%h:%p
+      ControlPersist 1h
+      TCPKeepAlive yes
+      IPQoS throughput
 
-    templates."ssh-config".content = ''
-      Host beacon
-        HostName ${config.sops.placeholder."vps/beacon"}
-        User dot
-
-      Host conduit
-        HostName ${config.sops.placeholder."vps/conduit"}
-        User dot
-
-      Host hopper
-        HostName ${config.sops.placeholder."vps/hopper"}
-        User dot
-        ServerAliveInterval 30
-        ServerAliveCountMax 5
-        ControlMaster auto
-        ControlPath ~/.ssh/sockets/%r@%h:%p
-        ControlPersist 1h
-        TCPKeepAlive yes
-        IPQoS throughput
-
-      Host repeater
-        HostName ${config.sops.placeholder."vps/repeater"}
-        User dot
-    '';
-  };
+    Host repeater
+      HostName ${config.sops.placeholder."vps/repeater"}
+      User dot
+  '';
 
   programs.ssh = {
     enable = true;
@@ -60,10 +46,9 @@
       };
     };
 
-    # [Redstone Link]
+    # OpenSSH 优先采用先读到的值，主机专属配置应先于 Host *。
+    includes = [ config.sops.templates."ssh-config".path ];
     extraConfig = ''
-      Include ${config.sops.templates."ssh-config".path}
-
       # 仅在 Ghostty 下为 SSH 指定通用终端类型，兼容缺少专用 terminfo 的远端。
       Match exec "test \"$TERM\" = xterm-ghostty"
           SetEnv TERM=xterm-256color

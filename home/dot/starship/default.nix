@@ -1,10 +1,10 @@
 # ---
 # Module: Starship
-# Description: Minimalist shell prompt with Noctalia dynamic theme integration
+# Description: Minimalist shell prompt with DMS dynamic theme integration
 # Scope: Home Manager
 # ---
 
-{ config, lib, ... }: {
+{ ... }: {
 
   programs.starship = {
     enable = true;

@@ -3,7 +3,7 @@
 # Description: Run a locally controlled Mihomo core without a standalone proxy GUI
 # Scope: System
 # Notes:
-# - The controller is intentionally loopback-only for the Noctalia plugin.
+# - The controller is intentionally loopback-only for local clients.
 # - TUN remains configuration-owned; importing a profile does not change the default route.
 # ---
 
@@ -55,7 +55,7 @@ let
       trap cleanup EXIT
 
       ${pkgs.coreutils}/bin/install -m 0600 "$source_path" "$temporary_path"
-      ${pkgs.coreutils}/bin/printf '\n# Managed locally for Noctalia Mihomo Control.\nexternal-controller: 127.0.0.1:9090\n' >> "$temporary_path"
+      ${pkgs.coreutils}/bin/printf '\n# Managed locally for Mihomo.\nexternal-controller: 127.0.0.1:9090\n' >> "$temporary_path"
 
       backup_path=""
       if [ -f "${configPath}" ]; then
@@ -75,7 +75,7 @@ let
         exit 1
       fi
 
-      echo "Mihomo 配置已导入。Noctalia 控制器: http://127.0.0.1:9090"
+      echo "Mihomo 配置已导入。本机控制器: http://127.0.0.1:9090"
     '';
   };
 in

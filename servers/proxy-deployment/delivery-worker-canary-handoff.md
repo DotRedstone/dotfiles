@@ -71,7 +71,7 @@ Warden 以独立的临时 `proxy-v2-canary.service` 运行该配置；系统现�
 两份 provider 主动更新 API 均返回 204。临时切到各地 CF 组时，经
 `127.0.0.1:17890` 访问出口身份服务均匹配对应服务器，随后将模式恢复为
 `rule`。约五分钟后两份 provider 自行刷新，数量仍为 LA 6、SG 5。
-隔离进程不接管桌面默认路由，也不替换 Noctalia 的现有控制器。
+隔离进程不接管桌面默认路由，也不替换 本机 Mihomo 控制器。
 
 路由器把候选放在 `/root/proxy-v2-canary`，使用只读链接复用现有
 `/etc/openclash/GeoIP.dat`、`GeoSite.dat`，以 `clash_meta -t` 静态检查后

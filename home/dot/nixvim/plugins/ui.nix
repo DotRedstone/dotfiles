@@ -65,7 +65,7 @@
 
     smear-cursor = {
       enable = true;
-      # Settings are managed dynamically in colorscheme.nix to sync with Noctalia colors
+      # Settings are managed dynamically in colorscheme.nix to sync with DMS colors
     };
 
     notify.enable = true;

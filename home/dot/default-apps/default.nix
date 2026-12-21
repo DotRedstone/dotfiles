@@ -4,9 +4,9 @@
 # Scope: Home Manager
 # ---
 
-{ pkgs, lib, ... }: {
-  # [Session Variables]
-  home.sessionVariables = {
+{ pkgs, lib, ... }:
+let
+  defaults = {
     BROWSER = "zen";
     DEFAULT_BROWSER = "zen";
     FILEMANAGER = "dolphin";
@@ -14,15 +14,10 @@
     GTK_USE_PORTAL = "1";
     QT_USE_PORTAL = "1";
   };
-
-  systemd.user.sessionVariables = {
-    BROWSER = "zen";
-    DEFAULT_BROWSER = "zen";
-    FILEMANAGER = "dolphin";
-    TERMINAL = "ghostty";
-    GTK_USE_PORTAL = "1";
-    QT_USE_PORTAL = "1";
-  };
+in
+{
+  home.sessionVariables = defaults;
+  systemd.user.sessionVariables = defaults;
 
   # DMS 通过 TERMINAL 启动终端应用，其他桌面启动器可通过 XDG 选择同一终端。
   xdg.terminal-exec = {

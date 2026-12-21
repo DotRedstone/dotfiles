@@ -14,7 +14,7 @@
 
     # [Configuration]
     settings = {
-      manager = {
+      mgr = {
         show_hidden = true;
         sort_by = "natural";
         sort_sensitive = false;
@@ -32,20 +32,16 @@
     # [Keybindings]
     # Keep it minimal, matching Warden's ethos
     keymap = {
-      manager.prepend_keymap = [
+      mgr.prepend_keymap = [
         { on = [ "g" "d" ]; run = "cd ~/.dotfiles"; desc = "Go to dotfiles"; }
       ];
     };
   };
 
   # [Dependencies]
-  # Tools for image/archive/code previewing within yazi
+  # 文件识别和归档工具由 cli-tools 提供。
   home.packages = with pkgs; [
-    file
-    jq
     poppler      # PDF preview
-    unzip
-    p7zip        # 7z preview
     ffmpegthumbnailer # Video thumb
   ];
 }

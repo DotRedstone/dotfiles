@@ -10,7 +10,7 @@
     fd          # Modern find
     ripgrep     # Modern grep
     xh          # Modern curl
-    btop        # System monitor (Managed by Noctalia)
+    btop        # System monitor (Managed by DMS)
     
     # Aesthetics
     cbonsai
@@ -94,8 +94,7 @@
     enable = true;
   };
 
-  xdg.configFile."lazygit/config.yml".source =
-    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.cache/lazygit.yml";
+  # 直接覆盖 HM 的默认文件声明，保留 Matugen 写入的可写缓存。
   home.file."${config.xdg.configHome}/lazygit/config.yml" = {
     enable = lib.mkForce true;
     source = lib.mkForce (

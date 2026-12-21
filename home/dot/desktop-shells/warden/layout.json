@@ -332,7 +332,6 @@
       "shadowIntensity": 0,
       "shadowOpacity": 35,
       "shadowColorMode": "default",
-      "shadowCustomColor": "#000000",
       "dot": false,
       "attachToScreenEdge": false,
       "islandNotch": false,

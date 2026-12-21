@@ -20,6 +20,6 @@
 ## 特殊目录
 
 - `fcitx5/`：Rime 补丁按职责拆分；XWayland-safe 输入法主题保持矩形、不透明回退。
-- `noctalia/`：优先使用 MD3 token；不要提交 app-managed state 或生成缓存。
+- `desktop-shells/`：优先使用 MD3 token；不要提交 app-managed state 或生成缓存。
 - `zen-browser/`：性能、profile 和扩展的修复必须先做可逆 A/B 验证，不能凭感觉调整全局电源策略。
 - `nixvim/`：插件组放在 `nixvim/plugins/`；不要恢复已清理的单体 `plugins.nix`。

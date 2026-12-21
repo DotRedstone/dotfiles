@@ -13,9 +13,4 @@
     name = "Bibata-Modern-Classic";
     size = 24;
   };
-
-  home.sessionVariables = {
-    XCURSOR_THEME = "Bibata-Modern-Classic";
-    XCURSOR_SIZE = "24";
-  };
 }

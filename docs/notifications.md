@@ -1,7 +1,6 @@
 # 系统通知
 
-桌面应用通过 `org.freedesktop.Notifications.Notify` 发送通知。默认由 DMS 2
-显示；切换到 Clavis Shell 后，由当前外壳接管通知界面。外壳切换方式见
+桌面应用通过 `org.freedesktop.Notifications.Notify` 发送通知。由 DMS 2 显示，通知交互和图标回退见
 [桌面 Shell 说明](../home/dot/desktop-shells/README.md)。
 
 ## 链路流程

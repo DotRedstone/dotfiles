@@ -71,6 +71,11 @@
     devShells.x86_64-linux.flutter = projectShells.flutter;
     devShells.x86_64-linux.kernel-vm = projectShells.kernel-vm;
 
+    # 界面测试和日常安装使用相同的补丁与启动环境。
+    packages.${system}.warden-ui =
+      let pkgs = nixpkgs.legacyPackages.${system};
+      in (import ./home/dot/desktop-shells/dms-package.nix { inherit pkgs; inherit (pkgs) lib; }).dms-shell;
+
     # [System - nrs]
     nixosConfigurations.warden = nixpkgs.lib.nixosSystem {
       specialArgs = { inherit inputs; };

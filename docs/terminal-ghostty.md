@@ -63,5 +63,5 @@ Ghostty 是系统的默认终端。选择它替代 WezTerm 的主要原因是滚
 - **配置校验**: 改动后可用 `ghostty +validate-config` 验证，该命令会拒绝未知字段。
 
 相关链接：
-- [Noctalia 视觉系统](./noctalia.md)
+- [DMS 主题和布局](./dms.md)
 - [密钥管理](./secrets-sops.md)

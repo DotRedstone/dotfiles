@@ -7,7 +7,6 @@
 { pkgs, ... }: {
   home.packages = with pkgs; [
     tree-sitter
-    wl-clipboard
 
     # Formatters and linters used by conform.nvim / nvim-lint.
     alejandra
@@ -19,7 +18,6 @@
     shellcheck
     markdownlint-cli
     taplo
-    ruff
     black
     isort
     cmake-format

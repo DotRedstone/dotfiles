@@ -78,7 +78,7 @@ Vaultwarden、数据库、照片/附件和重要 RustFS bucket，值得采用。
 | `hopper` | 四类数据库导出、OpenList/Aria2、Navidrome、RustFS 元数据与对象、Hermes 工作区 | 数据库每日；对象与音乐按变更量每日或每周 |
 | `repeater` | Vaultwarden 数据库与附件、EasyTier、反代配置、Komari | Vaultwarden 每日；配置每日 |
 | `conduit` | SOPS/Git、Xray/订阅相关运行状态、SSH host key | 每周或配置变更后 |
-| `target` | 待盘点后决定 | 收编时确定 |
+| `target` | 已退役，历史快照见 [Hopper 备份说明](./hopper-restic.md) | 核对归档保留策略 |
 
 ## 任何方案都必须完成的验证
 

@@ -18,7 +18,7 @@
 
 - 改动应可回退，模块应小而职责单一。
 - 不为修复单个应用而损害整个桌面环境；优先采用应用局部的处理方式。
-- 保持当前桌面外壳与主题一致；DMS 2 为默认外壳，Noctalia 按需使用。
+- 桌面使用 DMS 2，旧外壳快捷键样本仅用于迁移和回归测试。
 
 ## 配置与独立项目的边界
 
@@ -125,7 +125,7 @@ nix flake check path:./servers
 - `modules/system/`：NixOS 系统模块。
 - `home/dot/`：Home Manager 用户模块。
 - `home/dot/fcitx5/`：Fcitx5、Rime 及输入法主题集成。
-- `home/dot/noctalia/`：Noctalia Shell 配置与用户模板。
+- `home/dot/desktop-shells/dms-templates.nix`：DMS 的 Matugen 用户模板。
 - `home/dot/wechat/`：微信软件包与通知桥接。
 - `scripts/`：手动诊断与辅助脚本。
 
@@ -135,14 +135,14 @@ nix flake check path:./servers
 
 - Fcitx5 和 Rime 配置按职责拆分；Rime 补丁位于 `home/dot/fcitx5/rime/patches/`。
 - 候选词按键只修改 `keybindings.nix`；CapsLock / Shift 行为只修改 `ascii-composer.nix`。
-- Lua 处理器只修改 Rime Lua 模块或 `lua-processors.nix`；主题只修改 `theme.nix`、自定义主题或 Noctalia 模板。
+- Lua 处理器只修改 Rime Lua 模块或 `lua-processors.nix`；主题只修改 `theme.nix`、自定义主题或 DMS 模板。
 - 微信 UOS 使用 XWayland / fcitx4 兼容路径，透明圆角候选框背景可能显示黑角。Inflex 同步主题提供适用于 XWayland 的矩形回退；不要在该类主题中重新加入透明圆角。
 
-## Noctalia 主题
+## DMS 主题
 
-- Noctalia 用户模板用于动态调色板同步；优先使用 Noctalia 颜色令牌，避免写死十六进制颜色。
+- DMS 用户模板用于动态调色板同步；优先使用 DMS 颜色令牌，避免写死十六进制颜色。
 - 使用 MD3 语义令牌：`surface`、`on_surface`、`surface_variant` / `outline`、`primary`、`on_primary`。
-- 不提交生成的缓存文件。Noctalia 需要在 `~/.local/share/fcitx5/themes` 下生成主题时，不要再次将该目录做成只读的 `symlinkJoin`。
+- 不提交生成的缓存文件。DMS 需要在 `~/.local/share/fcitx5/themes` 下生成主题时，不要再次将该目录做成只读的 `symlinkJoin`。
 
 ## 持久化与 Impermanence
 
@@ -175,7 +175,7 @@ docs(scope): ...
 chore(scope): ...
 ```
 
-推荐作用域：`fcitx5`、`rime`、`noctalia`、`wechat`、`qq`、`persistence`、`i18n`、`niri`、`theme`、`system`、`home`、`repo`。
+推荐作用域：`fcitx5`、`rime`、`dms`、`wechat`、`qq`、`persistence`、`i18n`、`niri`、`theme`、`system`、`home`、`repo`。
 
 - 一个提交只包含一种改动类型，不混合重构与行为改动。
 - 提交前说明验证命令及结果。

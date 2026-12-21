@@ -1,0 +1,105 @@
+"""Check Warden's Niri bindings and the evaluated Matugen config from stdin."""
+import json
+import re
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def bindings(path, inherited):
+    # 仅检查仓库中 binds 块的快捷键声明，完整语法由 Niri 处理。
+    seen = inherited.copy()
+    inside = False
+    for line_no, line in enumerate((ROOT / path).read_text().splitlines(), 1):
+        if line.strip() == "binds {":
+            inside = True
+        elif line == "}":
+            inside = False
+        elif inside and (match := re.match(r"\s*([\w+_-]+)\s+[^{}]*\{", line)):
+            key = match[1]
+            *mods, symbol = key.lower().split("+")
+            normalized = (frozenset("mod" if m == "super" else m for m in mods), symbol)
+            location = f"{path}:{line_no}"
+            if normalized in seen:
+                sys.exit(f"{location}: {key} 与 {seen[normalized]} 重复")
+            seen[normalized] = location
+    if seen == inherited:
+        sys.exit(f"{path}: 未找到快捷键，请检查 binds 块或更新解析规则")
+    return seen
+
+
+def check_templates(templates):
+    outputs = {}
+    if not templates:
+        sys.exit("Matugen 未加载用户模板")
+    # 兼容已有的输出路径。用户安装的社区模板单独报告，CI 不读取用户目录。
+    external = {"telegram_noctalia", "obs_noctalia", "zathura_noctalia",
+                "yazi_noctalia", "zen_browser_content"}
+    selected = {}
+    for name, template in templates.items():
+        output = Path(template["output_path"])
+        if output in outputs:
+            sys.exit(f"{name} 与 {outputs[output]} 同时写入 {output}")
+        outputs[output] = name
+        source = Path(template["input_path"])
+        if name in external:
+            print(f"{name}: 社区模板留给桌面验证")
+            continue
+        if ".dotfiles" in source.parts:
+            source = ROOT.joinpath(*source.parts[source.parts.index(".dotfiles") + 1:])
+        if not source.is_file() or not (source.resolve().is_relative_to(ROOT) or
+                                        source.resolve().is_relative_to("/nix/store")):
+            sys.exit(f"{name}: 模板未随仓库或 Nix 发布 {source}")
+        selected[name] = dict(template, input_path=str(source))
+    if not selected:
+        sys.exit("无可渲染的声明式模板")
+    templates = selected
+
+    # 只渲染，绝不运行用户配置的钩子或写入真实配置目录。
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        for mode in ("dark", "light"):
+            config = root / "config.toml"
+            lines = ["[config]"]
+            targets = {}
+            for i, (name, template) in enumerate(templates.items()):
+                target = root / f"{mode}-{i}"
+                # dank16 由 DMS 扩展，独立 Matugen 只用合成色验证模板语法和输出结构。
+                source = Path(template["input_path"])
+                text = source.read_text()
+                if "{{dank16" in text:
+                    text = re.sub(r"\{\{dank16(?:term)?\.color([0-9]|1[0-5])\.(?:dark|light|default)\.hex\}\}",
+                                  lambda m: f"#{int(m[1]) * 0x101010:06x}", text)
+                    source = root / f"input-{i}"
+                    source.write_text(text)
+                targets[name] = target
+                lines.extend([f"[templates.test_{i}]",
+                              "input_path = " + json.dumps(str(source)),
+                              "output_path = " + json.dumps(str(target))])
+            config.write_text("\n".join(lines) + "\n")
+            subprocess.run(["matugen", "-c", config, "-m", mode, "color", "hex", "#6750A4"],
+                           check=True, cwd=root)
+            for name, target in targets.items():
+                text = target.read_text()
+                if not text.strip() or "{{colors." in text or "<* if" in text:
+                    sys.exit(f"{mode} / {name}: 未完成渲染")
+                suffix = Path(templates[name]["output_path"]).suffix
+                if suffix == ".json":
+                    json.loads(text)
+                elif suffix == ".toml":
+                    tomllib.loads(text)
+                elif suffix == ".svg":
+                    ET.fromstring(text)
+    print(f"Matugen 深浅色渲染通过，共 {len(templates)} 个用户模板")
+
+
+if __name__ == "__main__":
+    common = bindings("home/dot/niri/config.kdl", {})
+    effective = bindings("home/dot/desktop-shells/dms-binds.kdl", common)
+    print(f"Niri + DMS 共 {len(effective)} 个快捷键")
+    check_templates(tomllib.load(sys.stdin.buffer)["templates"])

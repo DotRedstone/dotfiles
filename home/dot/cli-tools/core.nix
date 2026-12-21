@@ -20,8 +20,10 @@
     tree
     gnused
     fastfetch
+    evtest         # 输入设备诊断
 
     # [Disk & Partitioning]
+    udiskie        # 移动存储设备管理
     gptfdisk       # sgdisk (GPT 分区表)
     parted         # parted + partprobe
     btrfs-progs    # mkfs.btrfs / btrfs 子卷与快照

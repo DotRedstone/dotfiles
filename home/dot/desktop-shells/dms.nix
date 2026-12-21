@@ -20,16 +20,12 @@ let
     fi
     # 仅为新桌面提供初始布局，保留已有的个人布局和插件试用入口。
     layout="${homeDir}/.config/dms/config.d/90-warden-md3.json"
-    if [ ! -e "$layout" ] && [ ! -L "$layout" ] && [ ! -e "${homeDir}/.config/dms/settings.json" ]; then
+    if [ ! -e "$layout.disabled" ] && [ ! -L "$layout.disabled" ] && [ ! -e "$layout" ] && [ ! -L "$layout" ] && [ ! -e "${homeDir}/.config/dms/settings.json" ]; then
       ${pkgs.coreutils}/bin/install -Dm600 ${./warden/layout.json} "$layout"
     fi
-    mkdir -p "${homeDir}/.config/niri/dms"
-    touch "${homeDir}/.config/niri/dms/wpblur.kdl" "${homeDir}/.config/niri/dms/windowrules.kdl"
-    if [ ! -s "${homeDir}/.config/niri/dms/binds.kdl" ] || ! ${pkgs.gnugrep}/bin/grep -q 'spawn "dms"' "${homeDir}/.config/niri/dms/binds.kdl" 2>/dev/null; then
-      cat > "${homeDir}/.config/niri/dms/binds.kdl" << 'EOF'
-${lib.removeSuffix "\n" (builtins.readFile ./dms-binds.kdl)}
-EOF
-    fi
+    # 只替换缺失的绑定或确认未修改的旧模板，保留本机快捷键。
+    ${pkgs.bash}/bin/bash ${./switch-binds.sh} dms "${homeDir}/.config/niri/dms" \
+      ${./dms-binds.kdl} ${./clavis-binds.kdl}
   '';
 
   dmsTraySync = pkgs.writeShellScript "dms-tray-sync" ''
@@ -65,6 +61,9 @@ in
   fonts.fontconfig.enable = true;
   home.packages = [
     dms.dms-shell
+    (pkgs.writeShellScriptBin "warden-md3" ''
+      exec ${pkgs.python3}/bin/python3 ${./warden}/profile.py "$@"
+    '')
     pkgs.quickshell
     pkgs.udiskie
     pkgs.evtest

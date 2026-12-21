@@ -1,0 +1,239 @@
+--- a/src/ui/mru.rs
++++ b/src/ui/mru.rs
+@@ -65,9 +65,6 @@
+ /// Padding in the scope indication panel.
+ const PANEL_PADDING: i32 = 12;
+
+-/// Border size of the scope indication panel.
+-const PANEL_BORDER: i32 = 4;
+-
+ /// Backdrop color behind the previews.
+ const BACKDROP_COLOR: Color32F = Color32F::new(0., 0., 0., 0.8);
+
+@@ -198,6 +195,7 @@
+ /// Cached scope panel textures.
+ #[derive(Debug, Default)]
+ struct ScopePanel {
++    accent: Color,
+     scale: f64,
+     textures: Option<Option<[MruTexture; 3]>>,
+ }
+@@ -519,9 +517,9 @@
+             } else {
+                 config.highlight.active_color
+             };
+-            if !is_active {
+-                color *= 0.4;
+-            }
++            // 标题使用白色。将选中卡片压到深色调，避免窗口内容透入标题区。
++            let tone = if is_active { 0.38 } else { 0.22 };
++            color = Color::new_unpremul(color.r * tone, color.g * tone, color.b * tone, 1.);
+
+             let radius = CornerRadius::from(config.highlight.corner_radius as f32);
+
+@@ -539,7 +537,7 @@
+                 Rectangle::default(),
+                 radius,
+                 scale,
+-                0.5,
++                1.,
+             );
+             background.render(ctx.renderer, loc, &mut |elem| {
+                 push(WindowMruUiRenderElement::FocusRing(elem))
+@@ -1561,10 +1559,12 @@
+         let output_size = output_size(&self.output);
+         let scale = self.output.current_scale().fractional_scale();
+
+-        let panel_texture =
+-            self.scope_panel
+-                .borrow_mut()
+-                .get(ctx.as_gles().renderer, scale, self.wmru.scope);
++        let panel_texture = self.scope_panel.borrow_mut().get(
++            ctx.as_gles().renderer,
++            scale,
++            self.wmru.scope,
++            self.config.borrow().recent_windows.highlight.active_color,
++        );
+         if let Some(texture) = panel_texture {
+             let padding = round_logical_in_physical(scale, f64::from(PANEL_PADDING));
+
+@@ -1709,14 +1709,16 @@
+         renderer: &mut GlesRenderer,
+         scale: f64,
+         scope: MruScope,
++        accent: Color,
+     ) -> Option<MruTexture> {
+-        if self.scale != scale {
++        if self.scale != scale || self.accent != accent {
++            self.accent = accent;
+             self.textures = None;
+             self.scale = scale;
+         }
+
+         self.textures
+-            .get_or_insert_with(|| generate_scope_panels(renderer, scale).ok())
++            .get_or_insert_with(|| generate_scope_panels(renderer, scale, accent).ok())
+             .as_ref()
+             .map(|x| x[scope as usize].clone())
+     }
+@@ -1725,89 +1727,89 @@
+ fn generate_scope_panels(
+     renderer: &mut GlesRenderer,
+     scale: f64,
++    accent: Color,
+ ) -> anyhow::Result<[MruTexture; 3]> {
+-    fn make_panel_text(idx: usize) -> String {
+-        let span_unselected = "<span fgcolor='#999999'>";
+-        let span_end = "</span>";
+-        let span_shortcut = "<span face='mono' bgcolor='#2C2C2C' letter_spacing='5000'><b>";
+-        let span_shortcut_end = "</b></span>";
+-
+-        // Starts with a zero-width space to make letter_spacing work on the left.
+-        let mut buf =
+-            format!("\u{200B}{span_unselected}{span_shortcut}S{span_shortcut_end}cope:{span_end}");
+-
+-        for scope in SCOPE_CYCLE {
+-            buf.push_str("  ");
+-            if scope as usize != idx {
+-                buf.push_str(span_unselected);
+-            }
+-            let text = match scope {
+-                MruScope::All => format!("{span_shortcut}A{span_shortcut_end}ll"),
+-                MruScope::Output => format!("{span_shortcut}O{span_shortcut_end}utput"),
+-                MruScope::Workspace => format!("{span_shortcut}W{span_shortcut_end}orkspace"),
+-            };
+-            buf.push_str(&text);
+-            if scope as usize != idx {
+-                buf.push_str(span_end);
+-            }
+-        }
+-
+-        buf
+-    }
+-
+-    // Can't wait for array::try_map()
++    // 纹理按枚举下标缓存，显示次序则遵循 S 键的循环顺序。
+     Ok([
+-        render_panel(renderer, scale, &make_panel_text(0))?,
+-        render_panel(renderer, scale, &make_panel_text(1))?,
+-        render_panel(renderer, scale, &make_panel_text(2))?,
++        render_panel(renderer, scale, accent, MruScope::All)?,
++        render_panel(renderer, scale, accent, MruScope::Output)?,
++        render_panel(renderer, scale, accent, MruScope::Workspace)?,
+     ])
+ }
+
+-fn render_panel(renderer: &mut GlesRenderer, scale: f64, text: &str) -> anyhow::Result<MruTexture> {
++fn render_panel(
++    renderer: &mut GlesRenderer,
++    scale: f64,
++    accent: Color,
++    selected: MruScope,
++) -> anyhow::Result<MruTexture> {
+     let _span = tracy_client::span!("mru::render_panel");
+-
+-    let mut font = FontDescription::from_string(FONT);
++    let px = |v: i32| -> i32 { to_physical_precise_round(scale, v) };
++    let inset = px(5);
++    let gap = px(3);
++    let pad = px(18);
++    let mut font = FontDescription::from_string("sans Medium 14px");
+     font.set_absolute_size(to_physical_precise_round(scale, font.size()));
+
+-    let padding: i32 = to_physical_precise_round(scale, PANEL_PADDING);
+-    // Keep the border width even to avoid blurry edges.
+-    // Render to a dummy surface to determine the size.
+-    let surface = ImageSurface::create(cairo::Format::ARgb32, 0, 0)?;
+-    let cr = cairo::Context::new(&surface)?;
+-    let layout = pangocairo::functions::create_layout(&cr);
+-    layout.context().set_round_glyph_positions(false);
+-    layout.set_font_description(Some(&font));
+-    layout.set_markup(text);
+-    let (mut width, mut height) = layout.pixel_size();
+-
+-    width += padding * 2;
+-    height += padding * 2;
++    let scratch = ImageSurface::create(cairo::Format::ARgb32, 0, 0)?;
++    let context = cairo::Context::new(&scratch)?;
++    let labels = SCOPE_CYCLE.map(|scope| {
++        let layout = pangocairo::functions::create_layout(&context);
++        layout.context().set_round_glyph_positions(false);
++        layout.set_font_description(Some(&font));
++        layout.set_text(match scope {
++            MruScope::All => "全部  A",
++            MruScope::Workspace => "工作区  W",
++            MruScope::Output => "屏幕  O",
++        });
++        let (w, h) = layout.pixel_size();
++        (scope, layout, w + 2 * pad, h)
++    });
++    let width = labels.iter().map(|l| l.2).sum::<i32>() + 2 * (inset + gap);
++    let height = labels.iter().map(|l| l.3).max().unwrap() + 2 * (inset + px(9));
+
+     let surface = ImageSurface::create(cairo::Format::ARgb32, width, height)?;
+     let cr = cairo::Context::new(&surface)?;
+-    cr.set_source_rgb(0.1, 0.1, 0.1);
+-    cr.paint()?;
+-
+-    let padding = f64::from(padding);
+-
+-    cr.move_to(padding, padding);
+-
+-    let layout = pangocairo::functions::create_layout(&cr);
+-    layout.context().set_round_glyph_positions(false);
+-    layout.set_font_description(Some(&font));
+-    layout.set_markup(text);
+-
+-    cr.set_source_rgb(1., 1., 1.);
+-    pangocairo::functions::show_layout(&cr, &layout);
++    let pill = |x: i32, y: i32, w: i32, h: i32| {
++        use std::f64::consts::FRAC_PI_2 as q;
++        let r = f64::from(h) / 2.;
++        let cy = f64::from(y) + r;
++        cr.new_path();
++        cr.arc(f64::from(x + w) - r, cy, r, -q, q);
++        cr.arc(f64::from(x) + r, cy, r, q, 3. * q);
++        cr.close_path();
++        cr.fill()
++    };
+
+-    cr.move_to(0., 0.);
+-    cr.line_to(width.into(), 0.);
+-    cr.line_to(width.into(), height.into());
+-    cr.line_to(0., height.into());
+-    cr.line_to(0., 0.);
+-    cr.set_source_rgb(0.5, 0.5, 0.5);
+-    cr.set_line_width((f64::from(PANEL_BORDER) / 2. * scale).round() * 2.);
+-    cr.stroke()?;
++    // Matugen 的浅色主色搭配深底，深色主色搭配浅底。
++    let [r, g, b] = [accent.r, accent.g, accent.b].map(f64::from);
++    let [lr, lg, lb] = [r, g, b].map(|v| {
++        if v <= 0.04045 {
++            v / 12.92
++        } else {
++            ((v + 0.055) / 1.055).powf(2.4)
++        }
++    });
++    let dark = 0.2126 * lr + 0.7152 * lg + 0.0722 * lb > 0.179;
++    let base = if dark { 0.045 } else { 0.91 };
++    cr.set_source_rgb(base + r * 0.15, base + g * 0.15, base + b * 0.15);
++    pill(0, 0, width, height)?;
++    let mut x = inset;
++    for (scope, layout, w, h) in labels {
++        if scope == selected {
++            cr.set_source_rgb(r, g, b);
++            pill(x, inset, w, height - 2 * inset)?;
++        }
++        let ink = if (scope == selected) == dark {
++            0.0
++        } else {
++            1.0
++        };
++        cr.set_source_rgb(ink, ink, ink);
++        cr.move_to(f64::from(x + pad), f64::from((height - h) / 2));
++        pangocairo::functions::show_layout(&cr, &layout);
++        x += w + gap;
++    }
+
+     drop(cr);
+     let data = surface.take_data().unwrap();

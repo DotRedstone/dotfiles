@@ -13,9 +13,10 @@
   programs.niri = {
     enable = true;
     useNautilus = false;
-    # Upstream niri now ships the SHM (memfd) screencasting fallback and uses
-    # libdisplay-info 0.3 directly, so the previous local patch/override is gone.
-    package = inputs.niri.packages.${pkgs.stdenv.hostPlatform.system}.niri;
+    # Alt+Tab 的范围提示由合成器直接绘制，KDL 只提供高亮与预览几何参数。
+    package = inputs.niri.packages.${pkgs.stdenv.hostPlatform.system}.niri.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./niri-mru.patch ./niri-surface-colors.patch ];
+    });
   };
 
   services.displayManager.defaultSession = "niri";

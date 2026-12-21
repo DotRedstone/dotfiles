@@ -1,0 +1,215 @@
+--- a/niri-config/src/window_rule.rs
++++ b/niri-config/src/window_rule.rs
+@@ -9,6 +9,14 @@
+ use crate::utils::{MergeWith, RegexEq};
+ use crate::FloatOrInt;
+
++#[derive(knuffel::Decode, Debug, Clone, Copy, PartialEq)]
++pub struct SurfaceColor {
++    #[knuffel(argument, str)]
++    pub source: crate::Color,
++    #[knuffel(argument, str)]
++    pub target: crate::Color,
++}
++
+ #[derive(knuffel::Decode, Debug, Default, Clone, PartialEq)]
+ pub struct WindowRule {
+     #[knuffel(children(name = "match"))]
+@@ -66,6 +74,8 @@
+     pub geometry_corner_radius: Option<CornerRadius>,
+     #[knuffel(child, unwrap(argument))]
+     pub clip_to_geometry: Option<bool>,
++    #[knuffel(children(name = "surface-color"))]
++    pub surface_colors: Vec<SurfaceColor>,
+     #[knuffel(child, unwrap(argument))]
+     pub baba_is_float: Option<bool>,
+     #[knuffel(child)]
+--- a/niri-config/src/lib.rs
++++ b/niri-config/src/lib.rs
+@@ -2384,6 +2384,7 @@
+                     opacity: None,
+                     geometry_corner_radius: None,
+                     clip_to_geometry: None,
++                    surface_colors: vec![],
+                     baba_is_float: None,
+                     block_out_from: None,
+                     variable_refresh_rate: Some(
+--- a/src/window/mod.rs
++++ b/src/window/mod.rs
+@@ -110,6 +110,7 @@
+
+     /// Whether to clip this window to its geometry, including the corner radius.
+     pub clip_to_geometry: Option<bool>,
++    pub surface_colors: Vec<niri_config::window_rule::SurfaceColor>,
+
+     /// Whether to bob this window up and down.
+     pub baba_is_float: Option<bool>,
+@@ -307,6 +308,9 @@
+                 if let Some(x) = rule.clip_to_geometry {
+                     resolved.clip_to_geometry = Some(x);
+                 }
++                if !rule.surface_colors.is_empty() {
++                    resolved.surface_colors.clone_from(&rule.surface_colors);
++                }
+                 if let Some(x) = rule.baba_is_float {
+                     resolved.baba_is_float = Some(x);
+                 }
+--- a/src/layout/tile.rs
++++ b/src/layout/tile.rs
+@@ -1214,6 +1214,11 @@
+             let radius = radius.fit_to(window_size.w as f32, window_size.h as f32);
+
+             let clip_shader = ClippedSurfaceRenderElement::shader(ctx.renderer).cloned();
++            let color_shader = if rules.surface_colors.is_empty() {
++                None
++            } else {
++                ClippedSurfaceRenderElement::color_shader(ctx.renderer).cloned()
++            };
+             let clip = |elem| match elem {
+                 LayoutElementRenderElement::Wayland(elem) => {
+                     // If we should clip to geometry, render a clipped window.
+@@ -1227,6 +1232,7 @@
+                                     shader.clone(),
+                                     radius,
+                                 )
++                                .with_surface_colors(&rules.surface_colors, color_shader.as_ref())
+                                 .into();
+                             }
+                         }
+--- a/src/render_helpers/clipped_surface.rs
++++ b/src/render_helpers/clipped_surface.rs
+@@ -18,6 +18,7 @@
+ #[derive(Debug)]
+ pub struct ClippedSurfaceRenderElement<R: NiriRenderer> {
+     inner: WaylandSurfaceRenderElement<R>,
++    surface_colors: Vec<niri_config::window_rule::SurfaceColor>,
+     program: GlesTexProgram,
+     corner_radius: CornerRadius,
+     geometry: Rectangle<f64, Logical>,
+@@ -40,11 +41,28 @@
+     ) -> Self {
+         Self {
+             inner: elem,
++            surface_colors: Vec::new(),
+             program,
+             corner_radius,
+             geometry,
+             scale: scale.x as f32,
+         }
++    }
++
++    pub fn color_shader(renderer: &mut R) -> Option<&GlesTexProgram> {
++        Shaders::get(renderer).surface_colors.as_ref()
++    }
++
++    pub fn with_surface_colors(
++        mut self,
++        colors: &[niri_config::window_rule::SurfaceColor],
++        program: Option<&GlesTexProgram>,
++    ) -> Self {
++        if let Some(program) = program {
++            self.program = program.clone();
++            self.surface_colors.extend_from_slice(colors);
++        }
++        self
+     }
+
+     fn compute_uniforms(&self) -> Vec<Uniform<'static>> {
+@@ -91,12 +109,27 @@
+
+         let geo_size = (self.geometry.size.w as f32, self.geometry.size.h as f32);
+
+-        vec![
++        let mut uniforms = vec![
+             Uniform::new("niri_scale", self.scale),
+             Uniform::new("geo_size", geo_size),
+             Uniform::new("corner_radius", <[f32; 4]>::from(self.corner_radius)),
+             mat3_uniform("input_to_geo", input_to_geo),
+-        ]
++        ];
++        if !self.surface_colors.is_empty() {
++            // 未使用的槽位必须清空，防止复用程序时沿用另一窗口的颜色。
++            for (idx, name) in ["map0", "map1", "map2", "map3", "map4", "map5"].iter().enumerate() {
++                let pair = self.surface_colors.get(idx).map_or([-1.0_f32; 4], |pair| {
++                    let pack = |c: niri_config::Color| {
++                        [(c.r * 255.).round() * 256. + (c.g * 255.).round(), (c.b * 255.).round()]
++                    };
++                    let [r, g] = pack(pair.source);
++                    let [u, v] = pack(pair.target);
++                    [r, g, u, v]
++                });
++                uniforms.push(Uniform::new(*name, pair));
++            }
++        }
++        uniforms
+     }
+
+     pub fn shader(renderer: &mut R) -> Option<&GlesTexProgram> {
+--- a/src/render_helpers/shaders/mod.rs
++++ b/src/render_helpers/shaders/mod.rs
+@@ -14,6 +14,7 @@
+     pub border: Option<ShaderProgram>,
+     pub shadow: Option<ShaderProgram>,
+     pub clipped_surface: Option<GlesTexProgram>,
++    pub surface_colors: Option<GlesTexProgram>,
+     pub postprocess_and_clip: Option<GlesTexProgram>,
+     pub resize: Option<ShaderProgram>,
+     pub gradient_fade: Option<GlesTexProgram>,
+@@ -104,6 +105,49 @@
+             })
+             .ok();
+
++        // 单独编译，未匹配窗口使用原裁切程序。失败时仍显示原色。
++        let surface_colors = renderer
++            .compile_custom_texture_shader(
++                concat!(
++                    include_str!("clipped_surface.frag"),
++                    include_str!("rounding_alpha.frag"),
++                    r#"
++uniform vec4 map0, map1, map2, map3, map4, map5;
++
++vec4 mapped(vec2 pair) {
++    return vec4(floor(pair.x / 256.0), mod(pair.x, 256.0), pair.y, 255.0) / 255.0;
++}
++
++vec4 postprocess(vec4 color) {
++    if (color.a < 0.999) return color;
++    vec3 p = floor(color.rgb * 255.0 + 0.5);
++    vec2 key = vec2(p.r * 256.0 + p.g, p.b);
++    if (key == map0.xy) return mapped(map0.zw);
++    if (key == map1.xy) return mapped(map1.zw);
++    if (key == map2.xy) return mapped(map2.zw);
++    if (key == map3.xy) return mapped(map3.zw);
++    if (key == map4.xy) return mapped(map4.zw);
++    if (key == map5.xy) return mapped(map5.zw);
++    return color;
++}
++"#,
++                ),
++                &[
++                    UniformName::new("niri_scale", UniformType::_1f),
++                    UniformName::new("geo_size", UniformType::_2f),
++                    UniformName::new("corner_radius", UniformType::_4f),
++                    UniformName::new("input_to_geo", UniformType::Matrix3x3),
++                    UniformName::new("map0", UniformType::_4f),
++                    UniformName::new("map1", UniformType::_4f),
++                    UniformName::new("map2", UniformType::_4f),
++                    UniformName::new("map3", UniformType::_4f),
++                    UniformName::new("map4", UniformType::_4f),
++                    UniformName::new("map5", UniformType::_4f),
++                ],
++            )
++            .map_err(|err| warn!("error compiling surface color shader: {err:?}"))
++            .ok();
++
+         let postprocess_and_clip = renderer
+             .compile_custom_texture_shader(
+                 concat!(
+@@ -152,6 +196,7 @@
+             border,
+             shadow,
+             clipped_surface,
++            surface_colors,
+             postprocess_and_clip,
+             resize,
+             gradient_fade,

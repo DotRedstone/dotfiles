@@ -121,15 +121,13 @@ let
     fi
 
     if [ "$locked" = "yes" ]; then
-      niri msg action power-on-monitors >/dev/null 2>&1 || noctalia msg dpms-on >/dev/null 2>&1 || true
+      niri msg action power-on-monitors >/dev/null 2>&1 || true
       exit 0
     fi
 
     niri msg action power-on-monitors >/dev/null 2>&1 || true
     if ${pkgs.systemd}/bin/systemctl --user is-active --quiet dms.service; then
       dms ipc call lock lock >/dev/null 2>&1 || true
-    elif ${pkgs.systemd}/bin/systemctl --user is-active --quiet clavis-shell.service; then
-      key ipc call lock open >/dev/null 2>&1 || true
     fi
     if [ -n "$session_id" ]; then
       ${pkgs.systemd}/bin/loginctl lock-session "$session_id" >/dev/null 2>&1 || ${pkgs.systemd}/bin/loginctl lock-sessions >/dev/null 2>&1 || true
@@ -137,7 +135,7 @@ let
       ${pkgs.systemd}/bin/loginctl lock-sessions >/dev/null 2>&1 || true
     fi
     ${pkgs.coreutils}/bin/sleep 0.8
-    niri msg action power-off-monitors >/dev/null 2>&1 || noctalia msg dpms-off >/dev/null 2>&1 || true
+    niri msg action power-off-monitors >/dev/null 2>&1 || true
   '';
 
 in

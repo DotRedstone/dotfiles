@@ -20,6 +20,22 @@ output "HDMI-A-1" {
     focus-at-startup
 }
 
+include "./noctalia.kdl"
+
+// [Alt+Tab]
+// 保留原生窗口切换和 Matugen 主色，快速轻按时跳过预览。
+recent-windows {
+    open-delay-ms 130
+    highlight {
+        padding 18
+        corner-radius 28
+    }
+    previews {
+        max-height 420
+        max-scale 0.48
+    }
+}
+
 // [Layout]
 layout {
     gaps 14
@@ -27,23 +43,82 @@ layout {
     center-focused-column "on-overflow"
     default-column-width { proportion 0.5; }
 
+    // 边框和焦点环共用 Matugen 主色，聚焦时合计 4 个逻辑像素。
+    border {
+        on
+        width 1
+    }
     focus-ring {
         width 3
-        active-color "#b4befe"
-        inactive-color "#313244"
+        inactive-color "transparent"
+    }
+    shadow {
+        on
+        softness 22
+        spread 1
+        offset x=0 y=5
+        color "#00000026"
     }
 }
 
-// [Blur Settings]
-blur {
-    passes 2
-    offset 2.5
+// [Motion]
+// 视口移动略有回弹。调整尺寸时使用临界阻尼，避免文本反复换行。
+animations {
+    workspace-switch {
+        spring damping-ratio=0.87 stiffness=545 epsilon=0.0001
+    }
+    horizontal-view-movement {
+        spring damping-ratio=0.9 stiffness=650 epsilon=0.0001
+    }
+    window-movement {
+        spring damping-ratio=0.86 stiffness=660 epsilon=0.0001
+    }
+    window-resize {
+        spring damping-ratio=1.0 stiffness=850 epsilon=0.0001
+    }
+    overview-open-close {
+        spring damping-ratio=0.82 stiffness=470 epsilon=0.0001
+    }
+    // 限制大窗口的位移。坐标换算保留窗口装饰与阴影，纹理之外不得延展边缘像素。
+    window-open {
+        spring damping-ratio=0.83 stiffness=620 epsilon=0.001
+        custom-shader r"
+            vec4 open_color(vec3 coords, vec3 size) {
+                float remaining = 1.0 - niri_progress;
+                float scale = 1.0 - min(0.08, 80.0 / max(size.x, size.y)) * remaining;
+                coords.y -= min(0.06, 18.0 / size.y) * remaining;
+                coords.xy = (coords.xy - 0.5) / scale + 0.5;
+                vec2 uv = (niri_geo_to_tex * coords).xy;
+                if (any(notEqual(clamp(uv, 0.0, 1.0), uv))) return vec4(0.0);
+                return texture2D(niri_tex, uv) * smoothstep(0.0, 0.78, niri_clamped_progress);
+            }
+        "
+    }
+    window-close {
+        duration-ms 145
+        curve "ease-out-quad"
+        custom-shader r"
+            vec4 close_color(vec3 coords, vec3 size) {
+                float t = niri_clamped_progress;
+                coords.y -= min(0.04, 12.0 / size.y) * t;
+                coords.xy = (coords.xy - 0.5) / (1.0 - min(0.05, 54.0 / max(size.x, size.y)) * t) + 0.5;
+                vec2 uv = (niri_geo_to_tex * coords).xy;
+                if (any(notEqual(clamp(uv, 0.0, 1.0), uv))) return vec4(0.0);
+                return texture2D(niri_tex, uv) * (1.0 - smoothstep(0.0, 1.0, t));
+            }
+        "
+    }
+}
+
+// 由 DMS 展示可搜索的快捷键面板。
+hotkey-overlay {
+    skip-at-startup
 }
 
 // [Keybindings]
 binds {
-    Mod+Slash hotkey-overlay-title="快捷键" {
-        show-hotkey-overlay;
+    Mod+Slash repeat=false hotkey-overlay-title="DMS 快捷键面板" {
+        spawn "dms" "ipc" "call" "keybinds" "toggle" "niri";
     }
 
     // Applications
@@ -185,10 +260,6 @@ binds {
         screenshot-window;
     }
 
-    Mod+Shift+P hotkey-overlay-title="区域截图标注" {
-        spawn "dms" "ipc" "call" "screenshotPlus" "capture";
-    }
-
     Mod+Shift+O hotkey-overlay-title="区域文字识别" {
         spawn "niri-ocr";
     }
@@ -246,12 +317,11 @@ input {
     focus-follows-mouse max-scroll-amount="0%"
 }
 
-include "./noctalia.kdl"
-
 // DMS Include Configs
 include "dms/binds.kdl"
 include "dms/wpblur.kdl"
 include "dms/windowrules.kdl"
+include "./warden-surface-colors.kdl" optional=true
 
 window-rule {
     match app-id="^java-awt-demo$"
@@ -304,12 +374,12 @@ window-rule {
 }
 
 window-rule {
-    match app-id=r#"^(zen(-beta)?|firefox|google-chrome)$"#
+    match app-id=r#"^(zen(-beta)?|google-chrome)$"#
     default-column-width { proportion 0.5; }
 }
 
 window-rule {
-    match app-id=r#"^(zen(-beta)?|firefox|google-chrome)$"# title=r#"^(画中画|子母畫面|Picture-in-[Pp]icture)$"#
+    match app-id=r#"^(zen(-beta)?|google-chrome)$"# title=r#"^(画中画|子母畫面|Picture-in-[Pp]icture)$"#
     open-floating true
     default-floating-position x=32 y=32 relative-to="bottom-right"
     opacity 1.0
@@ -319,26 +389,6 @@ window-rule {
     geometry-corner-radius 20
     clip-to-geometry true
     draw-border-with-background false
-    opacity 0.80
-
-    background-effect {
-        blur true
-        xray true
-        noise 0.01
-        saturation 1.1
-    }
-}
-
-// [Layer Rules]
-layer-rule {
-    match namespace="^noctalia-panel$"
-
-    background-effect {
-        blur true
-        xray true
-        noise 0.01
-        saturation 1.1
-    }
 }
 
 // [Switch Events]

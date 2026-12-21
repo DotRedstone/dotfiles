@@ -30,8 +30,7 @@ FORCE_RESTART = os.environ.get("CHROME_THEME_RESTART") == "1"
 
 
 def profile_in_use(prefs_path):
-    # 只关心写入目标 profile 是否在用：DSH 桌面同样是 chrome 进程，但它跑在
-    # 独立的 --user-data-dir 下，用全局 pgrep 判断会一直命中而永远跳过。
+    # 仅检查目标 profile，避免其他 Chrome 实例影响主题同步。
     profile_root = os.path.dirname(os.path.dirname(prefs_path))
     return os.path.exists(os.path.join(profile_root, "SingletonLock"))
 

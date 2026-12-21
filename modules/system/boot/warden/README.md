@@ -1,0 +1,29 @@
+# Warden Live 启动界面
+
+[系统模块](live.nix) 只在 Warden 启用。设计沿用 Warden Live 的世代选择稿和 [SDDM 山湖素材](../../desktop/warden-live/README.md#素材来源)。时钟使用 UTC 硬件时间和固定 UTC+8 偏移，上海时间 05、08、17、20 时切换晨、昼、暮、夜。若改用本地硬件时钟或更换时区，需同步调整 [固件时间](menu.c) 和 [initrd 时段](phase.sh)。启动前使用四套静态色板。
+
+世代菜单用独立计时器控制四秒超时，方向键取消倒计时并在约 200 毫秒内过渡高亮。动画仅重绘变化行，回车和 Esc 无需等待。Plymouth 在前 28 次刷新中淡入花形与旋转的雪花，随后轻微浮动并平滑推进进度。输入提示会立即结束入场动画。
+
+## 安装与试启动
+
+以下命令用于完整安装，`nixos-rebuild boot` 会切换默认系统世代，只有固件入口为单次生效。安装会按原来的五个世代限制更新 systemd-boot，并把独立菜单和约 30 MiB 的图形数据写到 ESP 的 `EFI/warden/`。新程序为未签名 x86-64 EFI 应用。启用 Secure Boot 时不要试启动。
+
+```sh
+nix build --no-write-lock-file --out-link result-warden .#nixosConfigurations.warden.config.system.build.toplevel
+sudo nixos-rebuild boot --store-path "$(readlink -f result-warden)"
+sudo ./result-warden/sw/bin/warden-boot trial
+```
+
+`trial` 仅为下一次开机设置 BootNext，已有一次性请求时停止。菜单等待四秒，方向键选择并取消倒计时，回车通过 [LoaderEntryOneShot](https://systemd.io/BOOT_LOADER_INTERFACE/) 交给同一 ESP 上的原版 systemd-boot，保留其一秒菜单。Esc 让原版菜单显示十秒。固件中选择 Linux Boot Manager 可直接使用原版。已有 systemd-boot 选项覆盖、世代文件缺失、默认项变化或图形界面不可用时跳过 Warden 菜单。
+
+试启动成功后可运行 `sudo warden-boot status` 检查 BootCurrent。只有本次从 Warden 启动时才可用 `sudo warden-boot default` 把入口放到首位。用 `sudo warden-boot restore` 取消 Warden 的一次性请求并将其移出启动顺序，保留其他固件入口的相对顺序。首次重启前从构建目录调用同名工具。
+
+## 独立试用镜像
+
+保持系统世代不变时，试用目录中的菜单头 `WRDN000T` 只将默认行和超时转给 `warden-trial.conf`。该条目复用当前默认世代的内核和参数，单独引用试用 initrd。安装前必须核对内核、默认条目及原版引导，先在临时 ESP 验证。其他行仍指向原有世代。普通安装器生成的 `WRDN0001` 不使用试用条目。BootNext 消耗后文件仍保留，切换系统世代前应先取消尚未使用的试启动。
+
+## 恢复与检查
+
+固件入口和 Plymouth 分别由 EFI 变量和 NixOS 世代控制。要同时恢复旧画面，可在原版菜单选安装前的系统世代。长期停用时先运行 `restore`，再移除 [启动模块](../default.nix) 中对 `./warden/live.nix` 的导入并重新构建。专属 ESP 目录不会自动删除。
+
+[安装脚本](install.py) 从实际的 NixOS Type 1 条目读取版本，时间来自系统世代链接。顶部版本显示默认系统信息。数据只存世代文件名和渲染后的图像。测试应使用临时 ESP 与一次性 OVMF 变量文件，核对默认启动、切换世代、Esc、缺失素材和四个时段。Plymouth 测试时让虚拟机内核与固件使用同一 RTC，避免 KVM 宿主时钟覆盖模拟时间。

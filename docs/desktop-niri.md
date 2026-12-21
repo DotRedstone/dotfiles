@@ -6,18 +6,57 @@ Niri 是 Warden 的窗口管理器。主配置位于
 
 ## 启动与桌面外壳
 
+登录界面使用 [Warden Live](../modules/system/desktop/warden-live/README.md)。SDDM 使用 X11 显示登录界面，选定的 Niri 会话仍使用 Wayland。
+
 Niri 的 `spawn-at-startup` 同步 D-Bus/systemd 环境并启动 `xembedsniproxy`。
-默认桌面外壳由用户级 `dms.service` 启动；`desktop-shell` 可在 DMS 2 与
-Clavis Shell 之间切换。Noctalia 保留为独立按需服务，不属于该切换器。
-外壳快捷键通过 `dms/binds.kdl` 动态切换；排查启动或快捷键时应同时检查
-Niri 主配置与该文件。
+用户级 `dms.service` 启动 DMS 2。外壳快捷键由 `dms/binds.kdl` 提供，
+排查时同时检查 Niri 主配置与该文件。沿用 `noctalia.kdl` 文件名的颜色片段由 Matugen 生成。
 
 ## 全局视觉规范
 
-- **圆角**: 窗口圆角半径 `20`。
-- **透明度**: 全局默认不透明度 `0.80`。
-- **特效**: 开启 `Blur`（2 passes）、`Xray` 及轻微 `Noise` 效果。
+- 窗口圆角半径为 20 个逻辑像素。裁切沿用 Niri 的抗锯齿处理，焦点环不填充窗口背面。
+- Niri 不再统一降低窗口和顶栏的不透明度，也不强制背景模糊。应用内透明度、DMS 弹窗和阴影由各自的主题控制。
+- 平铺和浮动窗口保留 1 个逻辑像素的边框。失焦时使用 Matugen 的 `on_surface` 色，不透明度为 20%。聚焦时边框与 3 个逻辑像素的焦点环共用主色，总宽度为 4 个逻辑像素。工作区、概览和窗口移动采用弹簧动效，调整尺寸采用临界阻尼。
+- 开窗从至少 92% 的尺寸上移淡入，关窗在 145 ms 内下移淡出。大窗口限制缩放距离，静止后不依赖动画着色器。恢复原生缩放时删除 `window-open` 和 `window-close` 中的 `custom-shader`。执行 `niri validate` 后热加载，并在日志中检查着色器是否编译成功。
 - **原则**: 禁止为了解决单个应用（如微信）的显示问题而降低全局视觉质量。
+
+## 快捷键面板
+
+`Mod+Slash` 与 `Mod+Shift+Slash` 共用 DMS 的 Niri 快捷键面板。可搜索、按分类浏览或按 Esc 关闭。Niri 启动时跳过内置提示。DMS 不可用时，可执行 `niri msg action show-hotkey-overlay` 打开原生提示。
+
+## Alt+Tab 窗口切换
+
+按住 Alt 并按 Tab 显示最近使用的窗口，Shift+Tab 反向切换，松开 Alt 确认，Esc 取消。
+顶部胶囊显示当前范围。按 S 循环切换，A、W、O 分别选择全部窗口、当前工作区和当前屏幕。
+
+- [主配置](../home/dot/niri/config.kdl) 的 `recent-windows` 控制预览大小、延迟和圆角，颜色沿用 Matugen 的高亮色。修改后执行 `niri validate` 并检查热加载结果。
+- [系统模块](../modules/system/desktop/niri.nix) 为固定版本的 Niri 应用 [绘制补丁](../modules/system/desktop/niri-mru.patch)，负责范围胶囊和选中窗口底色。更新后需进入新的 Niri 会话，使用 `niri msg version` 和实际界面核对。单独回退时从补丁列表移除 `niri-mru.patch`。
+
+## 窗口底色
+
+[窗口底色补丁](../modules/system/desktop/niri-surface-colors.patch)为裁切中的窗口增加
+`surface-color "原色" "目标色"` 规则，每个窗口最多使用六对颜色。未匹配窗口沿用原绘制流程。
+[QQ](../home/dot/qq/theme.nix) 与[微信](../home/dot/wechat/theme.nix)按各自的应用 ID
+声明原始 RGB 到颜色角色的映射。蓝色和绿色强调色不参与映射。
+微信浅色模式的引用按钮和输入框阴影共用背景灰阶，保留原色，避免渐变出现色带。空映射不生成窗口规则。
+QQ 深色主窗口的侧栏、聊天区共用底色，微信列表与部分气泡也会同步变化。
+客户端升级时分别核对登录页与主窗口的纯色区域，避免将主背景映射到较亮的输入区。
+图片、视频中与底色完全相同的不透明像素也可能变色。全屏和独立弹窗不保证着色。
+
+[主题模块](../home/dot/theme/surface-colors.nix)在图形会话启动和 DMS 色板变化时调用
+[配色脚本](../home/dot/theme/surface-colors.py)。脚本用运行中的 Niri 校验规则，
+再原子更新 `~/.config/niri/warden-surface-colors.kdl`。旧版只保留注释。
+首次启用需更新系统并进入新的 Niri 会话。检查监听和重新生成可执行以下命令。
+
+```bash
+systemctl --user status warden-surface-colors.path
+systemctl --user start warden-surface-colors.service
+niri validate
+```
+
+单独停用应用时，移除该应用的 `./theme.nix` 导入并重新应用 Home Manager。
+回退到无补丁的 Niri 之前，先在[主配置](../home/dot/niri/config.kdl)中注释
+`include "./warden-surface-colors.kdl" optional=true` 并执行 `niri validate`。
 
 ## 核心快捷键（Mod = Super/Win 键）
 
@@ -53,7 +92,7 @@ Niri 主配置与该文件。
 | --- | --- |
 | `Mod + Shift + W` | 使用 Niri 截取当前聚焦窗口。 |
 | `Mod + Shift + S` | 调用 DMS `screenshotPlus` 区域截图标注。 |
-| `Mod + Shift + P` | 外壳截图快捷键；默认 DMS 2，具体绑定以当前 `dms/binds.kdl` 为准。 |
+| `Mod + Shift + P` | 由 `dms/binds.kdl` 单独绑定，初始配置调用 `dms screenshot`。安装 DMS Screenshot 并添加顶栏组件后可改用 `dms ipc call widget toggle dmsScreenshot` 打开面板。 |
 | `Mod + Shift + A` | 选择当前画面的区域并复制到剪贴板，不冻结画面。 |
 | `Print` | 截取当前桌面并复制到剪贴板。多屏时包含整个桌面。 |
 | `Mod + Shift + O` | 选择区域，用本地 Tesseract 识别简体中文和英文，并将文字复制到剪贴板。取消选择不会改动剪贴板。 |
@@ -80,5 +119,4 @@ OCR 通过管道在本机处理截图，不写入 PNG 临时文件；当前快�
 | `Mod + 1..0` | 切换至工作区 1..10 |
 | `Mod + Alt + 1..0` | 将窗口移至工作区 1..10 |
 
-截图快捷键见下节。相关说明见 [桌面外壳](../home/dot/desktop-shells/README.md)、
-[Noctalia 视觉系统](./noctalia.md) 和 [输入法配置](./fcitx5-rime.md)。
+相关说明见 [桌面外壳](../home/dot/desktop-shells/README.md) 和 [输入法配置](./fcitx5-rime.md)。

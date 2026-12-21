@@ -4,6 +4,11 @@ WeChat UOS 在 Niri 下使用 XWayland，输入法候选框可能出现显示问
 不稳定。本仓库分别提供主题兼容方案与通知桥服务；桌面外壳的当前入口见
 [桌面 Shell 说明](../home/dot/desktop-shells/README.md)。
 
+## 窗口配色
+
+[微信主题模块](../home/dot/wechat/theme.nix)仅匹配 `wechat` 窗口。色板同步、验证和回退见
+[Niri 窗口底色](desktop-niri.md#窗口底色)。客户端升级后需复核底色和文字对比度。
+
 ## 输入法适配 (IME)
 
 微信运行在 XWayland 模式下并使用 fcitx4 兼容路径。

@@ -28,7 +28,7 @@
 Btrfs 顶层 `persist_snapshots/` 目录。清理时保留最近 10 份和最近 7 天内的所有快照。
 
 > [!CAUTION]
-> 修改 `persistence.nix` 之前务必执行 `nixos-rebuild dry-run`。
+> 修改 `modules/system/persistence/` 之前务必执行 `nixos-rebuild dry-run`。
 > 错误的持久化配置可能导致系统在引导阶段因为挂载失败而进入应急模式 (Emergency Mode)。
 
 - **恢复快照**: 在回滚 `@persist` 子卷前，请确保已备份最新的密钥。

@@ -8,7 +8,7 @@
 | 启用、编辑器别名与基础依赖 | `core.nix`、`packages.nix` |
 | 通用行为 | `options.nix`、`autocmds.nix`、`diagnostics.nix` |
 | 快捷键 | `keymaps.nix` |
-| 配色 | `colorscheme.nix`、`theme.nix`、`colors.lua.template` |
+| 配色 | `colorscheme.nix`、`colors.lua.template` |
 | 插件分类 | `plugins/default.nix` 与 `plugins/*.nix` |
 
 插件新增或调整要放进现有最贴近的分类；只有新类别确实独立时才新建一个

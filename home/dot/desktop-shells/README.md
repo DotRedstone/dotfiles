@@ -1,33 +1,145 @@
-# 桌面 Shell 模块与切换器
+# DMS 2 桌面外壳
 
-本目录打包并维护 **DMS 2 (`dux-shell`)** 与 **Clavis Shell (`StatIndet/quickshell`)**，并提供两者之间的实时切换。当前默认桌面外壳为 **DMS 2**。
+Warden 仅启动 DMS 2。[用户服务](./dms.nix)负责运行依赖、首次布局与[默认快捷键](./dms-binds.kdl)。
+[构建定义](./dms-package.nix)锁定 Dux Shell 与公共组件源码，[应用模板](./dms-templates.nix)生成 Matugen 配置。
+`dms-color-scheme.nix` 同步编辑器明暗主题，`dms-plugin-patches.nix` 维护 ScreenshotPlus 的 PNG 复制和手机互联图标补丁。
 
-| 范畴 | 位置 |
-| --- | --- |
-| 模块入口 | `default.nix` |
-| DMS 2 (Dux Shell) 打包与默认服务 | `dms.nix` |
-| DMS 深浅色向 Antigravity、VS Code 系编辑器的同步 | `dms-color-scheme.nix` |
-| Clavis Shell、`key-cli`、`qt6-m3shapes` 打包与按需服务 | `clavis.nix` |
-| 运行时外壳切换命令 (`desktop-shell`) | `switcher.nix` |
+## 主题来源
 
-## 隔离与安全边界
+DMS 从锁定的 Noctalia 源码读取取色模板。应用仍沿用已有的颜色文件路径。
+仓库中的 [用户模板](./user-templates.toml) 以及
+`~/.local/state/noctalia/community-templates/` 中的社区模板由 Matugen 使用。
+迁移时保留这些模板和 `~/.config/niri/noctalia.kdl`，无需启动 Noctalia 服务。
+新机器需单独提供社区模板并逐项检查 Matugen 输入路径。
 
-- 登录会话通过 `Install.WantedBy` 默认启动 `dms.service`。`clavis-shell.service` 为按需服务，避免多个外壳同时抢占通知服务（`org.freedesktop.Notifications`）或顶栏区域。
-- `noctalia.service` 已退出切换器管理范围，仅作为独立按需服务保留；其视觉系统（颜色令牌与用户模板）仍被各应用主题引用。
-- 切换命令 `desktop-shell` 会先停止其余外壳服务并清理残留 `quickshell` 进程，随后启动目标外壳并同步系统托盘（`StatusNotifierItem`）。
+[色板补丁](./warden/palette.patch) 将 [配色规则](./warden/palette.go) 接入 DMS 的 Matugen 生成器。
+动态 2025 方案在标准对比度下按壁纸前景色压低浅色面板亮度，选中块单独混入主色。
+默认终端色板的深色底使用 `surface_container_high`，浅色底使用 `surface`。Ghostty 背景跟随 ANSI 0，
+ANSI 1 至 15 按 4.5∶1 的文字对比度目标校正。自选终端色板沿用上游算法。
+切换日夜后用 `ghostty +show-config` 核对背景、文字、选中态和 ANSI 色，再检查
+`~/.cache/dms/dms-colors.json` 的两套 `colors`。应用内固定色和网页内容需要单独检查。
 
-## 切换与验证
+## Warden 外观
 
-构建与生效：
+[构建定义](./dms-package.nix)将 Go 主程序与上游界面打包为基础层，所有 Warden 界面修改在第二层执行。
+[通知](./warden/notifications.patch)提供窗口匹配逻辑，[托盘](./warden/tray.patch)复用它。
+[启动器](./warden/launcher.patch)和[剪贴板](./dms-clipboard.patch)在公共控件和外观补丁前应用。
+补丁顺序以构建定义为准，升级时先核对首个失败的上下文，禁止反向应用。
+`ui/` 只保存新增组件，`common.patch` 调整公共控件与插件设置，`shell.patch` 调整顶栏、控制中心、启动器和通知等界面。
+`settings.py` 登记设置搜索入口和 Warden 专属文案。所有界面补丁都要求零模糊匹配。
+
+首次启动前若用户没有 DMS 设置或现有布局，服务从 [layout.json](./warden/layout.json) 初始化
+`~/.config/dms/config.d/90-warden-md3.json`。已有桌面由用户维护此文件，更新包不会替换它。
+布局只声明组件位置，社区插件另行安装。试用插件的布局和快捷键只在本机配置。
+
+回退时使用上一个 Home Manager generation 的 `activate`。若曾用 systemd 覆盖文件试用其他外壳，
+一并核对 `DropInPaths` 和实际进程的 QML 路径。布局单独备份，恢复前先比较后续变动。
+
+### 界面字体
+
+[系统默认字体](../../../modules/system/fonts.nix)与[用户字体规则](../theme/packages.nix)优先使用 Maple Mono NF，中文回退到 FZYJHK B。
+DMS 的新布局将正文、标题和等宽字体设为 Maple Mono NF。已有布局在字体设置中修改，或通过
+`dms ipc call settings set fontFamily "Maple Mono NF"` 设置正文，标题和等宽字体对应 `displayFontFamily` 和 `monoFontFamily`。
+用 `fc-match 'system-ui:charset=41'`、`fc-match 'system-ui:charset=4e2d'` 与 `dms ipc call settings get fontFamily` 分别核对英文、中文和外壳设置。
+Zen 的浏览器控件与默认西文字体跟随这一组合，网页仍可指定自己的字体。
+
+### MonetCraft 图标
+
+R4 的 `SHA256SUMS` 摘要和安装目录标识见下方。升级图标包时同步核对两者。
+在仓库根目录运行以下检查。临时 HOME 用于比对安装产物，不改当前版本。
 
 ```bash
-home-manager switch --flake path:.#dot@warden
+(
+  set -eu
+  src=/path/to/MonetCraft-C-R4
+  (cd "$src" && printf '%s  SHA256SUMS\n' 1544bbcd1000ef6e2c9c0eee478c6378c3a1108373c091cda43edcdd38d2520c |
+    sha256sum -c - && sha256sum --quiet -c SHA256SUMS)
+  tmp=$(mktemp -d)
+  trap 'rm -rf -- "$tmp"' EXIT
+  HOME="$tmp" XDG_CACHE_HOME="$tmp/.cache" python3 home/dot/desktop-shells/warden/install-monetcraft.py "$src"
+  test "$(readlink "$tmp/.local/share/warden-monetcraft/current")" = 4c1a6e078294177c
+)
 ```
 
-运行时切换：
+正式安装执行 `python3 home/dot/desktop-shells/warden/install-monetcraft.py /path/to/MonetCraft-C-R4`。
+脚本读取 `Fonts/` 的两份字体、码位表、DMS 名称表和桌面别名，以及 `icons.tsv` 和明暗两套 SVG 主题，写入
+`~/.local/share/warden-monetcraft/` 的版本目录并切换 `current` 链接。字体和品牌资源不随仓库分发。应用 SVG 使用原包配色角色，应用别名与 Material 符号分开解析。
+
+首次接入需构建并激活 Home Manager。安装器会强制刷新用户字体目录的缓存。
+手动切换 `current` 回退时运行 `fc-cache -f ~/.local/share/fonts`，避免继续使用旧码位表。
+图标包变化后，在已解锁的桌面重启 `dms.service` 并检查 Matugen 的运行结果。
+
+- R4 为 Camoufox、连点器、Qt5ct、Qt6ct、键盘布局测试器和 NixOS 手册使用独立图标名。
+  前两项由各自的桌面入口声明，其余由[主题模块](../theme/packages.nix)维护。未安装 R4 时由 hicolor 提供 Papirus 回退。
+  验证 KDE Connect 时分别核对主题的 `apps` 与 `devices` 两处同名图标，保留设备状态图标。
+- R3 增加移动网络和鼠标符号。Home Manager 激活时为插件管理器安装的 dankKDEConnect 3.0.1
+  应用[手机互联补丁](./warden/dankKDEConnect-3.0.1.patch)，区分 KDE Connect 与 Valent 的五档信号，并在媒体图标加载失败时显示音符。
+  升级插件或回退前，在 dotfiles 根目录执行
+  `git -C "$HOME/.config/dms/plugins/dankKDEConnect/.." apply --check -R --directory=DankKDEConnect "$PWD/home/dot/desktop-shells/warden/dankKDEConnect-3.0.1.patch"`，
+  确认通过后去掉 `--check` 再执行。相同版本下再次激活会重新应用补丁。
+- `kdeglobals-injector` 调用 [主题渲染脚本](../theme/monetcraft.py)，只替换 SVG 标明的颜色角色。
+  微信、QQ、Orca IDE、FuoEvolve 缺少应用 SVG 时，渲染器从本地实心字体生成对应图标，使用主色容器和配对前景色。
+  本地启动项分别使用 `Icon=orca-ide` 和 `Icon=fuoevolve`，避免绝对路径跳过主题。通用开发和文件管理器图标不映射到品牌。
+  Orca IDE 的 Wayland 窗口上报 `orca`。在 DMS 运行中应用的 `appIdSubstitutions` 添加精确规则 `orca` → `orca-ide`，避免 Dock 选中同名读屏软件图标。保留系统的 `orca` 图标。
+  应用字形优先匹配完整 ID，再尝试去掉文件扩展名。Telegram 的 `org.telegram.desktop` 和窗口类名 `TelegramDesktop` 共用 `mc_telegram`。
+  KDE 使用当前明暗变体，GTK 和 Qt 可通过 `~/.local/share/icons/MonetCraft-Warden` 访问同一套图标。
+  缺少本地资源时使用 Papirus。核对 `~/.config/kdeglobals` 中的 `[Icons]` 和 `gsettings get org.gnome.desktop.interface icon-theme`。
+- [Yazi 模板转换](../yazi/monetcraft.py) 在服务启动前处理社区模板。安装时校验可选的 `Fonts/yazi.tsv` 并将其纳入版本摘要。文件名和扩展名分别匹配，优先复用专属字形，再按原图标和 MIME 类型回退。未命中的规则保留原图，缺少码位表时跳过转换。
+  安装器在 `~/.local/share/fonts/` 链接实心字体。用 `ghostty +show-face --string="$(printf '\U001005b3')"` 检查字体回退，
+  重新打开 Yazi 检查目录和常用文件类型。
+
+[`monetcraft.patch`](./warden/monetcraft.patch) 提供图标适配，[`screen-lifecycle.patch`](./warden/screen-lifecycle.patch) 处理显示器移除时的顶栏与锁屏壁纸取样。[`surfaces.patch`](./warden/surfaces.patch) 调整通知层级、媒体状态、快捷键面板和桌面电源菜单，保留键盘焦点与紧急通知提示。上述补丁只修改 QML，复用已有 DMS 程序。
+公共符号和应用标志分表查找，未命中时保留原渲染路径。Chromium 托盘 ID 可能重复，产品名未命中时通过菜单中的「退出 QQ」动作识别 QQ。托盘报告 `NeedsAttention` 时使用应用提供的图标。在 Niri 下左击 QQ 或 Steam 时优先聚焦最近的同应用窗口。QQ 用菜单动作区分同名 Chromium 托盘，Steam 无窗口时调用 `steam://open/main`。验证时分别检查普通托盘和溢出菜单，右键仍打开原菜单。
+Blueman 托盘按 `blueman-tray`、`blueman-active` 和 `blueman-disabled` 选择蓝牙、已连接和已关闭字形，同时识别 symbolic 变体。未知状态保留原图。
+[通知图标补丁](./warden/notification-icons.patch) 保留显式图标、应用别名和可解析的主题图标，再查找 Material 名称和应用标识。无法识别的通知使用铃铛。升级后在独立会话用 `dms notify 'Screenshot+' 'Demo' --app 'Screenshot+' --icon screenshot_region` 验证横幅、分组和历史卡片。
+更新时检查横竖工作区、托盘及其溢出菜单、启动器、输入法和通知，并核对变色后的前景对比度。
+
+## 应用图标与启动器
+
+托盘、工作区和启动器优先使用已映射的 MonetCraft 字形，缺失时沿用图标主题及应用原图。保留 DMS 自带的托盘着色选项。启动器分类选择实心样式，其他筛选控件仍保留描边。
+
+检查运行时的 `systemctl --user show dms -p ExecStart -p DropInPaths`。若另有外壳覆盖文件，确认实际使用的 QML 也包含上述变更。
+
+## 应用配色
+
+- [Orca IDE](../harness/orca.nix) 使用纯数据主题。Matugen 生成 `~/.local/share/warden-orca`，首次生成后执行 `orca-ide plugin validate ~/.local/share/warden-orca` 和 `orca-ide plugin dev load ~/.local/share/warden-orca`。在 Orca 的外观设置中选「系统」，分别指定 Warden MD3E Light 和 Warden MD3E Dark。使用开发目录保留主题文件的更新能力。若客户端未检测到变动，执行 `orca-ide plugin dev reload ~/.local/share/warden-orca`。回退时选回原主题，再执行 `orca-ide plugin dev unload ~/.local/share/warden-orca`。
+
+- [公共控件样式](../theme/controls/) 由 GTK 3、GTK 4 和 Qt Widgets 分别加载。GTK 在 Matugen 模板末尾追加搜索框、对话框按钮和弹出菜单样式，保留个人 `gtk.css`。入口需导入同目录的 `noctalia.css`。Qt 通过 qt5ct 和 qt6ct 的 `Interface/stylesheets` 使用动态调色板，覆盖菜单、对话框按钮及带清除按钮的对话框输入框。KDE 文件窗口继续用 WardenFiles。应用自绘控件可能不读取这些规则。
+- **GTK 3** 由 DMS 配合 Matugen 切换主题。浅色使用 `adw-gtk3`，深色使用 `adw-gtk3-dark`。执行 `hms` 后对照 `dms ipc call theme getMode` 与 `gsettings get org.gnome.desktop.interface gtk-theme`，避免浅色对话框沿用深色主题的白字。
+- [Codex Desktop](../codex/theme.nix) 通过 Matugen 生成两套原生主题。[同步脚本](../codex/sync-theme.py) 仅更新已有普通文件 `~/.codex/config.toml` 的 `desktop.appearanceLightChromeTheme` 和 `desktop.appearanceDarkChromeTheme`，将旧版默认界面字体 Inter 迁移到 Maple Mono NF，保留其他自选字体和明暗偏好。首次使用先运行一次客户端，让它创建 `[desktop]`。选择系统外观后，深浅模式使用各自色板。换壁纸后若窗口仍显示旧颜色，完全退出再打开。
+- [编辑器主题](./dms-color-scheme.nix) 使用 DMS 的语法和终端色。VS Code 和 Antigravity 编辑器需先安装并选用 `NoctaliaTheme`。同步只更新已有扩展目录，保留图标主题。Antigravity 主应用另用自身的深浅主题种子。
+- 验证时分别检查 Matugen 生成文件、应用实际选中的主题和运行中界面。单独验证时使用临时 HOME 和只含测试模板的配置，避免执行其他应用的钩子。
+
+## DMS 剪贴板
+
+`Mod+B` 调用 `dms ipc call clipboard toggle`，顶栏使用内置的 `clipboard`。两者复用 DMS 的历史记录和列表组件。
+`Mod+R` 保留给 Spotlight。剪贴板历史由 DMS 自行管理。
+
+已有配置需同步检查 `~/.config/niri/dms/binds.kdl` 和顶栏布局。切换时先停用其他剪贴板监听器和插件入口，
+再用 `dms cl config set --enable` 启用 DMS。用 `niri validate` 检查配置，实测打开、搜索、固定及退出后的焦点归还。
+
+升级 DMS 时检查短文本、长文本和图片混排滚动时的缩略图复用，
+以及明暗主题下的键盘选中、指针悬停和操作按钮。
+
+## 验证
+
+在仓库根目录执行 `home-manager build --flake .#dot@warden --no-write-lock-file`。
+仅重排补丁时，可在相同锁文件下用以下命令比较当前代和候选代的界面。若当前代另有改动，需单独构建整理前的基线。
 
 ```bash
-desktop-shell status    # 查看当前激活的外壳服务
-desktop-shell dms       # 切换到 DMS 2 (Dux Shell)
-desktop-shell clavis    # 切换到 Clavis Shell (StatIndet/quickshell)
+old=$(dirname "$(readlink -f "$HOME/.local/state/nix/profiles/home-manager/home-path/bin/dms")")/../share/quickshell/dms
+new=$(dirname "$(readlink -f result/home-path/bin/dms)")/../share/quickshell/dms
+diff -qr --exclude='*.orig' "$old" "$new"
 ```
+
+离屏回归使用 PySide6 Essentials 6.10.2 和包内的 `qmlcachegen`。在仓库根目录构建候选代后执行以下命令。
+
+```bash
+ui=$(dirname "$(dirname "$(readlink -f result/home-path/bin/dms)")")
+QT_SCALE_FACTOR=1 python3 scripts/test-warden-ui.py "$ui"
+QT_SCALE_FACTOR=1.5 python3 scripts/test-warden-ui.py "$ui"
+```
+
+测试用临时宿主加载新旧组件，检查插件窄屏布局、键盘、设置重读与保存次数。宿主模拟 Quickshell 文件读取接口，走未安装图标包时的回退路径。真实字体加载、Wayland 弹窗和多屏焦点需在桌面验证。
+
+应用后以 `systemctl --user status dms.service`、`niri validate` 和实际明暗主题切换验证。

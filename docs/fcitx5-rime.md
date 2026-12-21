@@ -1,6 +1,6 @@
 # 输入法配置 (Fcitx5 & Rime)
 
-输入法配置采用了高度原子化的模块设计，确保 Fcitx5 框架、Rime 引擎与 Noctalia 主题之间解耦。
+输入法配置采用了高度原子化的模块设计，确保 Fcitx5 框架、Rime 引擎与 DMS 主题之间解耦。
 
 ## 模块职责
 
@@ -11,7 +11,7 @@
 | `config/hotkeys.nix` | Fcitx5 触发键与切换键定义 |
 | `rime/schema.nix` | Rime 方案选择与分页设置 |
 | `rime/patches/` | Rime 原子化补丁集 (按键绑定、处理器、模式识别) |
-| `theme.nix` | 引入 Noctalia 动态生成的主题包 |
+| `theme.nix` | 设置 Classic UI 明暗主题和兼容回退 |
 
 ## Rime 行为补丁 (Patches)
 
@@ -25,19 +25,13 @@
   - `Shift`: 提交原始编码 (`commit_code`)。
 - **CapsLock 行为**: 在 Fcitx5 中设为 `None`，完全交由 Rime 处理中英文切换。
 
-## Noctalia Fcitx5 主题同步
+## 部署与输入中断
 
-Noctalia 提供两种主要的输入法主题系列，以应对不同的环境：
+Home Manager 比较 librime、方案数据、两个自定义 YAML 和 Lua 入口。输入未变且主要产物存在时，跳过部署与 Fcitx5 重启。变更这些输入后应先结束当前的组合输入，再执行 `hms`。外部词库不参与比较，修改后使用 Rime 的重新部署功能。
 
-1. **Mellow 系列 (Rounded)**: 圆角透明设计，推荐用于原生 Wayland 应用；不建议用于 WeChat/XWayland。
-2. **Inflex 系列 (Rectangular)**: 直角设计。**XWayland 应用安全方案**（如微信）。
+QQ 与 Codex 桌面入口使用原生 Wayland 输入通道。排查偶发字母直出时，区分 Shift 提交整串编码、窗口失焦和部分按键绕过输入法。可以用 `pgrep -x '.fcitx5-wrapped'` 核对切换前后的进程号，无需记录输入内容。
 
-### 微信输入法黑角问题
-WeChat UOS 在 XWayland/fcitx4 兼容模式下无法正确处理透明圆角背景。
-- **现象**: 候选框背景会出现黑色方块边缘。
-- **对策**: 若当前环境需要兼容 WeChat/XWayland，应使用 **Inflex** 系列直角主题作为全局安全方案；不要把透明圆角重新加回 XWayland-safe 主题。
-- **禁忌**: 严禁重新向 Inflex 主题中引入透明圆角背景。
+## 候选框主题
 
-相关链接：
-- [Noctalia 视觉系统](./noctalia.md)
-- [微信集成说明](./wechat.md)
+明暗切换、热重载及微信 XWayland 黑角处理见 [Fcitx5 与 DMS 主题同步](./fcitx5-noctalia.md)
+和[微信集成说明](./wechat.md)。

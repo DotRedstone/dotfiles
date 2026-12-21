@@ -38,14 +38,16 @@ FAILED=0
 # A. Forbidden persistence paths
 print_header "Checking Forbidden Persistence Paths"
 FORBIDDEN_PATHS=("\"/etc/shadow\"" "\"/etc/passwd\"" "\"/etc/group\"" "\"/etc/gshadow\"" "\"/var/log\"")
-PERSIST_FILES=(modules/system/persistence.nix modules/system/persistence/*.nix)
 
 FOUND_FORBIDDEN=0
 for path in "${FORBIDDEN_PATHS[@]}"; do
     # Use grep -l to just find files
-    if grep -r "$path" modules/system/persistence.nix modules/system/persistence/ 2>/dev/null; then
+    if grep -rFl --include='*.nix' -- "$path" modules/system/persistence/; then
         print_error "Forbidden path found: $path"
         FOUND_FORBIDDEN=1
+    elif [ "$?" -ne 1 ]; then
+        print_error "Cannot inspect persistence modules"
+        exit 1
     fi
 done
 

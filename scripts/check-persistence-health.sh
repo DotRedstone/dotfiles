@@ -74,10 +74,12 @@ else
 fi
 
 # 7. Check codebase for shadow persistence
-# Assuming the script is run from the root of the dotfiles repo
-FORBIDDEN="/etc/shadow|/etc/passwd|/etc/group|/etc/gshadow"
-if grep -rE "$FORBIDDEN" modules/system/persistence.nix 2>/dev/null | grep -v "^#"; then
-    log_err "Forbidden account database persistence found in modules/system/persistence.nix!"
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+if grep -rEl --include='*.nix' '"/etc/(shadow|passwd|group|gshadow)"' "$repo/modules/system/persistence/"; then
+    log_err "Forbidden account database persistence found in modules/system/persistence/!"
+    exit 1
+elif [ "$?" -ne 1 ]; then
+    log_err "Cannot inspect persistence modules"
     exit 1
 else
     log_ok "No forbidden account database persistence found in codebase"

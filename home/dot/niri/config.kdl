@@ -22,6 +22,10 @@ output "HDMI-A-1" {
 
 include "./noctalia.kdl"
 
+overview {
+    zoom 0.57
+}
+
 // [Alt+Tab]
 // 保留原生窗口切换和 Matugen 主色，快速轻按时跳过预览。
 recent-windows {

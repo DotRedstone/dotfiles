@@ -14,6 +14,19 @@ let
   niriTemplate = pkgs.runCommand "warden-niri.kdl" { } ''
     substitute ${noctaliaAssets}/templates/niri/niri.kdl "$out" \
       --replace-fail 'inactive-color "{{colors.surface.default.hex}}"' 'inactive-color "{{colors.on_surface.default.hex}}33"'
+    cat >> "$out" <<'EOF'
+
+    overview {
+        backdrop-color "{{colors.surface_container_highest.default.hex}}"
+        workspace-shadow {
+            on
+            softness 18
+            spread 0
+            offset x=0 y=4
+            color "{{colors.shadow.default.hex}}24"
+        }
+    }
+    EOF
   '';
 
   # 仅扩展 Matugen 生成的颜色文件，保留用户的 gtk.css 及其导入顺序。

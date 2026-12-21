@@ -20,6 +20,7 @@ Niri 的 `spawn-at-startup` 同步 D-Bus/systemd 环境并启动 `xembedsniproxy
 - 窗口圆角半径为 20 个逻辑像素。裁切沿用 Niri 的抗锯齿处理，焦点环不填充窗口背面。
 - Niri 不再统一降低窗口和顶栏的不透明度，也不强制背景模糊。应用内透明度、DMS 弹窗和阴影由各自的主题控制。
 - 平铺和浮动窗口保留 1 个逻辑像素的边框。失焦时使用 Matugen 的 `on_surface` 色，不透明度为 20%。聚焦时边框与 3 个逻辑像素的焦点环共用主色，总宽度为 4 个逻辑像素。工作区、概览和窗口移动采用弹簧动效，调整尺寸采用临界阻尼。
+- `Mod+Tab` 概览以 57% 的比例显示工作区。外圈使用 [Matugen 模板](../home/dot/desktop-shells/dms-templates.nix) 的 `surface_container_highest` 实色，阴影使用 14% 不透明度的 `shadow` 色，随壁纸和明暗模式更新。
 - 开窗从至少 92% 的尺寸上移淡入，关窗在 145 ms 内下移淡出。大窗口限制缩放距离，静止后不依赖动画着色器。恢复原生缩放时删除 `window-open` 和 `window-close` 中的 `custom-shader`。执行 `niri validate` 后热加载，并在日志中检查着色器是否编译成功。
 - **原则**: 禁止为了解决单个应用（如微信）的显示问题而降低全局视觉质量。
 

@@ -6,20 +6,41 @@
 
 { pkgs, ... }:
 
+let
+  # EDK2 CLANGPDB 专用上游 LLVM/LLD 工具链；刻意不加入全局 PATH，避免覆盖 Xcode clang 干扰 XNU 编译。
+  edk2Llvm = pkgs.symlinkJoin {
+    name = "edk2-llvm-toolchain";
+    paths = with pkgs.llvmPackages; [
+      clang-unwrapped
+      llvm
+      lld
+    ];
+  };
+in
 {
   home.packages = with pkgs; [
     python3
     uv
     nodejs
     go
-    rustc
-    cargo
+    rustup
     jdk21
-    llvmPackages.clang
     cmake
     ninja
     pkg-config
+
+    # 固件 / 内核 / IPSW / 着色器构建工具链
+    dtc
+    mtools
+    zstd
+    bison
+    glslang
+    ipsw
+    openssl
+    openssl.dev
   ];
+
+  home.file.".local/share/edk2-llvm".source = edk2Llvm;
 
   programs.direnv = {
     enable = true;

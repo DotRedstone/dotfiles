@@ -77,7 +77,6 @@ in
     if [ ! -f "$conf" ]; then
       printf '%s\n' \
         'Vertical Candidate List=False' \
-        'Theme=fcitx5-dynamic-rounded-dark' \
         'Font="FZYJHK B 14"' \
         'MenuFont="FZYJHK B 14"' \
         'TrayFont="FZYJHK B 11"' \
@@ -86,7 +85,17 @@ in
 
     # Ensure required keys exist and migrate to new font
     grep -q '^Vertical Candidate List=' "$conf" || printf '%s\n' 'Vertical Candidate List=False' >> "$conf"
-    grep -q '^Theme=' "$conf" || printf '%s\n' 'Theme=fcitx5-dynamic-rounded-dark' >> "$conf"
+    # 旧默认值把浅色槽也指向了深色。保留手动选用的其他主题和显式关闭的自动切换。
+    if grep -qx 'Theme=fcitx5-dynamic-rounded-dark' "$conf" &&
+       ! grep -qi '^UseDarkTheme=false$' "$conf" &&
+       { ! grep -q '^DarkTheme=' "$conf" || grep -qx 'DarkTheme=fcitx5-dynamic-rounded-dark' "$conf"; }; then
+      sed -i 's/^Theme=.*/Theme=fcitx5-dynamic-rounded-light/' "$conf"
+    fi
+    grep -q '^Theme=' "$conf" || printf '%s\n' 'Theme=fcitx5-dynamic-rounded-light' >> "$conf"
+    if grep -qx 'Theme=fcitx5-dynamic-rounded-light' "$conf"; then
+      grep -q '^DarkTheme=' "$conf" || printf '%s\n' 'DarkTheme=fcitx5-dynamic-rounded-dark' >> "$conf"
+      grep -q '^UseDarkTheme=' "$conf" || printf '%s\n' 'UseDarkTheme=True' >> "$conf"
+    fi
     
     if grep -q '^Font=' "$conf"; then
       sed -i 's/^Font=.*/Font="FZYJHK B 14"/' "$conf"
@@ -108,8 +117,7 @@ in
   '';
 
   home.file = {
-    # Keep generated theme directories as normal writable directories for
-    # Noctalia user templates.
+    # Matugen 需要可写的主题目录。
     ".local/share/fcitx5/themes/noctalia-mellow-sync/.hm-keep".text = "";
     ".local/share/fcitx5/themes/noctalia-mellow-dark-sync/.hm-keep".text = "";
     ".local/share/fcitx5/themes/noctalia-inflex-sync/.hm-keep".text = "";

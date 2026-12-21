@@ -11,6 +11,5 @@
     ./imv.nix
     ./upscayl.nix
     ./peaclock.nix
-    ./qcm.nix
   ];
 }

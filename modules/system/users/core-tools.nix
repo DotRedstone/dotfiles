@@ -9,6 +9,5 @@
   environment.systemPackages = with pkgs; [
     neovim git wget curl unzip 
     python3 # Critical for Noctalia scripts
-    kitty
   ];
 }

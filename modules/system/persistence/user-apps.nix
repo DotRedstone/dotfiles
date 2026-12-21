@@ -25,7 +25,6 @@
       ".config/netease-cloud-music"
       ".config/Qcm"
       ".local/share/Qcm"
-      ".config/obsidian"
       ".config/obs-studio"
       ".config/dconf"
       ".config/rustdesk"
@@ -37,9 +36,6 @@
       # [AI Agent]
       ".config/opencode"
       ".local/share/opencode"
-
-      # [Image Hosting]
-      ".config/piclist"
 
       # [Downloads]
       ".config/gopeed"

@@ -4,22 +4,17 @@
 # Scope: Home Manager
 # ---
 
-{ inputs, ... }: {
+{ ... }: {
   # [Imports]
   imports = [
-    # --- External Modules ---
-    inputs.noctalia.homeModules.default
-
     # --- Shell & Terminal ---
     ./fish
     ./starship
     ./zellij
     ./ghostty
-    # ./kitty (Optional/Disabled)
-    
+
     # --- Desktop & System UI ---
     ./niri
-    ./noctalia
     ./desktop-shells
     ./default-apps
     ./activitywatch
@@ -39,37 +34,31 @@
     ./secrets
 
     # --- Daily Applications ---
-    ./firefox
     ./chrome
     ./zen-browser
     ./camoufox
     ./wechat
     ./telegram
     ./qq
-    ./netease-music
     ./zathura
     ./office
-    ./obsidian
     ./obs
     ./multimedia
-    ./piclist
     ./rustdesk
     ./remmina
-    ./uu-remote
     ./codex
     ./univpn
     ./grok-bot
     ./kdeconnect
     ./downloads
 
-    # --- Development & Security ---
+    # --- Development ---
     ./nixvim
     ./vscode
     ./dev
     ./antigravity
     ./antigravity-tools
     ./harness
-    ./security
 
     # --- Game ---
     ./axolotl

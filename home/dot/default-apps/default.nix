@@ -10,6 +10,7 @@
     BROWSER = "zen";
     DEFAULT_BROWSER = "zen";
     FILEMANAGER = "dolphin";
+    TERMINAL = "ghostty";
     GTK_USE_PORTAL = "1";
     QT_USE_PORTAL = "1";
   };
@@ -18,8 +19,15 @@
     BROWSER = "zen";
     DEFAULT_BROWSER = "zen";
     FILEMANAGER = "dolphin";
+    TERMINAL = "ghostty";
     GTK_USE_PORTAL = "1";
     QT_USE_PORTAL = "1";
+  };
+
+  # DMS 通过 TERMINAL 启动终端应用，其他桌面启动器可通过 XDG 选择同一终端。
+  xdg.terminal-exec = {
+    enable = true;
+    settings.default = [ "com.mitchellh.ghostty.desktop" ];
   };
 
   # [Desktop Entries]

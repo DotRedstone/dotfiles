@@ -18,7 +18,15 @@
         quickfile.enabled = true;
         rename.enabled = true;
         scroll.enabled = true;
-        notifier = { enabled = true; timeout = 3000; style = "compact"; };
+        notifier = { enabled = true; timeout = 3000; style = "fancy"; };
+        styles = {
+          notification = {
+            border = [ "" "" "" "" "" "" "" "▎" ];
+          };
+          terminal = {
+            border = "rounded";
+          };
+        };
         statuscolumn = { enabled = true; folds.open = true; };
         words = { enabled = true; debounce = 200; };
         zen = {
@@ -36,10 +44,21 @@
       extensions.fzf-native.enable = true;
       settings.defaults = {
         layout_strategy = "horizontal";
-        layout_config.prompt_position = "top";
+        layout_config = {
+          prompt_position = "top";
+          width = 0.78;
+          height = 0.72;
+          horizontal = {
+            preview_width = 0.54;
+          };
+        };
         sorting_strategy = "ascending";
         winblend = 0;
         border = true;
+        borderchars = [ "─" "│" "─" "│" "╭" "╮" "╯" "╰" ];
+        prompt_prefix = "   ";
+        selection_caret = "  ";
+        entry_prefix = "   ";
       };
     };
 
@@ -100,11 +119,6 @@
     { mode = "n"; key = "<leader>z"; action = "<cmd>lua Snacks.zen()<cr>"; options.desc = "禅模式"; }
     { mode = "n"; key = "<leader>fF"; action = "<cmd>Telescope find_files<cr>"; options.desc = "Find files (Telescope)"; }
     { mode = "n"; key = "<leader>sG"; action = "<cmd>Telescope live_grep<cr>"; options.desc = "Grep (Telescope)"; }
-    { mode = "n"; key = "<leader>bp"; action = "<cmd>BufferLineTogglePin<cr>"; options.desc = "固定标签页"; }
-    { mode = "n"; key = "<leader>bP"; action = "<cmd>BufferLineGroupClose ungrouped<cr>"; options.desc = "关闭所有未固定标签"; }
-    { mode = "n"; key = "<leader>br"; action = "<cmd>BufferLineCloseRight<cr>"; options.desc = "关闭右侧所有标签"; }
-    { mode = "n"; key = "<leader>bl"; action = "<cmd>BufferLineCloseLeft<cr>"; options.desc = "关闭左侧所有标签"; }
-    { mode = "n"; key = "<leader>bo"; action = "<cmd>BufferLineCloseOthers<cr>"; options.desc = "关闭其他所有标签"; }
     { mode = [ "n" "t" ]; key = "<C-/>"; action = "<cmd>lua Snacks.terminal.toggle()<cr>"; options.desc = "切换终端"; }
     { mode = [ "n" "t" ]; key = "<C-_>"; action = "<cmd>lua Snacks.terminal.toggle()<cr>"; options.desc = "切换终端"; }
   ];

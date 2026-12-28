@@ -19,6 +19,12 @@
       settings = {
         preset = "modern";
         delay = 250;
+        win = {
+          border = "rounded";
+          padding = [ 1 2 ];
+          title = true;
+          title_pos = "center";
+        };
         spec = [
           { __unkeyed-1 = "<leader>b"; group = "󰓩 缓冲"; }
           { __unkeyed-1 = "<leader>c"; group = "󰅩 代码"; }

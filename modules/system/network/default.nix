@@ -9,7 +9,6 @@
     ./networkmanager.nix
     ./mihomo.nix
     ./mihomo-lifecycle.nix
-    ./clash-verge.nix
     ./firewall.nix
     ./easytier.nix
     ./kdeconnect.nix

@@ -4,10 +4,11 @@
 # Scope: System
 # ---
 
-{ ... }: {
+{ lib, ... }: {
   # [Firewall]
   # Trust TUN interfaces only when a Mihomo profile explicitly enables one.
   networking.firewall.trustedInterfaces = [ "mihomo" "Mihomo" "tun0" "Meta" ];
+  networking.firewall.checkReversePath = lib.mkDefault "loose";
 
   # [Subnet Trust]
   networking.firewall.extraCommands = ''

@@ -12,6 +12,43 @@
 | **重载输入法** | `fcitx5 -r -d` | - |
 | **重置桌面 Shell** | `systemctl --user restart dms.service` | - |
 
+## Warden 本机构建与桌面调度
+
+Fish 的 `nrs`、`nrb`、`hms` 通过 `warden-build` 在独立的用户 scope 中运行。
+在 Orca 终端中可用 `warden-build make -j4` 或 `warden-build nix build` 只调整本次任务。
+直接执行原命令可绕过客户端降权。用户服务管理器不可用时，包装器直接运行原命令。
+
+[用户调度配置](../home/dot/maintenance/scheduling.nix) 为客户端设置 CPUWeight 25，
+为 Niri 和 Fcitx5 设置 300，为 DMS 设置 150。
+[系统 Nix 配置](../modules/system/nix/settings.nix) 单独调整守护进程及其构建子进程。
+权重仅在同级控制组竞争 CPU 时分配相对份额，保留自动选核，不设置 CPU 配额或频率上限。
+可用 `systemctl --user show niri dms app-org.fcitx.Fcitx5@autostart.service -p Slice -p CPUWeight`
+和 `systemctl show nix-daemon -p Slice -p CPUWeight` 核对。
+
+## Warden 云盘写回
+
+`~/Cloud` 默认由 `rclone-drive-mount.service` 直挂 Google Drive。本机 OAuth 配置由 [SOPS](secrets-sops.md) 渲染，运行期副本位于用户运行目录。缓存单独保存在 `~/.cache/warden-drive`，存在待写回数据时不得清理。DMS 使用私有 Unix 套接字读取队列，容量由挂载点提供。
+
+```bash
+findmnt --mountpoint "$HOME/Cloud"
+systemctl --user status rclone-drive-mount rclone-drive-progress-notifier
+rclone rc --unix-socket "$XDG_RUNTIME_DIR/rclone-monitor/rc.sock" vfs/stats
+```
+
+切换前暂停写入，核对本机 `uploadsQueued`、`uploadsInProgress` 和 `erroredFiles` 均为零，重要文件另行校验。后端由 [云盘模块](../home/dot/s3-mount/default.nix) 的 `warden.cloud.backend` 选择。需要回退时在用户配置中设为 `"s3"`，构建通过后停止当前挂载服务，再激活 Home Manager。恢复直挂时改回 `"drive"`。两个后端不共用缓存，切换不会迁移已在上游排队的文件。
+
+仅 S3 模式启用 `warden-cloud-status.timer`，通过 SSH 每约 90 秒读取网关队列汇总。S3 本机队列清空仅表示网关已接收，仍需核对网关和云端状态。两个模式均用 `$XDG_RUNTIME_DIR/rclone-monitor.json` 提供汇总，Dolphin 文件同步角标匹配本机队列前 4096 项的路径摘要。下载独立副本不会同步后续更改，网页入口打开当前浏览器账号的云端硬盘首页。
+
+## AI 工具用量
+
+`python3 scripts/ai-usage-summary.py --local-only` 仅统计本机记录，`--models` 展开各模型用量。
+默认还读取 `$XDG_STATE_HOME/ai-usage-summary/baseline.json`，未设置状态目录时使用
+`~/.local/state`。文件不存在时只统计本机。该文件包含个人用量，应保留在仓库外，权限设为 `0600`。
+
+`codex_total` 是含本机记录的累计下限，差额按 `cloud_model` 归类，未指定时记为 `unknown`。
+`hopper_dsh` 的 `calls`、`range`（起止日期以 ` ~ ` 分隔）和 `models`（模型到用量的映射）
+用于叠加与本机无重叠的历史统计。脚本不会联网刷新这些数值。
+
 ## 远程主机
 
 Fish 的 `deploy-server` 使用 nh，`rebuild-server` 使用 nixos-rebuild。两者默认执行
@@ -42,7 +79,41 @@ Beacon 的构建路径。服务器依赖私有输入，完整求值在具备相�
 3. 更新了涉及 **GPU 驱动** 或核心 **系统库 (glibc)** 的改动。
 4. 修改了磁盘挂载点或 Btrfs 子卷结构。
 
+## Warden 扩展坞网口
+
+[主机规则](../hosts/warden/usb-dock.nix)在 USB 枚举时停用指定集线器 1 号下行端口的 AX88179A，
+保留集线器和其他网卡。同型号、同版本且内部接线相同的扩展坞也会匹配。
+部署后，待扩展坞上的存储设备安全卸载、其他外设空闲时再重插，或等下次开机。
+用 `lsusb -t` 定位网卡，核对对应 USB 设备的 `authorized` 为 `0`、`power/control` 为 `auto`。
+实际休眠状态以 `power/runtime_status` 为准。恢复网口时移除该模块的导入，重新部署并重插扩展坞。
+
+## Warden 电池养护
+
+TM2309 默认使用固件的 80% 养护模式。顶栏电池或控制中心的电池详情提供“临时充满”，
+只在接电时可用，拔电或重新启动后恢复养护。超过 80% 时不会主动放电。
+用 `warden-charge status` 回读模式，`warden-charge full` 允许本次充满，
+`warden-charge protect` 恢复养护。DMS 通用电量提醒不控制该固件开关。
+
+[系统服务](../modules/system/hardware/xiaomi-charge.nix)按供电变化及恢复事件同步。
+[固件助手](../modules/system/hardware/xiaomi-charge.py)与风扇助手共用互斥锁。
+更新 BIOS 或切换到提供原生电池接口的内核后，先核对接口再启用写入。
+此机型的 WMAA 电池功能与部分驱动的 `kb_mode` 复用编号，不用该节点控制键盘灯。
+用 `journalctl -b -u 'warden-charge-*'` 排查错误。回退前先接电恢复原有模式并回读，
+再切换到旧系统和 Home Manager 世代，单独回退系统无法撤销固件状态。
+
 ## Warden 散热档位
+
+进入图形环境时，`power-profile-auto.service` 在电源守护进程就绪后按供电状态切档。
+插拔电源时由 udev 再次触发，接电使用 `balanced`，离电使用 `power-saver`。
+若开机档位异常，用 `journalctl -b -u power-profile-auto -u power-profiles-daemon`
+检查本次启动是否跳过切档。该服务执行一次后正常退出。
+
+GameMode 结束游戏时按当前供电状态恢复档位，离电恢复省电与静音，接电或无法读取供电状态时恢复平衡。
+离电退出不额外禁用睿频，以免影响再次接电。显式运行 `gaming-power-mode balanced` 仍可手动选择平衡档。
+
+接电长任务可用 `powerprofilesctl launch --profile power-saver -- 命令 参数`
+临时请求整机省电，命令退出时释放请求。该操作也会影响前台应用，适用于允许降低吞吐量的任务。
+用 `powerprofilesctl list-holds` 检查尚未释放的请求。
 
 `powerprofilesctl get` 显示请求的电源档位。用 `journalctl -b -u xiaomi-fan-power-sync`
 核对固件热策略回读和写入错误。TM2309 的 `bitland_mifs` 转速、温度可能始终为零，

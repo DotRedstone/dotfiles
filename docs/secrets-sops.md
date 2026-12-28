@@ -13,10 +13,11 @@
 | :--- | :--- | :--- |
 | `secrets.yaml`（仓库根） | 主机地址：`vps/<name>` | `home/dot/secrets/` 声明，`home/dot/ssh/` 引用 |
 | `secrets/desktop.yaml` | 桌面应用凭据（如 AI Key） | 桌面 Home Manager 模块 |
-| `secrets/s3-mount.yaml` | S3 挂载凭据 | 桌面 Home Manager 模块 |
+| `secrets/gdrive-mount.yaml` | Google Drive 直挂授权与根目录 | 桌面 Home Manager 模块 |
+| `secrets/s3-mount.yaml` | S3 回退挂载凭据 | 桌面 Home Manager 模块 |
 | `servers/secrets/<host>.yaml` | 单台服务器的密钥 | `servers/` 独立 Flake |
 
-旧 Google Drive 挂载已停用。保留加密源文件，Home Manager 不再生成对应的 `gdrive_*` 文件。
+[云盘后端](maintenance.md#warden-云盘写回)决定渲染哪组凭据。直挂使用 `gdrive_*`，S3 回退使用 `s3_*`。令牌刷新只写入用户运行目录中的私有副本。
 
 两条约束：
 

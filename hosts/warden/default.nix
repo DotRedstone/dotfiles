@@ -8,6 +8,7 @@
   imports = [
     ./hardware-configuration.nix
     ./mounts.nix
+    ./usb-dock.nix
     ../../modules/system
   ];
 

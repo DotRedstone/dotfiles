@@ -108,6 +108,12 @@
       "h": 1
     },
     {
+      "id": "battery",
+      "enabled": true,
+      "w": 2,
+      "h": 1
+    },
+    {
       "id": "darkMode",
       "enabled": true,
       "w": 1,

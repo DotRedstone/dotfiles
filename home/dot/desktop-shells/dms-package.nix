@@ -132,6 +132,7 @@ let
     apply_ui_patch ${./warden/screen-lifecycle.patch}
     apply_ui_patch ${./warden/surfaces.patch}
     apply_ui_patch ${./warden/notification-icons.patch}
+    apply_ui_patch ${./warden/charge.patch}
 
     substitute ${dmsBase}/bin/dms "$out/bin/dms" \
       --replace-fail "${dmsBase}/share/quickshell/dms" "$ui"

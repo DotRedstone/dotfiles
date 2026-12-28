@@ -1,0 +1,14 @@
+--- a/Modules/DBar/Popouts/BatteryPopoutContent.qml
++++ b/Modules/DBar/Popouts/BatteryPopoutContent.qml
+@@ -318,6 +318,10 @@
+                 }
+             }
+-
++
++            WardenCharge {
++                active: root.active
++            }
++
+             DCard {
+                 id: devicesCard
+                 readonly property int columns: Math.min(BatteryService.peripheralDevices.length, 4)

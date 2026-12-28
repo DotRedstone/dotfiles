@@ -1,0 +1,30 @@
+# 隐藏项、开发工作区、密钥和应用状态仅保留在原处。
+- .*/
+- .*
+- /Codex/**
+- /antigravity/**
+- /WPS Cloud Files/**
+- /FlowRime-IME-reference/**
+- /网络与代理配置/**
+- /ChatGPT_codex_experiment/**
+- /debug-logs/**
+- /System Volume Information/**
+- /HelloDemo*/**
+- /SpringBoot*/**
+- /Springboot*/**
+- node_modules/
+- __pycache__/
+- target/
+- build/
+- dist/
+- vendor/
+- venv/
+- ~$*
+- *.{part,tmp,partial,crdownload}
+- *{api-key,api_key,private_key,secret,credential,password,cookie,token,accounts,密码,密钥}*
+- PixelOS_*.zip
++ *.{doc,docx,docm,xls,xlsx,xlsm,ppt,pptx,odt,ods,odp,pdf,epub,mobi,rtf,txt,md,markdown,org,tex,bib,csv,tsv,html,htm,drawio,xmind,svg,psd,ai}
++ *.{jpg,jpeg,jfif,png,webp,gif,bmp,heic,heif,tif,tiff,dng,raw,avif,ico,cr2,nef,arw}
++ *.{mp4,m4v,mkv,mov,webm,avi,flv,wmv,mpg,mpeg,ts,3gp,srt,ass,vtt,mp3,flac,wav,m4a,ogg,aac,opus,wma,ape,aiff,lrc}
++ *.{zip,7z,tar,gz,xz,zst,bz2,rar,apk,jar}
+- **

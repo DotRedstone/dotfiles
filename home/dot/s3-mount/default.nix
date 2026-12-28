@@ -8,6 +8,7 @@
 {
   imports = [
     ./drive.nix
+    ./folders.nix
     ./s3.nix
     ./progress-notifier.nix
     ./gateway-status.nix

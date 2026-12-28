@@ -126,7 +126,10 @@ binds {
     }
 
     // Applications
-    Mod+Return hotkey-overlay-title="终端" { spawn "ghostty"; }
+    // 已运行时直接创建窗口，避免重复初始化 GTK。未运行或接口不可用时照常启动。
+    Mod+Return hotkey-overlay-title="终端" {
+        spawn-sh "busctl --user --auto-start=no call com.mitchellh.ghostty /com/mitchellh/ghostty org.gtk.Actions Activate sava{sv} new-window 0 0 2>/dev/null || exec ghostty";
+    }
     Mod+W hotkey-overlay-title="Zen Browser" { spawn "zen"; }
     Mod+E hotkey-overlay-title="文件" { spawn "dolphin"; }
 
@@ -404,3 +407,4 @@ switch-events {
         spawn "niri" "msg" "action" "power-on-monitors";
     }
 }
+include "dms/cursor.kdl"

@@ -1,39 +1,92 @@
 # ---
-# Module: S3 Cloud Mount Progress Notifier
+# Module: Cloud Mount Progress Notifier
 # Description: Poll local rclone RC API and push live upload progress bar desktop notifications
 # Scope: Home Manager
 # Notes:
-# - 仅访问回环 127.0.0.1:5572 的 rclone RC API（vfs/queue + core/stats），不触碰公网或凭据。
+# - 直挂通过私有 Unix 套接字访问 RC，回退模式沿用 S3 本地回环入口。
 # - 只追踪 VFS 上传队列，不影响在线读取/流式播放，也不会因下载刷屏。
 # ---
 
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 let
+  direct = config.warden.cloud.backend == "drive";
+  prefix = if direct then "rclone-drive" else "rclone-s3";
+  unit = "${prefix}-mount.service";
   notifyBin = "${pkgs.libnotify}/bin/notify-send";
-  rcBaseUrl = "http://127.0.0.1:5572";
 
-  notifierScript = pkgs.writeScript "rclone-s3-progress-notifier" ''
+  notifierScript = pkgs.writeScript "${prefix}-progress-notifier" ''
     #!${pkgs.python3}/bin/python3
+    import hashlib
+    import http.client
+    import socket
     import json
+    from pathlib import Path
     import os
     import subprocess
     import time
-    import urllib.error
-    import urllib.request
-
-    RC_BASE = "${rcBaseUrl}"
+    DIRECT = ${if direct then "True" else "False"}
+    RUNTIME = Path(os.environ["XDG_RUNTIME_DIR"])
     NOTIFY_SEND = "${notifyBin}"
     SYNC_HINT = "string:x-canonical-private-synchronous:rclone-s3-upload"
 
-    def rc_post(endpoint: str) -> dict:
-        req = urllib.request.Request(
-            f"{RC_BASE}/{endpoint}",
-            data=b"{}",
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=2.0) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+    class LocalRC(http.client.HTTPConnection):
+        def connect(self):
+            self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self.sock.settimeout(self.timeout)
+            self.sock.connect(str(RUNTIME / self.directory / "rc.sock"))
+
+    def rc_post(endpoint: str, directory="rclone-monitor") -> dict:
+        client = LocalRC("localhost", timeout=2) if DIRECT else http.client.HTTPConnection("127.0.0.1", 5572, timeout=2)
+        client.directory = directory
+        try:
+            client.request("POST", "/" + endpoint, b"{}", {"Content-Type": "application/json"})
+            response = client.getresponse()
+            if response.status != 200:
+                raise OSError("RC unavailable")
+            return json.load(response)
+        finally:
+            client.close()
+
+    def folder_status(name, now):
+        base = Path.home() / ".local/state/warden-sync" / name
+        result = {"name": name, "mode": "backup" if name == "Backups" else "sync"}
+        try:
+            data = json.loads((base / "status.json").read_text())
+            data.pop("live", None)
+            if data["stage"] not in ("error", "ok", "deferred") and now - data["at"] > 180:
+                data["stage"] = "unknown"
+            if data["stage"] in ("ok", "deferred") and now - data["at"] > 3600:
+                data["stage"] = "unknown"
+            return {**result, **data}
+        except (OSError, ValueError, KeyError, TypeError):
+            return dict(result, stage="pending")
+
+    def folder_summary():
+        now = int(time.time())
+        rows = [folder_status(n, now) for n in ("Documents", "Pictures", "Videos", "Music", "Archive", "Backups")]
+        share = {"name": "Share", "mode": "mount", "stage": "unknown"}
+        try:
+            cache = rc_post("vfs/stats", "warden-share")["diskCache"]
+            pending = cache["uploadsQueued"] + cache["uploadsInProgress"]
+            share.update(stage="error" if cache["erroredFiles"] else ("writing" if pending else "mounted"),
+                         waiting=pending)
+        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
+            pass
+        return rows + [share]
+
+    def publish_direct(queue, available=True):
+        data = {
+            "mount": str(Path.home() / "Cloud"), "provider": "google-drive",
+            "direct": True, "available": available, "at": int(time.time()),
+            "folders": folder_summary(),
+            "active": sum(bool(q.get("uploading")) for q in queue),
+            "waiting": sum(not q.get("uploading") for q in queue),
+            "alarm": "retry" if any(q.get("tries", 0) >= 3 for q in queue) else "",
+        }
+        path = RUNTIME / "rclone-monitor.json"
+        temp = path.with_suffix(".direct.tmp")
+        temp.write_text(json.dumps(data))
+        temp.replace(path)
 
     def fmt_bytes(num: float) -> str:
         units = ["B", "KiB", "MiB", "GiB", "TiB"]
@@ -107,13 +160,41 @@ let
         last_signature = ""
         last_error_count = 0
 
+        state = Path(os.environ["XDG_RUNTIME_DIR"]) / "warden-local-queue.json"
+        previous = None
+        refreshed = 0
+        published = 0
+        last_direct = None
+
         while True:
             try:
                 queue_resp = rc_post("vfs/queue")
                 queue = queue_resp.get("queue") or []
-            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
+                if DIRECT:
+                    signature = (len(queue), sum(bool(q.get("uploading")) for q in queue),
+                                 max((q.get("tries", 0) for q in queue), default=0))
+                    if signature != last_direct or time.monotonic() - published >= 10:
+                        publish_direct(queue)
+                        last_direct, published = signature, time.monotonic()
+            except (http.client.HTTPException, json.JSONDecodeError, OSError):
+                if DIRECT and last_direct is not None:
+                    publish_direct([], False)
+                    last_direct = None
                 time.sleep(3.0)
                 continue
+
+            # 向 Dolphin 提供短期匹配信息，快照不保存原始路径。
+            names = [item.get("name", "") for item in queue[:4096]]
+            if names != previous or (names and time.monotonic() - refreshed >= 8):
+                try:
+                    hashes = [hashlib.sha256(name.encode()).hexdigest() for name in names if name]
+                    temp = state.with_suffix(".tmp")
+                    temp.write_text(json.dumps({"at": int(time.time()), "pending": hashes}))
+                    temp.replace(state)
+                    previous = names
+                    refreshed = time.monotonic()
+                except OSError:
+                    pass
 
             if not queue:
                 if was_active:
@@ -128,17 +209,13 @@ let
 
                     count = len(seen_files)
                     if err_delta > 0:
-                        title = "云盘上传结束（有错误）"
-                        body = f"检测到 {err_delta} 次错误，请查看 journalctl --user -u rclone-s3-mount"
+                        title = "本机上传结束（有错误）"
+                        body = f"检测到 {err_delta} 次错误，请查看挂载日志"
                         icon = "dialog-warning"
                     else:
-                        title = "云盘上传完成"
-                        if count == 1:
-                            only_name = os.path.basename(next(iter(seen_files)))
-                            body = f"已同步 {only_name}"
-                        else:
-                            body = f"已完成 {count} 个文件的云端同步"
-                        icon = "emblem-default"
+                        title = "本机上传队列已清空"
+                        body = f"本批次 {count} 项。" + ("" if DIRECT else "云端写回状态请查看顶栏云盘。")
+                        icon = "folder-cloud"
 
                     send_notification(
                         title,
@@ -235,26 +312,27 @@ let
   '';
 in
 {
-  systemd.user.services.rclone-s3-progress-notifier = {
+  systemd.user.services."${prefix}-progress-notifier" = {
     Unit = {
-      Description = "Desktop upload progress notifier for rclone-s3-mount";
+      Description = "Desktop upload progress notifier for ${prefix}-mount";
       After = [
-        "rclone-s3-mount.service"
+        unit
         "graphical-session.target"
       ];
-      BindsTo = [ "rclone-s3-mount.service" ];
-      PartOf = [ "rclone-s3-mount.service" ];
+      BindsTo = [ unit ];
+      PartOf = [ unit ];
     };
 
     Service = {
       Type = "simple";
+      UMask = "0077";
       ExecStart = "${notifierScript}";
       Restart = "on-failure";
       RestartSec = "5s";
     };
 
     Install = {
-      WantedBy = [ "rclone-s3-mount.service" ];
+      WantedBy = [ unit ];
     };
   };
 }

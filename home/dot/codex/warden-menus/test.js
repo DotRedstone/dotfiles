@@ -37,3 +37,43 @@ test("外部页面、子框架和非文本动作保留原生菜单", async () =>
   assert.deepEqual(await check({ view: { executeJavaScriptInIsolatedWorld: null } }), ["native"]);
   assert.deepEqual(await check({ view: { executeJavaScriptInIsolatedWorld: async () => { throw Error(); } } }), ["native"]);
 });
+
+test("色板原子替换刷新两套窗口配色，略过损坏色板和正在保存的偏好", async t => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const { setTimeout: delay } = require("node:timers/promises");
+  const { watchPalette } = require("./palette.js");
+  const home = fs.mkdtempSync(os.tmpdir() + "/codex-palette-");
+  fs.mkdirSync(home + "/.cache/dms", {recursive: true});
+  const file = home + "/.cache/dms/codex-palettes.json";
+  const keys = ["appearanceLightChromeTheme", "appearanceDarkChromeTheme"];
+  const state = new Map(keys.map(k => [k, {accentSource:"custom", fonts:{ui:"Example"}}]));
+  const updates = [], effects = [];
+  const pendingWrites = new Map();
+  const stop = watchPalette({
+    store: {configClient: {}, state, pendingWrites, get: k => state.get(k),
+      notifyChangeListeners: k => updates.push(k)},
+    applyWriteSideEffects: k => effects.push(k),
+  }, home);
+  t.after(() => { stop?.(); fs.rmSync(home, {recursive: true}); });
+  assert.equal(typeof stop, "function");
+  async function apply(accent) {
+    const palette = { accent, surface:"#124123", ink:"#ffffff", fonts:{ui:"Ignore"},
+      semanticColors:{diffAdded:"#123456",diffRemoved:"#456789",skill:"#654321"} };
+    fs.writeFileSync(file + ".tmp", JSON.stringify(Object.fromEntries(keys.map(k => [k, palette]))));
+    fs.renameSync(file + ".tmp", file);
+    await delay(500);
+  }
+  await apply("#abcdef");
+  assert.deepEqual(updates, keys);
+  await apply("#abcdef");
+  await apply("invalid");
+  assert.deepEqual(updates, keys);
+  pendingWrites.set(keys[0], {});
+  await apply("#102030");
+  assert.deepEqual(updates, [...keys,keys[1]]);
+  assert.deepEqual(effects, updates);
+  assert.equal(state.get(keys[0]).accent, "#abcdef");
+  assert.equal(state.get(keys[1]).accent, "#102030");
+  assert.equal(state.get(keys[1]).fonts.ui, "Example");
+});

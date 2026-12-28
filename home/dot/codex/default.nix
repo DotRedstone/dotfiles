@@ -20,7 +20,9 @@ let
       old.installPhase;
     postInstall = (old.postInstall or "") + ''
       ${pkgs.jq}/bin/jq -e '
-        [.patches[] | select(.featureId == "warden-menus" and .status == "applied")] | length == 2
+        [.patches[] | select(.featureId == "warden-menus") | {name, status}]
+        | if (length == 3 and all(.status == "applied")) then true
+          else error("Warden menu patch mismatch: " + tostring) end
       ' "$out/opt/codex-desktop/.codex-linux/patch-report.json" >/dev/null
     '';
   });

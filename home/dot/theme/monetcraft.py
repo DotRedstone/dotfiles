@@ -24,9 +24,7 @@ APP_ICONS = {
 }
 
 
-def add_app_icons(bundle, stage, colors):
-    missing = {name for group in APP_ICONS.values() for name in group}
-    missing.difference_update(svg.stem for svg in stage.rglob("*.svg"))
+def add_app_icons(bundle, stage, colors, missing):
     if not missing:
         return
     font = bundle / "MonetCraftSolid.ttf"
@@ -71,13 +69,13 @@ def add_app_icons(bundle, stage, colors):
         index.write_text(text + "\n[scalable/apps]\nSize=64\nContext=Applications\nType=Scalable\nMinSize=8\nMaxSize=512\n")
 
 
-def sync(colors):
+def sync_with_status(colors):
     data = Path.home() / ".local/share"
     bundle = (data / "warden-monetcraft/current").resolve()
     variant = "Light" if colors.get("mode") == "light" else "Dark"
     source = bundle / f"MonetCraft-{variant}"
     if not (source / "index.theme").is_file():
-        return "Papirus-" + variant
+        return "Papirus-" + variant, False
 
     def recolor(match):
         value = colors.get(match[2])
@@ -105,38 +103,64 @@ def sync(colors):
                 raise FileExistsError(link)
         old = theme.readlink() if theme.is_symlink() else None
         target = cache / (variant + "-" + signature)
-        if not target.exists():
+        changed = not target.exists()
+        if changed:
             with tempfile.TemporaryDirectory(dir=cache) as tmp:
                 stage = Path(tmp) / "theme"
                 stage.mkdir()
                 index = (source / "index.theme").read_text()
                 index = re.sub(r"(?m)^Inherits=.*$", f"Inherits=MonetCraft-Fallback-{variant},hicolor", index)
                 (stage / "index.theme").write_text(index)
-                for svg in source.rglob("*.svg"):
-                    output = stage / svg.relative_to(source)
-                    output.parent.mkdir(parents=True, exist_ok=True)
-                    output.write_text(PAINT.sub(recolor, svg.read_text()))
-                add_app_icons(bundle, stage, colors)
+                # 同一母版可对应多个入口。只复用本轮取色结果，输出仍是独立文件。
+                painted = {}
+                missing = {name for group in APP_ICONS.values() for name in group}
+                for folder, _, files in source.walk(on_error=raise_walk_error):
+                    dest = stage / folder.relative_to(source)
+                    dest.mkdir(exist_ok=True)
+                    for name in files:
+                        if not name.endswith(".svg"):
+                            continue
+                        missing.discard(name[:-4])
+                        original = (folder / name).read_text()
+                        if original not in painted:
+                            painted[original] = PAINT.sub(recolor, original)
+                        (dest / name).write_text(painted[original])
+                add_app_icons(bundle, stage, colors, missing)
                 stage.rename(target)
         # 先完成整套渲染，再切换链接。清理范围限定为本工具生成的同模式旧缓存。
-        with tempfile.TemporaryDirectory(dir=cache) as tmp:
-            for link in (theme, alias):
+        for link in (theme, alias):
+            if link.is_symlink() and link.readlink() == target:
+                continue
+            with tempfile.TemporaryDirectory(dir=cache) as tmp:
                 staging = Path(tmp) / link.name
                 staging.symlink_to(target)
                 os.replace(staging, link)
+                changed = True
         # Dock 使用实际目录名刷新 Qt 图片缓存，保留每个 SVG 自身的多层颜色。
         manifest = {"theme": target.name, "apps": sorted(
             svg.stem for svg in (target / "scalable/apps").glob("*.svg")
             if re.fullmatch(r"[A-Za-z0-9_.+-]+", svg.stem)
         )}
-        with tempfile.TemporaryDirectory(dir=cache) as tmp:
-            index = Path(tmp) / "dock.json"
-            index.write_text(json.dumps(manifest))
-            os.replace(index, cache / "dock.json")
+        dock = cache / "dock.json"
+        content = json.dumps(manifest).encode()
+        if dock.is_symlink() or not dock.is_file() or dock.read_bytes() != content:
+            with tempfile.TemporaryDirectory(dir=cache) as tmp:
+                index = Path(tmp) / "dock.json"
+                index.write_bytes(content)
+                os.replace(index, dock)
+            changed = True
         if old and old != target and re.fullmatch(variant + "-[0-9a-f]{64}", old.name):
             if old.is_dir() and not old.is_symlink():
                 shutil.rmtree(old)
-    return theme.name
+    return theme.name, changed
+
+
+def raise_walk_error(error):
+    raise error
+
+
+def sync(colors):
+    return sync_with_status(colors)[0]
 
 
 if __name__ == "__main__":

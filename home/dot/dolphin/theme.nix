@@ -10,20 +10,15 @@ let
   iconPython = pkgs.python3.withPackages (ps: [ ps.fonttools ]);
   kdeglobalsInjector = pkgs.writeShellScriptBin "kdeglobals-injector" ''
     set -eu
-    palette="$HOME/.cache/dolphin-noctalia-theme/colors.json"
-    if [ -f "$palette" ]; then
-      if icons="$("${iconPython}/bin/python3" ${../theme/monetcraft.py} "$palette")"; then
-        export WARDEN_ICON_THEME="$icons"
-        if [ -n "''${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
-          ${pkgs.glib}/bin/gsettings set org.gnome.desktop.interface icon-theme "$icons" || true
-        fi
-      fi
-    fi
-    ${pkgs.python3}/bin/python3 - <<'EOF'
+    exec ${iconPython}/bin/python3 -B - <<'EOF'
 from configparser import RawConfigParser
+from io import StringIO
 from pathlib import Path
 import json
 import os
+import runpy
+import subprocess
+import sys
 import tempfile
 
 def hex_to_rgb(hex_str):
@@ -43,6 +38,21 @@ if os.path.exists(colors_file):
             data = json.load(f)
     except Exception:
         pass
+
+# 图标和 KDE 读取同一份色板快照，避免换壁纸时两次读取跨越不同版本。
+session = os.getenv("DBUS_SESSION_BUS_ADDRESS")
+icons_changed = False
+icons = os.getenv("WARDEN_ICON_THEME")
+if data:
+    try:
+        sync = runpy.run_path("${../theme/monetcraft.py}")["sync_with_status"]
+        icons, icons_changed = sync(data)
+    except Exception as error:
+        print(f"MonetCraft: {error}", file=sys.stderr)
+    else:
+        if session:
+            subprocess.run(["${pkgs.glib}/bin/gsettings", "set",
+                            "org.gnome.desktop.interface", "icon-theme", icons])
 
 if not data and os.path.exists(wal_file):
     try:
@@ -66,7 +76,7 @@ if not data:
     exit(0)
 
 is_dark = data.get("mode", "dark") != "light"
-icon_theme = os.getenv("WARDEN_ICON_THEME") or ("Papirus-Dark" if is_dark else "Papirus-Light")
+icon_theme = icons or ("Papirus-Dark" if is_dark else "Papirus-Light")
 
 # 同一套不透明色阶用于工具栏、侧栏、文件画布和选中项。
 surface = data["surface"]
@@ -203,8 +213,9 @@ target = Path.home() / ".config/kdeglobals"
 scheme = Path.home() / ".local/share/color-schemes/noctalia.colors"
 config = RawConfigParser(strict=False, delimiters=("=",))
 config.optionxform = str
-if target.exists():
-    config.read_string(target.read_text(encoding="utf-8"))
+previous = target.read_bytes() if target.exists() else None
+if previous is not None:
+    config.read_string(previous.decode("utf-8"))
 config.read_string(content)
 places = "KFileDialog Settings"
 if not config.has_section(places):
@@ -212,22 +223,26 @@ if not config.has_section(places):
 config[places].setdefault("Places Icons Auto-resize", "false")
 config[places].setdefault("Places Icons Static Size", "22")
 
-for path in (scheme, target):
+merged = StringIO()
+config.write(merged, space_around_delimiters=False)
+changed = icons_changed
+for path, text in ((scheme, content), (target, merged.getvalue())):
+    old = previous if path == target else (path.read_bytes() if path.exists() else None)
+    if old == text.encode("utf-8"):
+        continue
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as tmp:
-        if path == scheme:
-            tmp.write(content)
-        else:
-            config.write(tmp, space_around_delimiters=False)
+        tmp.write(text)
     os.replace(tmp.name, path)
+    changed = True
+
+# 同一明暗模式下换壁纸时主题名称不变，仍需通知 KDE 刷新图标。
+if session and changed:
+    for event in (0, 4):
+        subprocess.run(["${pkgs.dbus}/bin/dbus-send", "--session", "--type=signal",
+                        "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange",
+                        f"int32:{event}", "int32:0"], check=True)
 EOF
-    # 只广播调色板和图标变更，保留应用自己的控件样式。
-    if [ -n "''${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
-      ${pkgs.dbus}/bin/dbus-send --session --type=signal /KGlobalSettings \
-        org.kde.KGlobalSettings.notifyChange int32:0 int32:0
-      ${pkgs.dbus}/bin/dbus-send --session --type=signal /KGlobalSettings \
-        org.kde.KGlobalSettings.notifyChange int32:4 int32:0
-    fi
   '';
 in {
   home.packages = [ kdeglobalsInjector ];

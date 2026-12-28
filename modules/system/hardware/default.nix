@@ -13,5 +13,6 @@
     ./power.nix
     ./tools.nix
     ./xiaomi-fan.nix
+    ./xiaomi-charge.nix
   ];
 }

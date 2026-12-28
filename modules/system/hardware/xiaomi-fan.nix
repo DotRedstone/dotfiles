@@ -11,6 +11,8 @@
 let
   xiaomiFanModeRootSource = pkgs.writeText "xiaomi-fan-mode-root.c" ''
     #include <errno.h>
+    #include <fcntl.h>
+    #include <sys/file.h>
     #include <stdio.h>
     #include <stdlib.h>
     #include <string.h>
@@ -134,6 +136,13 @@ let
       }
 
       if (ensure_acpi_call() != 0) {
+        return 1;
+      }
+
+      // acpi_call 共用一个返回缓冲区，与充电保护助手串行访问。
+      int lock = open("/run/warden-wmaa.lock", O_CREAT | O_WRONLY | O_CLOEXEC | O_NOFOLLOW, 0600);
+      if (lock < 0 || flock(lock, LOCK_EX) < 0) {
+        perror("warden-wmaa.lock");
         return 1;
       }
 

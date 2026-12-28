@@ -65,6 +65,8 @@ let
               export QT_AUTO_SCREEN_SCALE_FACTOR=''${QT_AUTO_SCREEN_SCALE_FACTOR:-0}
               export QT_ENABLE_HIGHDPI_SCALING=''${QT_ENABLE_HIGHDPI_SCALING:-0}
               export QT_SCALE_FACTOR=''${QT_SCALE_FACTOR:-1}
+              # 微信内置 Qt 无法使用系统 qt6ct，直接交给桌面选取文件。
+              export QT_QPA_PLATFORMTHEME=xdgdesktopportal
               export QT_USE_PORTAL=1
               export FONTCONFIG_FILE="''${FONTCONFIG_FILE:-${wechatFontsConf}}"
             '' ]

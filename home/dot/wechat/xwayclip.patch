@@ -1,0 +1,794 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index dc6430c..abe3ada 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -58,7 +58,8 @@ enum ClipboardUpdate {
+ }
+ 
+ enum WorkerEvent {
+-    Ready,
++    X11Ready { has_satellite: bool },
++    WaylandReady,
+     X11(ClipboardUpdate),
+     Wayland(ClipboardUpdate),
+     Failed(Error),
+@@ -119,22 +120,51 @@ fn join_worker(thread: JoinHandle<()>, side: &str) -> Result<()> {
+ fn run_session(config: Config, reconnect_delay: &mut Duration) -> Result<()> {
+     let (events, worker_events) = mpsc::channel();
+     let (mut x11, x11_thread) = spawn_x11(config, events.clone())?;
+-    let (wayland_shutdown, wayland_thread) = match spawn_wayland(config, events) {
+-        Ok(worker) => worker,
+-        Err(error) => {
++    let has_satellite = match worker_events
++        .recv()
++        .context("X11 clipboard worker stopped before reporting ready")?
++    {
++        WorkerEvent::X11Ready { has_satellite } => has_satellite,
++        WorkerEvent::Failed(error) => {
+             drop(x11);
+             join_worker(x11_thread, "X11")?;
+ 
+             return Err(error);
+         }
++        _ => {
++            drop(x11);
++            join_worker(x11_thread, "X11")?;
++
++            return Err(anyhow!("unexpected event while waiting for X11 worker readiness"));
++        }
++    };
++
++    let wayland_worker = if has_satellite {
++        *reconnect_delay = INITIAL_RECONNECT_DELAY;
++        info!("detected xwayland-satellite; running X11->Wayland UTF-8 sanitize mode only");
++        None
++    } else {
++        match spawn_wayland(config, events) {
++            Ok(worker) => Some(worker),
++            Err(error) => {
++                drop(x11);
++                join_worker(x11_thread, "X11")?;
++
++                return Err(error);
++            }
++        }
+     };
+ 
+-    let result = coordinate(&worker_events, &mut x11, reconnect_delay);
++    let result = coordinate(&worker_events, &mut x11, reconnect_delay, has_satellite);
+ 
+     drop(x11);
+-    drop(wayland_shutdown);
+-    join_worker(x11_thread, "X11")?;
+-    join_worker(wayland_thread, "Wayland")?;
++    if let Some((wayland_shutdown, wayland_thread)) = wayland_worker {
++        drop(wayland_shutdown);
++        join_worker(x11_thread, "X11")?;
++        join_worker(wayland_thread, "Wayland")?;
++    } else {
++        join_worker(x11_thread, "X11")?;
++    }
+ 
+     result
+ }
+@@ -186,25 +216,23 @@ fn coordinate(
+     events: &Receiver<WorkerEvent>,
+     x11: &mut X11Worker,
+     reconnect_delay: &mut Duration,
++    has_satellite: bool,
+ ) -> Result<()> {
+     let mut x11_state = ClipboardState::Unknown;
+     let mut wayland_state = ClipboardState::Unknown;
+-    let mut ready_workers = 0;
+ 
+     loop {
+         match events
+             .recv()
+             .context("all clipboard workers stopped unexpectedly")?
+         {
+-            WorkerEvent::Ready => {
+-                ready_workers += 1;
+-                if ready_workers == 2 {
+-                    *reconnect_delay = INITIAL_RECONNECT_DELAY;
+-                    info!("synchronizing CLIPBOARD bidirectionally between X11 and Wayland");
+-                }
++            WorkerEvent::X11Ready { .. } => {}
++            WorkerEvent::WaylandReady => {
++                *reconnect_delay = INITIAL_RECONNECT_DELAY;
++                info!("synchronizing CLIPBOARD bidirectionally between X11 and Wayland");
+             }
+             WorkerEvent::X11(update) => {
+-                sync_from_x11(update, &mut x11_state, &mut wayland_state)?;
++                sync_from_x11(update, &mut x11_state, &mut wayland_state, has_satellite)?;
+             }
+             WorkerEvent::Wayland(update) => {
+                 sync_from_wayland(update, x11, &mut x11_state, &mut wayland_state)?;
+@@ -218,28 +246,53 @@ fn sync_from_x11(
+     update: ClipboardUpdate,
+     x11_state: &mut ClipboardState,
+     wayland_state: &mut ClipboardState,
++    has_satellite: bool,
+ ) -> Result<()> {
+     match update {
+         ClipboardUpdate::Cleared => {
+-            if *x11_state == ClipboardState::Cleared {
+-                return Ok(());
+-            }
+             *x11_state = ClipboardState::Cleared;
+-
+-            wayland::clear_clipboard().context("failed to clear the Wayland clipboard")?;
+-            *wayland_state = ClipboardState::Cleared;
+-            info!("cleared Wayland clipboard from X11");
++            debug!("ignoring X11 clipboard clear to preserve Wayland clipboard");
+         }
+         ClipboardUpdate::Set(snapshot) => {
++            if snapshot.total_bytes() == 0 {
++                debug!("ignoring empty X11 clipboard snapshot");
++                return Ok(());
++            }
++            if has_satellite {
++                if !snapshot.needs_wayland_text_sanitize() {
++                    debug!("leaving clean X11 clipboard snapshot to xwayland-satellite");
++                    return Ok(());
++                }
++                // 等待 xwayland-satellite 异步 CLIPBOARD set from X11 先落地，避免反覆写清洗结果。
++                thread::sleep(Duration::from_millis(20));
++                let snapshot = snapshot.sanitize_text();
++                let total_bytes = snapshot.total_bytes();
++                let mime_types = snapshot.mime_types().collect::<Vec<_>>();
++                let offer_count = mime_types.len();
++                let mime_types = mime_types.join(", ");
++                wayland::publish(snapshot)
++                    .context("failed to publish sanitized X11 clipboard to Wayland")?;
++                info!(
++                    offer_count,
++                    total_bytes,
++                    %mime_types,
++                    "published sanitized X11 clipboard to Wayland"
++                );
++                return Ok(());
++            }
+             let source_fingerprint = snapshot.fingerprint();
+-            if *x11_state == ClipboardState::Content(source_fingerprint) {
++            let snapshot = snapshot.sanitize_text();
++            let destination_fingerprint = snapshot.wayland_fingerprint();
++            if *x11_state == ClipboardState::Content(source_fingerprint)
++                || *x11_state == ClipboardState::Content(destination_fingerprint)
++                || *wayland_state == ClipboardState::Content(source_fingerprint)
++                || *wayland_state == ClipboardState::Content(destination_fingerprint)
++            {
+                 debug!("ignoring X11 clipboard content already known to the bridge");
+ 
+                 return Ok(());
+             }
+             *x11_state = ClipboardState::Content(source_fingerprint);
+-
+-            let destination_fingerprint = snapshot.wayland_fingerprint();
+             let total_bytes = snapshot.total_bytes();
+             let mime_types = snapshot.mime_types().collect::<Vec<_>>();
+             let offer_count = mime_types.len();
+@@ -266,24 +319,38 @@ fn sync_from_wayland(
+ ) -> Result<()> {
+     match update {
+         ClipboardUpdate::Cleared => {
+-            if *wayland_state == ClipboardState::Cleared {
+-                return Ok(());
+-            }
+             *wayland_state = ClipboardState::Cleared;
+-
+-            x11.send(X11Command::Clear)
+-                .context("failed to request X11 clipboard clearing")?;
+-            *x11_state = ClipboardState::Cleared;
+-            info!("cleared X11 clipboard from Wayland");
++            debug!("ignoring Wayland clipboard clear to preserve X11 clipboard");
+         }
+         ClipboardUpdate::Set(snapshot) => {
++            if snapshot.total_bytes() == 0 {
++                debug!("ignoring empty Wayland clipboard snapshot");
++                return Ok(());
++            }
+             let source_fingerprint = snapshot.fingerprint();
+-            if *wayland_state == ClipboardState::Content(source_fingerprint) {
++            let raw_x11_fingerprint = snapshot.x11_fingerprint();
++            if *wayland_state == ClipboardState::Content(source_fingerprint)
++                || *wayland_state == ClipboardState::Content(raw_x11_fingerprint)
++                || *x11_state == ClipboardState::Content(source_fingerprint)
++                || *x11_state == ClipboardState::Content(raw_x11_fingerprint)
++            {
+                 debug!("ignoring Wayland clipboard content already known to the bridge");
+ 
+                 return Ok(());
+             }
+-            *wayland_state = ClipboardState::Content(source_fingerprint);
++
++            let need_wl_republish = snapshot.needs_fallback_wayland_republish();
++            let snapshot = snapshot.sanitize_text();
++            let destination_fingerprint = snapshot.x11_fingerprint();
++            if need_wl_republish {
++                let wl_fp = snapshot.wayland_fingerprint();
++                wayland::publish(snapshot.clone())
++                    .context("failed to republish sanitized Wayland clipboard")?;
++                *wayland_state = ClipboardState::Content(wl_fp);
++                info!("republished sanitized UTF-8 Wayland clipboard");
++            } else {
++                *wayland_state = ClipboardState::Content(source_fingerprint);
++            }
+ 
+             let x11_targets = snapshot.x11_targets();
+             if x11_targets.is_empty() {
+@@ -300,7 +367,7 @@ fn sync_from_wayland(
+                 .join(", ");
+             x11.send(X11Command::Set(snapshot))
+                 .context("failed to publish the clipboard to X11")?;
+-            *x11_state = ClipboardState::Content(source_fingerprint);
++            *x11_state = ClipboardState::Content(destination_fingerprint);
+             info!(
+                 offer_count,
+                 total_bytes,
+diff --git a/src/snapshot.rs b/src/snapshot.rs
+index e0dd2af..c0324e1 100644
+--- a/src/snapshot.rs
++++ b/src/snapshot.rs
+@@ -21,23 +21,105 @@ const X11_CONTROL_TARGETS: &[&str] = &[
+     "TIMESTAMP",
+ ];
+ 
++#[derive(Clone)]
+ pub struct Offer {
+     pub mime_type: String,
+     pub data: Vec<u8>,
+ }
+ 
++#[derive(Clone)]
+ pub struct Snapshot {
+     offers: Vec<Offer>,
+ }
+ 
+ impl Snapshot {
+     pub fn new(mut offers: Vec<Offer>) -> Self {
++        offers.retain(|offer| !offer.data.is_empty());
+         offers.sort_by(|left, right| left.mime_type.cmp(&right.mime_type));
+         offers.dedup_by(|left, right| left.mime_type == right.mime_type);
+ 
+         Self { offers }
+     }
+ 
++    pub fn has_non_text_payload(&self) -> bool {
++        self.offers.iter().any(|o| {
++            o.mime_type.starts_with("image/")
++                || o.mime_type == "text/uri-list"
++                || o.mime_type == "x-special/gnome-copied-files"
++        })
++    }
++
++    pub fn utf8_text_bytes(&self) -> Option<&[u8]> {
++        for mime_type in ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain"] {
++            if let Some(offer) = self.offers.iter().find(|o| o.mime_type == mime_type)
++                && std::str::from_utf8(&offer.data).is_ok()
++            {
++                return Some(offer.data.as_slice());
++            }
++        }
++        None
++    }
++
++    pub fn needs_wayland_text_sanitize(&self) -> bool {
++        let Some(utf8) = self.utf8_text_bytes() else {
++            return false;
++        };
++        let has_corrupted_legacy = self.offers.iter().any(|o| {
++            matches!(o.mime_type.as_str(), "STRING" | "TEXT" | "COMPOUND_TEXT")
++                && o.data.as_slice() != utf8
++        });
++        if has_corrupted_legacy {
++            return true;
++        }
++        !self.has_non_text_payload()
++            && !self
++                .offers
++                .iter()
++                .any(|o| o.mime_type == "text/plain;charset=utf-8")
++    }
++
++    pub fn needs_fallback_wayland_republish(&self) -> bool {
++        self.utf8_text_bytes().is_some()
++            && !self.has_non_text_payload()
++            && !self
++                .offers
++                .iter()
++                .any(|o| o.mime_type == "text/plain;charset=utf-8")
++    }
++
++    pub fn sanitize_text(mut self) -> Self {
++        let Some(utf8) = self.utf8_text_bytes().map(|bytes| bytes.to_vec()) else {
++            return self;
++        };
++        let has_non_text_payload = self.has_non_text_payload();
++        self.offers.retain(|o| {
++            !matches!(o.mime_type.as_str(), "STRING" | "TEXT" | "COMPOUND_TEXT")
++        });
++        if !has_non_text_payload {
++            for mime_type in PLAIN_TEXT_MIME_TYPES {
++                if let Some(existing) =
++                    self.offers.iter_mut().find(|o| o.mime_type == mime_type)
++                {
++                    existing.data = utf8.clone();
++                } else {
++                    self.offers.push(Offer {
++                        mime_type: mime_type.to_owned(),
++                        data: utf8.clone(),
++                    });
++                }
++            }
++        }
++        Self::new(self.offers)
++    }
++
++    pub fn x11_fingerprint(&self) -> Hash {
++        fingerprint(
++            self.x11_targets()
++                .into_iter()
++                .map(|(mime_type, index)| (mime_type, self.offers[index].data.as_slice())),
++        )
++    }
++
+     pub fn fingerprint(&self) -> Hash {
+         fingerprint(
+             self.offers
+@@ -95,7 +177,9 @@ impl Snapshot {
+             targets.push(("UTF8_STRING", source));
+         }
+ 
+-        targets.sort_unstable_by(|left, right| left.0.cmp(right.0));
++    targets.sort_unstable_by(|left, right| {
++        (capture_priority(left.0), left.0).cmp(&(capture_priority(right.0), right.0))
++    });
+ 
+         targets
+     }
+@@ -136,6 +220,20 @@ pub fn is_x11_target(name: &str) -> bool {
+     !name.is_empty() && !name.contains('\0') && !X11_CONTROL_TARGETS.contains(&name)
+ }
+ 
++pub fn is_plain_text_mime(mime_type: &str) -> bool {
++    PLAIN_TEXT_MIME_TYPES.contains(&mime_type) || mime_type == "COMPOUND_TEXT"
++}
++
++pub fn capture_priority(mime_type: &str) -> u8 {
++    match mime_type {
++        "text/plain;charset=utf-8" => 0,
++        "UTF8_STRING" => 1,
++        "text/plain" => 2,
++        "STRING" | "TEXT" | "COMPOUND_TEXT" => 4,
++        _ => 3,
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::{Offer, Snapshot};
+@@ -183,4 +281,65 @@ mod tests {
+ 
+         assert_eq!(source.wayland_fingerprint(), expanded.fingerprint());
+     }
++
++    #[test]
++    fn wechat_corrupted_latin1_requires_sanitize_and_fills_utf8() {
++        let snapshot = Snapshot::new(vec![
++            offer("UTF8_STRING", "你好".as_bytes()),
++            offer("STRING", b"??"),
++            offer("TEXT", b"??"),
++        ]);
++        assert!(snapshot.needs_wayland_text_sanitize());
++        let sanitized = snapshot.sanitize_text();
++        for mime in super::PLAIN_TEXT_MIME_TYPES {
++            let found = sanitized
++                .offers()
++                .iter()
++                .find(|item| item.mime_type == mime)
++                .expect("missing sanitized plain-text MIME");
++            assert_eq!(found.data, "你好".as_bytes());
++        }
++    }
++
++    #[test]
++    fn browser_utf8_with_latin1_string_skips_fallback_republish() {
++        let snapshot = Snapshot::new(vec![
++            offer("text/plain;charset=utf-8", "中文".as_bytes()),
++            offer("UTF8_STRING", "中文".as_bytes()),
++            offer("STRING", b"??"),
++            offer("text/html", b"<span>ok</span>"),
++        ]);
++        assert!(!snapshot.needs_fallback_wayland_republish());
++    }
++
++    #[test]
++    fn x11_targets_and_capture_priority_prefer_utf8_over_html_and_string() {
++        assert!(super::capture_priority("text/plain;charset=utf-8") < super::capture_priority("UTF8_STRING"));
++        assert!(super::capture_priority("UTF8_STRING") < super::capture_priority("text/plain"));
++        assert!(super::capture_priority("text/plain") < super::capture_priority("text/html"));
++        assert!(super::capture_priority("text/html") < super::capture_priority("STRING"));
++
++        let snapshot = Snapshot::new(vec![
++            offer("STRING", b"abc"),
++            offer("text/html", b"<b>abc</b>"),
++            offer("text/plain", b"abc"),
++            offer("UTF8_STRING", b"abc"),
++            offer("text/plain;charset=utf-8", b"abc"),
++        ]);
++        let ordered = snapshot
++            .x11_targets()
++            .into_iter()
++            .map(|(mime, _)| mime)
++            .collect::<Vec<_>>();
++        assert_eq!(
++            ordered,
++            vec![
++                "text/plain;charset=utf-8",
++                "UTF8_STRING",
++                "text/plain",
++                "text/html",
++                "STRING",
++            ]
++        );
++    }
+ }
+diff --git a/src/wayland.rs b/src/wayland.rs
+index 503461a..38c1b33 100644
+--- a/src/wayland.rs
++++ b/src/wayland.rs
+@@ -8,7 +8,7 @@ use wl_clipboard_rs::copy::{
+ };
+ use wl_clipboard_watch::{Config as WatcherConfig, Event, Selection, Transfer, Watcher};
+ 
+-use crate::snapshot::{Offer, Snapshot, is_x11_target};
++use crate::snapshot::{Offer, Snapshot, capture_priority, is_plain_text_mime, is_x11_target};
+ use crate::{ClipboardUpdate, Config, WorkerEvent};
+ 
+ const SHUTDOWN_POLL_INTERVAL: Duration = Duration::from_millis(100);
+@@ -19,7 +19,7 @@ pub fn run(config: Config, events: &Sender<WorkerEvent>, shutdown: &Receiver<()>
+         config.transfer_timeout,
+     )?;
+     let mut watcher = Watcher::connect_with(watcher_config)?;
+-    events.send(WorkerEvent::Ready).unwrap();
++    events.send(WorkerEvent::WaylandReady).unwrap();
+ 
+     loop {
+         match shutdown.try_recv() {
+@@ -59,6 +59,10 @@ fn capture(
+     let mut mime_types = selection.mime_types().to_vec();
+     mime_types.sort_unstable();
+     mime_types.dedup();
++    mime_types.sort_unstable_by(|left, right| {
++        (capture_priority(left), left.as_str()).cmp(&(capture_priority(right), right.as_str()))
++    });
++    let had_plain_text_offer = mime_types.iter().any(|mime| is_plain_text_mime(mime));
+ 
+     let mut offers = Vec::with_capacity(mime_types.len());
+     let mut total_bytes = 0_usize;
+@@ -75,23 +79,30 @@ fn capture(
+             "Wayland clipboard exceeds its total size limit"
+         );
+ 
+-        let transfer = watcher
+-            .receive(selection, &mime_type)
+-            .with_context(|| format!("failed to receive Wayland MIME type {mime_type:?}"))?;
+-        let Transfer::Complete(data) = transfer else {
+-            return Ok(None);
++        let data = match watcher.receive(selection, &mime_type) {
++            Ok(Transfer::Complete(data)) => data,
++            Ok(_) => return Ok(None),
++            Err(error) => {
++                debug!(%error, %mime_type, "skipping failed Wayland clipboard target");
++                continue;
++            }
+         };
+-        ensure!(
+-            data.len() <= remaining_total,
+-            "Wayland clipboard exceeds its total size limit"
+-        );
++        if data.is_empty() || data.len() > remaining_total {
++            debug!(%mime_type, bytes = data.len(), "skipping empty or oversized Wayland clipboard target");
++            continue;
++        }
+ 
+         total_bytes += data.len();
+         trace!(%mime_type, bytes = data.len(), "captured Wayland clipboard target");
+         offers.push(Offer { mime_type, data });
+     }
+ 
+-    Ok((!offers.is_empty()).then(|| Snapshot::new(offers)))
++    let snapshot = Snapshot::new(offers);
++    if had_plain_text_offer && snapshot.preferred_text_index().is_none() {
++        debug!("discarding partial Wayland clipboard snapshot missing all plain-text targets");
++        return Ok(None);
++    }
++    Ok((snapshot.total_bytes() > 0).then_some(snapshot))
+ }
+ 
+ pub fn publish(snapshot: Snapshot) -> Result<(), Error> {
+diff --git a/src/x11.rs b/src/x11.rs
+index 8ba7f42..5fcfa32 100644
+--- a/src/x11.rs
++++ b/src/x11.rs
+@@ -22,7 +22,7 @@ use x11rb::rust_connection::RustConnection;
+ use x11rb::wrapper::ConnectionExt as WrapperConnectionExt;
+ use x11rb::{COPY_DEPTH_FROM_PARENT, CURRENT_TIME, NONE};
+ 
+-use crate::snapshot::{Offer, Snapshot, is_x11_target};
++use crate::snapshot::{Offer, Snapshot, capture_priority, is_plain_text_mime, is_x11_target};
+ use crate::{ClipboardUpdate, Config, WorkerEvent, X11Command};
+ 
+ const PROPERTY_CHUNK_LONGS: u32 = 16 * 1024;
+@@ -35,6 +35,8 @@ struct Atoms {
+     incr: Atom,
+     property: Atom,
+     targets: Atom,
++    net_supporting_wm_check: Atom,
++    net_wm_name: Atom,
+ }
+ 
+ struct PropertyValue {
+@@ -63,6 +65,9 @@ struct IncrTransfer {
+ 
+ struct ClipboardBridge {
+     conn: RustConnection,
++    root: Window,
++    resource_id_mask: u32,
++    satellite_client_base: Option<u32>,
+     window: Window,
+     atoms: Atoms,
+     config: Config,
+@@ -80,7 +85,12 @@ pub fn run(
+     mut wake: UnixStream,
+ ) -> Result<()> {
+     let mut bridge = ClipboardBridge::new(config, events)?;
+-    bridge.events.send(WorkerEvent::Ready).unwrap();
++bridge
++    .events
++    .send(WorkerEvent::X11Ready {
++        has_satellite: bridge.satellite_client_base.is_some(),
++    })
++    .unwrap();
+ 
+     bridge.event_loop(commands, &mut wake)
+ }
+@@ -108,11 +118,14 @@ impl ClipboardBridge {
+         )?
+         .check()?;
+ 
++        let resource_id_mask = conn.setup().resource_id_mask;
+         let atoms = Atoms {
+             clipboard: intern_atom(&conn, b"CLIPBOARD")?,
+             incr: intern_atom(&conn, b"INCR")?,
+             property: intern_atom(&conn, b"_XWAYCLIP_SELECTION")?,
+             targets: intern_atom(&conn, b"TARGETS")?,
++            net_supporting_wm_check: intern_atom(&conn, b"_NET_SUPPORTING_WM_CHECK")?,
++            net_wm_name: intern_atom(&conn, b"_NET_WM_NAME")?,
+         };
+ 
+         xfixes::query_version(&conn, 5, 0)?.reply()?;
+@@ -128,9 +141,14 @@ impl ClipboardBridge {
+ 
+         let max_property_bytes = conn.maximum_request_bytes() - 32;
+         conn.flush()?;
++        let satellite_client_base =
++            wait_for_satellite_client_base(&conn, root, &atoms, resource_id_mask);
+ 
+         Ok(Self {
+             conn,
++            root,
++            resource_id_mask,
++            satellite_client_base,
+             window,
+             atoms,
+             config,
+@@ -197,7 +215,7 @@ impl ClipboardBridge {
+                     warn!(%error, target = event.target, "failed to serve X11 selection request");
+                 }
+             }
+-            Event::SelectionClear(_) => self.owned = None,
++            Event::SelectionClear(_) => {},
+             Event::PropertyNotify(event) if event.state == Property::DELETE => {
+                 if let Err(error) = self.advance_incr_transfer(*event) {
+                     warn!(%error, "failed to advance X11 INCR transfer");
+@@ -443,14 +461,8 @@ impl ClipboardBridge {
+         );
+ 
+         let target_atoms = decode_atoms(&targets.data);
+-        let mut offers = Vec::with_capacity(target_atoms.len());
+-        let mut total_bytes = 0_usize;
+-
++        let mut targets_to_read = Vec::with_capacity(target_atoms.len());
+         for atom in target_atoms {
+-            if self.pending_change.is_some() {
+-                return Ok(None);
+-            }
+-
+             let name = self.conn.get_atom_name(atom)?.reply()?.name;
+             let Ok(mime_type) = String::from_utf8(name) else {
+                 trace!(atom, "skipping non-UTF-8 X11 target");
+@@ -460,14 +472,37 @@ impl ClipboardBridge {
+                 trace!(%mime_type, "skipping X11 protocol target");
+                 continue;
+             }
++            targets_to_read.push((atom, mime_type));
++        }
++        targets_to_read.sort_unstable_by(|left, right| {
++            (capture_priority(&left.1), left.1.as_str())
++                .cmp(&(capture_priority(&right.1), right.1.as_str()))
++        });
++        let had_plain_text_offer = targets_to_read
++            .iter()
++            .any(|(_, mime_type)| is_plain_text_mime(mime_type));
++
++        let mut offers = Vec::with_capacity(targets_to_read.len());
++        let mut total_bytes = 0_usize;
++
++        for (atom, mime_type) in targets_to_read {
++            if self.pending_change.is_some() {
++                return Ok(None);
++            }
+ 
+             let remaining_total = self.config.max_total_bytes - total_bytes;
+             let target_limit = min(self.config.max_target_bytes, remaining_total);
+-            let value = self.request_target(change.timestamp, atom, target_limit)?;
+-            ensure!(
+-                !value.exceeded_limit,
+-                "clipboard target {mime_type:?} exceeds its size limit"
+-            );
++            let value = match self.request_target(change.timestamp, atom, target_limit) {
++                Ok(value) => value,
++                Err(error) => {
++                    debug!(%error, %mime_type, "skipping failed X11 clipboard target");
++                    continue;
++                }
++            };
++            if value.exceeded_limit || value.data.is_empty() {
++                debug!(%mime_type, bytes = value.data.len(), "skipping empty or oversized X11 clipboard target");
++                continue;
++            }
+ 
+             total_bytes += value.data.len();
+             trace!(%mime_type, bytes = value.data.len(), "captured X11 clipboard target");
+@@ -482,7 +517,12 @@ impl ClipboardBridge {
+             return Ok(None);
+         }
+ 
+-        Ok((!offers.is_empty()).then(|| Snapshot::new(offers)))
++        let snapshot = Snapshot::new(offers);
++        if had_plain_text_offer && snapshot.preferred_text_index().is_none() {
++            debug!("discarding partial X11 clipboard snapshot missing all plain-text targets");
++            return Ok(None);
++        }
++        Ok((snapshot.total_bytes() > 0).then_some(snapshot))
+     }
+ 
+     fn request_target(
+@@ -664,8 +704,28 @@ impl ClipboardBridge {
+         })
+     }
+ 
++    fn is_satellite_owner(&mut self, owner: Window) -> bool {
++        if owner == NONE {
++            return false;
++        }
++        if self.satellite_client_base.is_none() {
++            self.satellite_client_base = detect_satellite_client_base(
++                &self.conn,
++                self.root,
++                &self.atoms,
++                self.resource_id_mask,
++            );
++        }
++        self.satellite_client_base
++            .is_some_and(|base| client_base(owner, self.resource_id_mask) == base)
++    }
++
+     fn remember_change(&mut self, event: XfixesNotify) {
+-        self.pending_change = (event.owner != self.window).then_some(event);
++        if event.owner == self.window || self.is_satellite_owner(event.owner) {
++            self.pending_change = None;
++            return;
++        }
++        self.pending_change = Some(event);
+     }
+ }
+ 
+@@ -682,6 +742,76 @@ fn decode_atoms(bytes: &[u8]) -> Vec<Atom> {
+         .collect()
+ }
+ 
++fn client_base(window: Window, resource_id_mask: u32) -> u32 {
++    window & !resource_id_mask
++}
++
++fn probe_satellite_client_base(
++    conn: &RustConnection,
++    root: Window,
++    atoms: &Atoms,
++    resource_id_mask: u32,
++) -> (Option<u32>, bool) {
++    let wm_reply = conn
++        .get_property(false, root, atoms.net_supporting_wm_check, AtomEnum::WINDOW, 0, 1)
++        .ok()
++        .and_then(|cookie| cookie.reply().ok());
++    let Some(wm_reply) = wm_reply else {
++        return (None, false);
++    };
++    if wm_reply.format != 32 {
++        return (None, false);
++    }
++    let Some(wm_bytes) = wm_reply.value.first_chunk::<4>() else {
++        return (None, false);
++    };
++    let wm_window = u32::from_ne_bytes(*wm_bytes);
++    if wm_window == NONE {
++        return (None, false);
++    }
++    let name_reply = conn
++        .get_property(false, wm_window, atoms.net_wm_name, AtomEnum::ANY, 0, 64)
++        .ok()
++        .and_then(|cookie| cookie.reply().ok());
++    let Some(name_reply) = name_reply else {
++        return (None, false);
++    };
++    if name_reply.value.is_empty() {
++        return (None, false);
++    }
++    let base = (name_reply.value.as_slice() == b"xwayland-satellite")
++        .then(|| client_base(wm_window, resource_id_mask));
++    (base, true)
++}
++
++fn detect_satellite_client_base(
++    conn: &RustConnection,
++    root: Window,
++    atoms: &Atoms,
++    resource_id_mask: u32,
++) -> Option<u32> {
++    probe_satellite_client_base(conn, root, atoms, resource_id_mask).0
++}
++
++fn wait_for_satellite_client_base(
++    conn: &RustConnection,
++    root: Window,
++    atoms: &Atoms,
++    resource_id_mask: u32,
++) -> Option<u32> {
++    for attempt in 0..20 {
++        let (base, wm_name_found) =
++            probe_satellite_client_base(conn, root, atoms, resource_id_mask);
++        if wm_name_found {
++            return base;
++        }
++        if attempt < 19 {
++            thread::sleep(Duration::from_millis(50));
++        }
++    }
++    None
++}
++
+ fn drain_wake(wake: &mut UnixStream) -> Result<()> {
+     let mut buffer = [0_u8; 64];
+     loop {
+@@ -694,3 +824,19 @@ fn drain_wake(wake: &mut UnixStream) -> Result<()> {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::client_base;
++
++    #[test]
++    fn client_base_separates_xwayland_satellite_from_x11_apps() {
++        let mask = 0x001f_ffff;
++        let satellite_base = client_base(0x0020_0005, mask);
++        assert_eq!(client_base(0x0020_0006, mask), satellite_base);
++        assert_eq!(client_base(0x0020_0007, mask), satellite_base);
++        assert_ne!(client_base(0x00c0_0012, mask), satellite_base);
++        assert_ne!(client_base(0x0040_0000, mask), satellite_base);
++        assert_ne!(client_base(0x0100_0001, mask), satellite_base);
++    }
++}

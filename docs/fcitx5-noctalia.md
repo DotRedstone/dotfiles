@@ -20,6 +20,13 @@ Fcitx5 根据桌面明暗偏好选择主题。若两栏指向同一套文件，�
 busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui
 ```
 
+## 首次取色前的回退
+
+[圆角备用主题](../home/dot/fcitx5/rounded-fallback.nix)随用户软件包安装，复用动态模板的形状与边距。
+用户目录中缺少主题文件时，Fcitx5 可从 `XDG_DATA_DIRS` 读取同名的备用文件。
+Matugen 发布成功并重载 Classic UI 后，用户目录中的文件优先。验证时用临时 HOME 和独立会话，
+分别检查缺少主题、生成动态主题、重载三个阶段，不删除现有主题。
+
 ## 兼容主题
 
 默认使用动态圆角主题。Mellow 也适用于原生 Wayland 应用。

@@ -4,7 +4,7 @@
 # Scope: Home Manager
 # ---
 
-{ pkgs, lib, ... }:
+{ config, pkgs, lib, ... }:
 let
   defaults = {
     BROWSER = "zen";
@@ -26,8 +26,16 @@ in
   };
 
   # [Desktop Entries]
-  # Provide zen.desktop alias pointing to zen %U for tools that look for generic zen.desktop
+  # 保留原桌面 ID、窗口关联和隐私窗口等动作，只统一启动器显示名称。
+  xdg.dataFile."applications/zen-beta.desktop".source =
+    pkgs.runCommand "zen-launcher.desktop" { } ''
+      sed 's/^Name=Zen Browser (Beta)$/Name=Zen Browser/' \
+        ${config.programs.zen-browser.finalPackage}/share/applications/zen-beta.desktop > "$out"
+    '';
+
+  # 部分程序按 zen.desktop 查找浏览器，兼容入口不参与启动器搜索。
   xdg.desktopEntries.zen = {
+    noDisplay = true;
     name = "Zen Browser";
     genericName = "Web Browser";
     exec = "zen %U";

@@ -11,6 +11,7 @@
     ./extensions.nix
     ./search.nix
     ./theme.nix
+    ./live-theme
     ./native-messaging.nix
   ];
 }

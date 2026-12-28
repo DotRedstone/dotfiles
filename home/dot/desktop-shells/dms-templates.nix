@@ -129,6 +129,6 @@ in
     [templates.zen_browser_content]
     input_path = "${homeDir}/.local/state/noctalia/community-templates/zen-browser/zen-userContent.css"
     output_path = "${homeDir}/.cache/noctalia/zen-browser/zen-userContent.css"
-    post_hook = "bash '${homeDir}/.local/state/noctalia/community-templates/zen-browser/apply.sh' >/dev/null 2>&1 || true"
+    post_hook = "'${homeDir}/.local/libexec/zen-sync-content' && bash '${homeDir}/.local/state/noctalia/community-templates/zen-browser/apply.sh'"
   '';
 }

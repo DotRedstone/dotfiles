@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>MD3 Color Sync</title>
+<style>
+  :root { color-scheme: light dark; font: menu; }
+  body { margin: 16px; max-width: 38rem; }
+  h2 { font-size: 1.15rem; }
+  p { line-height: 1.6; }
+  label { display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 18px; margin: 3px 0; background: color-mix(in srgb, CanvasText 7%, Canvas);
+    border-radius: 6px; cursor: pointer; }
+  label:first-child { border-radius: 20px 20px 6px 6px; }
+  label:last-child { border-radius: 6px 6px 20px 20px; }
+  input { width: 19px; height: 19px; }
+  label:has(:checked) { background: color-mix(in srgb, AccentColor 20%, Canvas); }
+</style>
+<h2>网站深色配色</h2>
+<p>桌面和网站都处于深色模式时，背景、侧栏和输入区跟随壁纸取色。关闭后恢复网站原有样式。</p>
+<div id="sites"></div>
+<p>全站同步需要访问 HTTP 和 HTTPS 网站的权限。只向顶层网页注入配色 CSS，在 Dark Reader 动态深色模式下生效。关闭后恢复启动时色板并撤销全站授权。</p>
+<p>四个独立站点由各自开关控制，优先于全站规则。可在下方排除普通网站，每行填写一个完整域名，包含该域名的子域。</p>
+<textarea id="exclude" rows="4" aria-label="全站取色排除域名" placeholder="example.org"></textarea>
+<button id="save">保存排除名单</button>
+<p role="status"></p>
+<script src="sites.js"></script>
+<script src="options.js"></script>
+</html>

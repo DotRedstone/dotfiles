@@ -20,11 +20,14 @@
     "extensions.activeThemeID" = "default-theme@mozilla.org";
     "zen.view.window.scheme" = 2; # 2 = Follow system (Auto)
     "zen.theme.use-system-colors" = true;
+    # 允许本地 MD3 扩展通过 theme.update 更新现有窗口。
+    "zen.theme.disable-lightweight" = false;
     "devtools.chrome.enabled" = true;
 
     # [Typography]
     # Matching Warden's system-wide fonts
     "font.name.sans-serif.zh-CN" = "FZYJHK B";
+    "font.name-list.sans-serif.zh-CN" = "FZYJHK B, Maple Mono NF";
     "font.name.serif.zh-CN" = "FZYJHK B";
     "font.name.monospace.zh-CN" = "Maple Mono NF";
     "font.name-list.monospace.zh-CN" = "Maple Mono NF, FZYJHK B, Sarasa Mono SC";
@@ -34,6 +37,12 @@
     "font.name.serif.x-western" = "FZYJHK B";
     "font.name.monospace.x-western" = "Maple Mono NF";
     "font.default.x-western" = "sans-serif";
+
+    "font.name.sans-serif.x-unicode" = "Maple Mono NF";
+    "font.name.serif.x-unicode" = "FZYJHK B";
+    "font.name.monospace.x-unicode" = "Maple Mono NF";
+    "font.name-list.monospace.x-unicode" = "Maple Mono NF, FZYJHK B, Sarasa Mono SC";
+    "font.default.x-unicode" = "sans-serif";
 
     # [Downloads]
     "browser.download.dir" = "/home/dot/Downloads";

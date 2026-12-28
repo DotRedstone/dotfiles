@@ -62,6 +62,7 @@
 
     # --- Game ---
     ./axolotl
+    ./bedrock-on-linux
     ./mangohud
     ./steam
   ];

@@ -21,6 +21,26 @@
         "type": "github"
       }
     },
+    "bedrock-on-linux": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798305201,
+        "narHash": "sha256-SOKEYAyXsRo2Um3Px5MDtTwdCPui8x6P5S6SelH8J9Q=",
+        "owner": "Wyze3306",
+        "repo": "BedrockOnLinux",
+        "rev": "7a80b5d104551bf6c7fbd2a1dfd5416fdcf48d14",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Wyze3306",
+        "repo": "BedrockOnLinux",
+        "type": "github"
+      }
+    },
     "codex-desktop-linux": {
       "inputs": {
         "flake-utils": "flake-utils_2",
@@ -335,6 +355,7 @@
     "root": {
       "inputs": {
         "antigravity-nix": "antigravity-nix",
+        "bedrock-on-linux": "bedrock-on-linux",
         "codex-desktop-linux": "codex-desktop-linux",
         "darwin": "darwin",
         "home-manager": "home-manager",

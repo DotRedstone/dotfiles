@@ -49,6 +49,10 @@
     codex-desktop-linux.url = "github:ilysenko/codex-desktop-linux";
     codex-desktop-linux.inputs.nixpkgs.follows = "nixpkgs";
 
+    # [Minecraft Bedrock]
+    bedrock-on-linux.url = "github:Wyze3306/BedrockOnLinux";
+    bedrock-on-linux.inputs.nixpkgs.follows = "nixpkgs";
+
     # [Zen Browser]
     zen-browser.url = "github:0xc000022070/zen-browser-flake";
     zen-browser.inputs.nixpkgs.follows = "nixpkgs";

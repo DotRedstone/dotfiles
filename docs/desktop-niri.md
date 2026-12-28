@@ -68,7 +68,7 @@ niri validate
 
 | 按键 | 功能 |
 | :--- | :--- |
-| `Mod + Return` | 启动 Ghostty (终端) |
+| `Mod + Return` | 通过 D-Bus 请求 Ghostty 新建窗口，实例不存在或调用失败时执行 `ghostty` |
 | `Mod + W` | 启动 Zen Browser |
 | `Mod + E` | 启动 Dolphin |
 | `Mod + Space` | 切换 Fcitx5 输入法 |

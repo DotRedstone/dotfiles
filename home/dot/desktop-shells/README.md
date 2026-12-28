@@ -19,7 +19,13 @@ ANSI 1 至 15 按 4.5∶1 的文字对比度目标校正。自选终端色板沿
 切换日夜后用 `ghostty +show-config` 核对背景、文字、选中态和 ANSI 色，再检查
 `~/.cache/dms/dms-colors.json` 的两套 `colors`。应用内固定色和网页内容需要单独检查。
 
+壁纸取色页直接展示当前规范可用的 Matugen 方案，和主题页共用预览及选择状态。2025 规范提供 Tonal Spot、Vibrant、Expressive、Neutral。2021 规范还提供其他方案，实际选项由运行版本决定。
+
 ## Warden 外观
+
+在 DMS 的顶栏外观页通过「组件样式」选择自动、药丸、分段或扁平。自动沿用当前预设，其他三项按栏覆盖组件外形。自动与药丸都将原生 widgetStyle 保存为 pills，使用 wardenAutoGroup 区分，旧布局默认自动。独立插件开启桌面混搭时由插件的 BarTile 控制底板与铃铛前景，修改内置底板不会改变混搭层。
+
+内置自动布局在横栏按实际显示顺序拼接相邻的小控件，长度上限为控件厚度的三倍。隐藏项不占位，溢出入口、分隔符、启动按钮、时钟、音乐、工作区、托盘和宽控件断开。颜色和资源进度条单独判断，不依赖插件分组名单。
 
 [构建定义](./dms-package.nix)将 Go 主程序与上游界面打包为基础层，所有 Warden 界面修改在第二层执行。
 [通知](./warden/notifications.patch)提供窗口匹配逻辑，[托盘](./warden/tray.patch)复用它。
@@ -30,6 +36,7 @@ ANSI 1 至 15 按 4.5∶1 的文字对比度目标校正。自选终端色板沿
 
 首次启动前若用户没有 DMS 设置或现有布局，服务从 [layout.json](./warden/layout.json) 初始化
 `~/.config/dms/config.d/90-warden-md3.json`。已有桌面由用户维护此文件，更新包不会替换它。
+顶栏与控制中心复用电池详情中的[临时充满开关](../../../docs/maintenance.md#warden-电池养护)。
 布局只声明组件位置，社区插件另行安装。试用插件的布局和快捷键只在本机配置。
 
 回退时使用上一个 Home Manager generation 的 `activate`。若曾用 systemd 覆盖文件试用其他外壳，
@@ -57,7 +64,7 @@ R4 的 `SHA256SUMS` 摘要和安装目录标识见下方。升级图标包时同
   tmp=$(mktemp -d)
   trap 'rm -rf -- "$tmp"' EXIT
   HOME="$tmp" XDG_CACHE_HOME="$tmp/.cache" python3 home/dot/desktop-shells/warden/install-monetcraft.py "$src"
-  test "$(readlink "$tmp/.local/share/warden-monetcraft/current")" = 4c1a6e078294177c
+  test "$(readlink "$tmp/.local/share/warden-monetcraft/current")" = f9322ed1ef552a8a
 )
 ```
 
@@ -80,9 +87,13 @@ R4 的 `SHA256SUMS` 摘要和安装目录标识见下方。升级图标包时同
 - `kdeglobals-injector` 调用 [主题渲染脚本](../theme/monetcraft.py)，只替换 SVG 标明的颜色角色。
   微信、QQ、Orca IDE、FuoEvolve 缺少应用 SVG 时，渲染器从本地实心字体生成对应图标，使用主色容器和配对前景色。
   本地启动项分别使用 `Icon=orca-ide` 和 `Icon=fuoevolve`，避免绝对路径跳过主题。通用开发和文件管理器图标不映射到品牌。
+  Antigravity Manager 的 `am-gui` 复用 `mc_antigravity_tools` 与对应 SVG。托盘同时核对通用 `main-tray` 标识和 `am-gui` 标题，避免误配其他 Tauri 应用。
   Orca IDE 的 Wayland 窗口上报 `orca`。在 DMS 运行中应用的 `appIdSubstitutions` 添加精确规则 `orca` → `orca-ide`，避免 Dock 选中同名读屏软件图标。保留系统的 `orca` 图标。
   应用字形优先匹配完整 ID，再尝试去掉文件扩展名。Telegram 的 `org.telegram.desktop` 和窗口类名 `TelegramDesktop` 共用 `mc_telegram`。
+  渲染完成后原子更新 ~/.local/share/warden-monetcraft/rendered/dock.json。Dock 按索引读取带色板摘要的 SVG 路径，避免同一明暗模式下换壁纸仍命中旧图片。未命中时沿用 DMS 路径。悬停只放大图标时启用 magnification 并关闭 magnificationExpand。
   KDE 使用当前明暗变体，GTK 和 Qt 可通过 `~/.local/share/icons/MonetCraft-Warden` 访问同一套图标。
+  [回退索引](../theme/icon-fallback.py) 在构建时按 Papirus、Breeze 的继承顺序为每个名称保留一个可缩放 SVG，生成明暗两套 GTK 缓存，最后回退到 hicolor。
+  保持系统级同名主题仅含继承索引，避免 GTK 再次枚举整套 Papirus。升级后执行 `kdeglobals-injector` 更新当前变体，另一个变体在切换明暗时重新生成。
   缺少本地资源时使用 Papirus。核对 `~/.config/kdeglobals` 中的 `[Icons]` 和 `gsettings get org.gnome.desktop.interface icon-theme`。
 - [Yazi 模板转换](../yazi/monetcraft.py) 在服务启动前处理社区模板。安装时校验可选的 `Fonts/yazi.tsv` 并将其纳入版本摘要。文件名和扩展名分别匹配，优先复用专属字形，再按原图标和 MIME 类型回退。未命中的规则保留原图，缺少码位表时跳过转换。
   安装器在 `~/.local/share/fonts/` 链接实心字体。用 `ghostty +show-face --string="$(printf '\U001005b3')"` 检查字体回退，
@@ -106,7 +117,7 @@ Blueman 托盘按 `blueman-tray`、`blueman-active` 和 `blueman-disabled` 选�
 
 - [公共控件样式](../theme/controls/) 由 GTK 3、GTK 4 和 Qt Widgets 分别加载。GTK 在 Matugen 模板末尾追加搜索框、对话框按钮和弹出菜单样式，保留个人 `gtk.css`。入口需导入同目录的 `noctalia.css`。Qt 通过 qt5ct 和 qt6ct 的 `Interface/stylesheets` 使用动态调色板，覆盖菜单、对话框按钮及带清除按钮的对话框输入框。KDE 文件窗口继续用 WardenFiles。应用自绘控件可能不读取这些规则。
 - **GTK 3** 由 DMS 配合 Matugen 切换主题。浅色使用 `adw-gtk3`，深色使用 `adw-gtk3-dark`。执行 `hms` 后对照 `dms ipc call theme getMode` 与 `gsettings get org.gnome.desktop.interface gtk-theme`，避免浅色对话框沿用深色主题的白字。
-- [Codex Desktop](../codex/theme.nix) 通过 Matugen 生成两套原生主题。[同步脚本](../codex/sync-theme.py) 仅更新已有普通文件 `~/.codex/config.toml` 的 `desktop.appearanceLightChromeTheme` 和 `desktop.appearanceDarkChromeTheme`，将旧版默认界面字体 Inter 迁移到 Maple Mono NF，保留其他自选字体和明暗偏好。首次使用先运行一次客户端，让它创建 `[desktop]`。选择系统外观后，深浅模式使用各自色板。换壁纸后若窗口仍显示旧颜色，完全退出再打开。
+- [Codex Desktop](../codex/theme.nix) 通过 Matugen 生成两套原生主题。[同步脚本](../codex/sync-theme.py) 仅更新已有普通文件 `~/.codex/config.toml` 的 `desktop.appearanceLightChromeTheme` 和 `desktop.appearanceDarkChromeTheme`，将旧版默认界面字体 Inter 迁移到 Maple Mono NF，保留其他自选字体和明暗偏好。首次使用先运行一次客户端，让它创建 `[desktop]`。选择系统外观后，深浅模式使用各自色板。本地客户端通过[窗口色板监听](../codex/warden-menus/palette.js)刷新已打开的自定义主题。升级客户端本身后需完全退出再打开。
 - [编辑器主题](./dms-color-scheme.nix) 使用 DMS 的语法和终端色。VS Code 和 Antigravity 编辑器需先安装并选用 `NoctaliaTheme`。同步只更新已有扩展目录，保留图标主题。Antigravity 主应用另用自身的深浅主题种子。
 - 验证时分别检查 Matugen 生成文件、应用实际选中的主题和运行中界面。单独验证时使用临时 HOME 和只含测试模板的配置，避免执行其他应用的钩子。
 

@@ -53,13 +53,32 @@ let
           }'
     '';
   });
+  cloudPlugins = pkgs.stdenv.mkDerivation {
+    name = "warden-cloud-plugins";
+    src = ./cloud;
+    nativeBuildInputs = [
+      pkgs.cmake
+      pkgs.kdePackages.extra-cmake-modules
+    ];
+    buildInputs = [
+      pkgs.kdePackages.kio
+      pkgs.qt6.qtbase
+    ];
+    doInstallCheck = true;
+    installCheckPhase = ''
+      export HOME="$TMPDIR/test-home" XDG_RUNTIME_DIR="$TMPDIR/test-run" QT_QPA_PLATFORM=offscreen
+      mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR"
+      ./checkcloud "$out"
+    '';
+    dontWrapQtApps = true;
+  };
   dolphinWrapped = pkgs.symlinkJoin {
     name = "dolphin-wrapped";
     paths = [ dolphin ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       wrapProgram $out/bin/dolphin \
-        --prefix QT_PLUGIN_PATH : "${stylePlugins}:${pkgs.kdePackages.qtsvg}/lib/qt-6/plugins:${pkgs.kdePackages.plasma-integration}/lib/qt-6/plugins:${pkgs.kdePackages.breeze}/lib/qt-6/plugins:${pkgs.kdePackages.kdegraphics-thumbnailers}/lib/qt-6/plugins:${pkgs.kdePackages.ffmpegthumbs}/lib/qt-6/plugins:${pkgs.kdePackages.kimageformats}/lib/qt-6/plugins:${pkgs.kdePackages.kio-extras}/lib/qt-6/plugins:${pkgs.kdePackages.ark}/lib/qt-6/plugins:${pkgs.kdePackages.kio-admin}/lib/qt-6/plugins" \
+        --prefix QT_PLUGIN_PATH : "${stylePlugins}:${cloudPlugins}:${pkgs.kdePackages.qtsvg}/lib/qt-6/plugins:${pkgs.kdePackages.plasma-integration}/lib/qt-6/plugins:${pkgs.kdePackages.breeze}/lib/qt-6/plugins:${pkgs.kdePackages.kdegraphics-thumbnailers}/lib/qt-6/plugins:${pkgs.kdePackages.ffmpegthumbs}/lib/qt-6/plugins:${pkgs.kdePackages.kimageformats}/lib/qt-6/plugins:${pkgs.kdePackages.kio-extras}/lib/qt-6/plugins:${pkgs.kdePackages.ark}/lib/qt-6/plugins:${pkgs.kdePackages.kio-admin}/lib/qt-6/plugins" \
         --prefix XDG_DATA_DIRS : "${customPapirus}/share:${pkgs.kdePackages.breeze-icons}/share:${pkgs.kdePackages.breeze}/share:${pkgs.kdePackages.plasma-integration}/share:${pkgs.kdePackages.kio-extras}/share:${pkgs.kdePackages.ark}/share:${pkgs.kdePackages.kio-admin}/share" \
         --set QT_STYLE_OVERRIDE Breeze \
         --set QT_QPA_PLATFORMTHEME kde \

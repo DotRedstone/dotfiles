@@ -1,0 +1,8 @@
+{
+    "KPlugin": {
+        "Name": "Cloud storage",
+        "Name[zh_CN]": "云盘",
+        "MimeTypes": ["all/all", "inode/directory", "application/octet-stream"]
+    },
+    "X-KDE-Protocol": "file"
+}

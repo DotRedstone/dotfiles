@@ -8,6 +8,8 @@
   home.packages = with pkgs; [
     nodejs
     pnpm
+    yarn
     gh
+    agent-browser
   ];
 }

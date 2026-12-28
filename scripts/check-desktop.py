@@ -1,4 +1,5 @@
 """Check Warden's Niri bindings and the evaluated Matugen config from stdin."""
+import configparser
 import json
 import re
 import subprocess
@@ -31,6 +32,32 @@ def bindings(path, inherited):
     if seen == inherited:
         sys.exit(f"{path}: 未找到快捷键，请检查 binds 块或更新解析规则")
     return seen
+
+
+def check_fcitx_themes():
+    # 直接检查源模板，兼容独立渲染和批量发布两种方式。
+    for path in (ROOT / "home/dot/fcitx5/templates").glob("*/theme.conf.template"):
+        config = configparser.ConfigParser(interpolation=None)
+        config.read_string(path.read_text())
+        for area in ("InputPanel", "Menu"):
+            for part in ("Background", "Highlight"):
+                section = f"{area}/{part}"
+                image = path.parent / (config[section]["Image"] + ".template")
+                svg = ET.parse(image).getroot()
+                margin = config[section + "/Margin"]
+                # 九宫格的中心行和列都要有可拉伸像素。
+                if (margin.getint("Left") + margin.getint("Right") >= int(svg.attrib["width"]) or
+                        margin.getint("Top") + margin.getint("Bottom") >= int(svg.attrib["height"])):
+                    sys.exit(f"{image}: {section} 九宫格无可拉伸区域")
+                if path.parent.name.startswith("noctalia-inflex"):
+                    base = svg[0]
+                    width, height = svg.attrib["viewBox"].split()[2:]
+                    if (base.tag != "{http://www.w3.org/2000/svg}rect" or
+                            base.get("width") != width or base.get("height") != height or
+                            base.get("fill") != config[section]["Color"] or
+                            any(float(base.get(key, "0")) != 0 for key in ("rx", "ry", "x", "y")) or
+                            any(float(base.get(key, "1")) != 1 for key in ("opacity", "fill-opacity"))):
+                        sys.exit(f"{image}: Inflex 需要覆盖全图的不透明矩形底色")
 
 
 def check_templates(templates):
@@ -99,6 +126,7 @@ def check_templates(templates):
 
 
 if __name__ == "__main__":
+    check_fcitx_themes()
     common = bindings("home/dot/niri/config.kdl", {})
     effective = bindings("home/dot/desktop-shells/dms-binds.kdl", common)
     print(f"Niri + DMS 共 {len(effective)} 个快捷键")

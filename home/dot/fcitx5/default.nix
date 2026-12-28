@@ -10,6 +10,7 @@
     ./config
     ./rime
     ./theme.nix
+    ./rounded-fallback.nix
     ./toggle.nix
   ];
 }

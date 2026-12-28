@@ -57,7 +57,7 @@
     ./vscode
     ./dev
     ./antigravity
-    ./antigravity-tools
+    ./antigravity-manager
     ./harness
 
     # --- Game ---

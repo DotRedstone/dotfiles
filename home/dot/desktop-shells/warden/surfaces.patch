@@ -159,3 +159,59 @@
 @@ -790 +797 @@
 -                                    readonly property bool isTwoColumn: rightFlickable.width > 550
 +                                    readonly property bool isTwoColumn: rightFlickable.width > (Theme.warden ? 740 : 550)
+--- a/Modules/Settings/WallpaperColorsTab.qml
++++ b/Modules/Settings/WallpaperColorsTab.qml
+@@ -793,0 +794,22 @@
++        SettingsRow {
++            visible: root.dynamicTheme && Theme.matugenAvailable
++            tab: "wallpaper"
++            tags: ["scheme", "palette", "matugen", "expressive"]
++            settingKey: "wallpaperSchemePicker"
++            title: I18n.tr("Matugen palette")
++            subtitle: Theme.getMatugenScheme(SettingsData.matugenScheme).description
++            body: SettingsSwatchGrid {
++                readonly property string previewKey: MatugenPreviewService.key
++                readonly property bool available: Theme.matugenAvailable && root.dynamicTheme
++                width: parent.width
++                options: MatugenPreviewService.schemeOptions
++                currentValue: SettingsData.matugenScheme
++                enabled: MatugenPreviewService.ready
++                opacity: enabled ? 1 : Theme.pendingOpacity
++                onSelected: value => SettingsData.setMatugenScheme(value)
++                onPreviewKeyChanged: if (available) MatugenPreviewService.refresh()
++                onAvailableChanged: if (available) MatugenPreviewService.refresh()
++                Component.onCompleted: if (available) MatugenPreviewService.refresh()
++            }
++        }
++
+--- a/Modules/Settings/DBarAppearanceTab.qml
++++ b/Modules/Settings/DBarAppearanceTab.qml
+@@ -643 +643 @@
+-                resetKeys: ["widgetStyle"]
++                resetKeys: bar.selectedBarConfig?.wardenExpressive === true ? ["widgetStyle", "wardenAutoGroup"] : ["widgetStyle"]
+@@ -647 +647,2 @@
+-                    choices: [
++                    readonly property bool expressive: bar.selectedBarConfig?.wardenExpressive === true
++                    choices: (expressive ? [{ key: "auto", label: I18n.tr("Auto") }] : []).concat([
+@@ -660,5 +661,6 @@
+-                    ]
+-                    selectedKey: bar.selectedBarConfig?.widgetStyle ?? "pills"
+-                    onSelected: key => SettingsData.updateBarConfig(bar.selectedBarId, {
+-                            widgetStyle: key
+-                        })
++                    ])
++                    selectedKey: expressive && bar.selectedBarConfig?.wardenAutoGroup !== false && (bar.selectedBarConfig?.widgetStyle ?? "pills") === "pills"
++                        ? "auto" : (bar.selectedBarConfig?.widgetStyle ?? "pills")
++                    onSelected: key => SettingsData.updateBarConfig(bar.selectedBarId, expressive
++                        ? {widgetStyle: key === "auto" ? "pills" : key, wardenAutoGroup: key === "auto"}
++                        : {widgetStyle: key})
+--- a/Modules/Settings/Widgets/SettingsLayoutPicker.qml
++++ b/Modules/Settings/Widgets/SettingsLayoutPicker.qml
+@@ -175,2 +175,2 @@
+-                                joinedStart: style === "segments" && index > 0
+-                                joinedEnd: style === "segments" && index < 2
++                                joinedStart: (style === "segments" && index > 0) || (style === "auto" && index === 1)
++                                joinedEnd: (style === "segments" && index < 2) || (style === "auto" && index === 0)
+@@ -197 +197 @@
+-                                anchors.verticalCenter: parent.verticalCenter
++                                anchors.verticalCenter: parent ? parent.verticalCenter : undefined

@@ -136,15 +136,35 @@
          // Without a body, toggles show their state in the icon tint alone.
          if (bare && showsActive)
              return CcMetrics.bareActiveIcon;
-@@ -118,7 +123,7 @@
+@@ -118,10 +123,18 @@
      readonly property color iconBoxColor: {
          if (!available)
              return Theme.onSurface_12;
 -        return showsActive ? CcMetrics.tileActiveColor : CcMetrics.iconBoxInactiveColor;
 +        return wardenTile && bodyActive && Theme.warden ? Theme.onPrimary : showsActive ? CcMetrics.tileActiveColor : CcMetrics.iconBoxInactiveColor;
      }
-
+ 
      property real bodyRadius: bodyLayer.pressed && Theme.shapeMorph ? Math.min(Theme.cornerRadiusM, width / 2, bodyHeight / 2) : restRadius
++    property bool bodyRadiusReady: false
++    function enableBodyRadiusAnim() {
++        if (root.live && root.width > 0 && root.bodyHeight > 0)
++            root.bodyRadiusReady = true;
++    }
++    onWidthChanged: if (live && !bodyRadiusReady && width > 0 && bodyHeight > 0) Qt.callLater(root.enableBodyRadiusAnim)
++    onLiveChanged: if (!live) bodyRadiusReady = false; else Qt.callLater(root.enableBodyRadiusAnim)
++    Component.onCompleted: Qt.callLater(root.enableBodyRadiusAnim)
+     property real iconBoxRadius: {
+         if (boxLayer.pressed && Theme.shapeMorph)
+             return Math.min(Theme.cornerRadiusS, CcMetrics.iconBoxSize / 2);
+@@ -185,7 +198,7 @@
+     }
+
+     Behavior on bodyRadius {
+-        enabled: CcMetrics.animationsEnabled && !SettingsData.reduceMotion
++        enabled: root.bodyRadiusReady && root.visible && root.live && CcMetrics.animationsEnabled && !SettingsData.reduceMotion
+         NumberAnimation {
+             duration: Theme.expressiveDurations.expressiveEffects
+             easing.type: Easing.BezierSpline
 --- a/Modules/ControlCenter/utils/widgets.js
 +++ b/Modules/ControlCenter/utils/widgets.js
 @@ -108,6 +108,10 @@

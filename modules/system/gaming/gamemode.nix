@@ -181,14 +181,19 @@ let
       }
 
       const char *mode = argv[1];
-      if (strcmp(mode, "power-saver") == 0 ||
+      if (strcmp(mode, "battery-restore") == 0 ||
+          strcmp(mode, "power-saver") == 0 ||
           strcmp(mode, "low-power") == 0 ||
           strcmp(mode, "quiet") == 0) {
         set_platform_profile("low-power");
         set_policy_value("scaling_available_governors", "scaling_governor", "powersave");
         set_policy_value("energy_performance_available_preferences", "energy_performance_preference", "power");
         set_energy_bias("15");
-        set_intel_pstate_power_saver();
+        // 离电退出游戏时交回常规电源管理，避免插电后仍被手动省电档禁用睿频。
+        if (strcmp(mode, "battery-restore") == 0)
+          set_intel_pstate_balanced();
+        else
+          set_intel_pstate_power_saver();
         return 0;
       }
 
@@ -336,10 +341,18 @@ let
           write_state performance
           ;;
         end|balanced)
-          set_fan_mode balanced
-          set_system_mode balanced
-          set_power_profile balanced
-          write_state balanced
+          # 只在游戏退出时跟随供电，显式选择平衡档仍然有效。
+          if [ "$1" = end ] && [ "$(cat /sys/class/power_supply/ADP1/online 2>/dev/null || echo 1)" = 0 ]; then
+            set_system_mode battery-restore
+            set_power_profile power-saver low-power
+            set_fan_mode quiet
+            write_state power-saver
+          else
+            set_fan_mode balanced
+            set_system_mode balanced
+            set_power_profile balanced
+            write_state balanced
+          fi
           ;;
         *)
           echo "Usage: gaming-power-mode [power-saver|balanced|balanced-performance|performance]" >&2

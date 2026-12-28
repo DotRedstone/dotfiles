@@ -42,7 +42,8 @@ in
     description = "Sync power profile with AC adapter state (ADP1)";
     after = [ "power-profiles-daemon.service" ];
     wants = [ "power-profiles-daemon.service" ];
-    wantedBy = [ "multi-user.target" ];
+    # 电源守护进程排在 multi-user.target 之后，挂回该目标会形成启动环路。
+    wantedBy = [ "graphical.target" ];
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${autoProfileScript}";

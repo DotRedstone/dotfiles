@@ -1,10 +1,12 @@
 # ---
 # Module: User Maintenance
-# Description: Automated cleanup for Home Manager generations, profiles, and temporary caches
+# Description: User scheduling and automated generation and cache cleanup
 # Scope: Home Manager
 # ---
 
 { pkgs, ... }: {
+  imports = [ ./profile.nix ];
+
   # [Generation Cleanup Service]
   systemd.user.services.home-manager-auto-expire = {
     Unit.Description = "Expire old Home Manager generations and user profile links";

@@ -8,7 +8,7 @@
 {
   programs.nixvim.extraConfigLuaPre = ''
     -- [LSP] Log level
-    vim.lsp.set_log_level("warn")
+    vim.lsp.log.set_level("warn")
 
     -- [UI] Silence specific noise
     local original_notify = vim.notify
@@ -99,7 +99,24 @@
         tailwindcss.enable = true;
         taplo.enable = true;
         ts_ls.enable = true;
-        volar.enable = true;
+        volar = {
+          enable = true;
+          package =
+            let
+              server = pkgs.vue-language-server;
+            in
+            # 仅在上游固定使用不安全的 pnpm 11.27.0 时覆盖打包逻辑。
+            if (pkgs.lib.functionArgs server.override) ? pnpm_11_27_0 then
+              (server.override { pnpm_11_27_0 = pkgs.pnpm_11; }).overrideAttrs (old: {
+                # 新版 pnpm prune 会校验 workspace:*，需保留工作区目录。
+                preInstall = builtins.replaceStrings
+                  [ "mv packages packages.dontpruneme" "mv packages.dontpruneme packages" ]
+                  [ "" "" ]
+                  old.preInstall;
+              })
+            else
+              server;
+        };
         yamlls.enable = true;
       };
     };

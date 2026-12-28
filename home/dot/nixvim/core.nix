@@ -4,10 +4,29 @@
 # Scope: Home Manager
 # ---
 
-{ pkgs, ... }: {
+{ pkgs, ... }:
+let
+  # Neovim 0.13 将 vim.F.if_nil 标为弃用。四个插件完成迁移后可移除此覆盖。
+  pluginOverlay = _: prev: {
+    vimPlugins = prev.vimPlugins.extend (_: plugins:
+      pkgs.lib.genAttrs [
+        "bufferline-nvim"
+        "luasnip"
+        "nvim-web-devicons"
+        "plenary-nvim"
+      ] (name: plugins.${name}.overrideAttrs (old: {
+        postPatch = (old.postPatch or "") + ''
+          find lua -type f -name '*.lua' -exec sed -i 's/\bvim\.F\.if_nil\b/vim.nonnil/g' {} +
+        '';
+      }))
+    );
+  };
+in
+{
   programs.nixvim = {
     enable = true;
-    nixpkgs.useGlobalPackages = true;
+    nixpkgs.pkgs = pkgs;
+    nixpkgs.overlays = [ pluginOverlay ];
 
     defaultEditor = true;
     viAlias = true;

@@ -1,6 +1,6 @@
 # ---
-# Module: Orca IDE Theme
-# Description: 用 Matugen 生成 Orca 原生明暗主题数据
+# Module: Orca IDE
+# Description: 安装 Orca IDE 并用 Matugen 生成原生明暗主题数据
 # Scope: Home Manager
 # ---
 
@@ -73,6 +73,8 @@ let
   '';
 in
 {
+  home.packages = [ (pkgs.callPackage ./orca-package.nix { }) ];
+
   xdg.configFile."matugen/config.toml".text = lib.mkAfter (
     lib.concatMapStrings (mode: output mode "themes/${mode}.json" (palette mode)) modes
     + output "manifest" "orca-plugin.json" manifest

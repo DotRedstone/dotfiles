@@ -167,8 +167,8 @@ in {
       gundo = "git reset --soft HEAD~1";
 
       # --- NixOS Management (nh/nrs) ---
-      nrs    = "nh os switch -H warden ~/.dotfiles";
-      nrb    = "nh os boot -H warden ~/.dotfiles";
+      nrs    = "warden-build nh os switch -H warden ~/.dotfiles";
+      nrb    = "warden-build nh os boot -H warden ~/.dotfiles";
       nsl    = "sudo nix-env -p /nix/var/nix/profiles/system --list-generations";
       nsd    = "sudo nix-env -p /nix/var/nix/profiles/system --delete-generations";
       nclean = "nh clean all --keep 5";
@@ -178,7 +178,7 @@ in {
       nrss        = "deploy-server";
 
       # --- Home Manager (nh/hms) ---
-      hms = "nh home switch ~/.dotfiles";
+      hms = "warden-build nh home switch ~/.dotfiles";
       hml = "home-manager generations";
       hme = "home-manager expire-generations \"-0 days\"";
 

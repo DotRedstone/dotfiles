@@ -5,7 +5,7 @@
 # ---
 
 { pkgs, ... }: {
-  imports = [ ./profile.nix ];
+  imports = [ ./scheduling.nix ./profile.nix ];
 
   # [Generation Cleanup Service]
   systemd.user.services.home-manager-auto-expire = {

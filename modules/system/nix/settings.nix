@@ -5,6 +5,9 @@
 # ---
 
 { ... }: {
+  # 构建进程由守护进程派生，在 system.slice 内给其他系统服务让出 CPU。
+  systemd.services.nix-daemon.serviceConfig.CPUWeight = 25;
+
   nix.settings = {
     # [Features]
     experimental-features = [ "nix-command" "flakes" ];

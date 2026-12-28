@@ -81,6 +81,7 @@ in
     [templates.gtk4_noctalia]
     input_path = "${gtkTemplate "4"}"
     output_path = "${homeDir}/.config/gtk-4.0/noctalia.css"
+    post_hook = "bash '${noctaliaAssets}/templates/gtk/apply.sh' {{ mode }} >/dev/null 2>&1 || true"
 
     [templates.qt5_noctalia]
     input_path = "${noctaliaAssets}/templates/qt/qtct.conf"

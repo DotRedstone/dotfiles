@@ -50,7 +50,11 @@ QtObject { function env(key) { return "" } }""",
 QtObject {
     property string path
     property bool printErrors
+    property bool watchChanges
+    signal fileChanged()
+    signal loadFailed(int error)
     signal loaded()
+    function reload() { loadFailed(1) }
     function text() { return "" }
 }""",
     })
@@ -117,6 +121,11 @@ Item {
 
 def compile_library(source, root):
     compiler = Path(QLibraryInfo.path(QLibraryInfo.LibraryExecutablesPath)) / "qmlcachegen"
+    # Nix 的 qtbase 和 qtdeclarative 不共享 libexec 目录。
+    if not compiler.is_file():
+        compiler = shutil.which("qmlcachegen")
+        if not compiler:
+            raise SystemExit("请将对应 Qt 版本的 qtdeclarative/libexec 加入 PATH")
     files = [source / name for name in ("Common/Theme.qml", "Common/SettingsData.qml",
                                          "DCommon/Common/Style.qml", "DCommon/Common/WardenStyle.qml")]
     files.append(source / "Services/SettingsSearchService.qml")

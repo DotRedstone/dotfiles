@@ -24,6 +24,32 @@ Singleton {
         }
     }
 
+    readonly property string rendered: Quickshell.env("HOME") + "/.local/share/warden-monetcraft/rendered/"
+    property var dock: null
+
+    FileView {
+        id: dockIndex
+        path: root.rendered + "dock.json"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const index = JSON.parse(text());
+                root.dock = /^(Light|Dark)-[0-9a-f]{64}$/.test(index.theme) && Array.isArray(index.apps) ? index : null;
+            } catch (e) {
+                root.dock = null;
+            }
+        }
+        onLoadFailed: root.dock = null
+    }
+
+    function dockIcon(name) {
+        if (!dock || !name || !/^[A-Za-z0-9_.+-]+$/.test(name) || !dock.apps.includes(name))
+            return "";
+        return "file://" + rendered + dock.theme + "/scalable/apps/" + name + ".svg";
+    }
+
     FontLoader {
         id: face
         source: root.table ? "file://" + root.base + "MonetCraftSymbols-VF.ttf" : ""
@@ -51,6 +77,9 @@ Singleton {
             default: return "";
             }
         }
+        // Tauri 的 main-tray ID 可由多个程序共用，不能单独作为应用标识。
+        if (id === "tray-icon tray app main-tray" && item?.title === "am-gui")
+            return app(item.title);
         // Chromium 托盘序号可重复，只有产品名也匹配才替换图标。
         if (/^chrome_status_icon_[0-9]+$/.test(id)) {
             const product = item?.tooltipTitle?.toLowerCase() ?? "";

@@ -18,13 +18,17 @@ let
   };
 in
 {
-  # 强绑定让 system-ui 的西文先命中 Maple，中文缺字再回退到 FZYJHK B。
+  # 强绑定让 sans-serif 与 monospace 的西文/符号先命中 Maple，中文缺字再回退到 FZYJHK B。
   xdg.configFile."fontconfig/conf.d/60-maple-mono-cjk.conf".text = ''
     <?xml version="1.0"?>
     <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
     <fontconfig>
       <alias binding="strong">
         <family>sans-serif</family>
+        <prefer><family>Maple Mono NF</family></prefer>
+      </alias>
+      <alias binding="strong">
+        <family>monospace</family>
         <prefer><family>Maple Mono NF</family></prefer>
       </alias>
       <alias binding="strong">
@@ -73,7 +77,22 @@ in
       for app in qt5ct qt6ct; do
         ln -s "$papirus/apps/preferences-desktop-theme.svg" "$fallback/$app.svg"
       done
-      ln -s ${customPapirus}/share/icons/Papirus-Dark "$out/share/icons/MonetCraft-Warden"
+      # 仅提供继承入口。同名 Papirus 目录会让 GTK 反复加载整套图标。
+      icons="$out/share/icons"
+      mkdir -p "$icons/MonetCraft-Warden"
+      printf '%s\n' '[Icon Theme]' 'Name=MonetCraft-Warden' 'Directories=' \
+        'Inherits=MonetCraft-Fallback-Dark,hicolor' > "$icons/MonetCraft-Warden/index.theme"
+
+      for mode in Light Dark; do
+        target="$icons/MonetCraft-Fallback-$mode"
+        sources=( "${customPapirus}/share/icons/Papirus-$mode" )
+        if [ "$mode" = Dark ]; then
+          sources+=( "${kdePackages.breeze-icons}/share/icons/breeze-dark" )
+        fi
+        sources+=( "${kdePackages.breeze-icons}/share/icons/breeze" )
+        ${python3}/bin/python3 ${./icon-fallback.py} "$target" "''${sources[@]}"
+        ${lib.getBin gtk4}/bin/gtk4-update-icon-cache -f "$target"
+      done
     '')
     hicolor-icon-theme
     bibata-cursors

@@ -49,6 +49,9 @@ def install(source):
         if name in table:
             mappings["symbols"][alias] = table[name]
     for alias, name in {
+        "am-gui": "mc_antigravity_tools",
+        "antigravity-manager": "mc_antigravity_tools",
+        "antigravity manager": "mc_antigravity_tools",
         "remmina-icon": "mc_remmina",
         "telegramdesktop": "mc_telegram",
         "kdeconnectindicatordark": "mc_kdeconnect",
@@ -102,6 +105,12 @@ def install(source):
                 shutil.copyfile(file, bundle / file.name)
             for theme in themes:
                 shutil.copytree(theme, bundle / theme.name)
+                # 轻量版沿用管理器标志。图标包提供专用入口后优先保留原图。
+                apps = bundle / theme.name / "scalable/apps"
+                manager = apps / "am-gui.svg"
+                tools = apps / "antigravity-tools.svg"
+                if tools.is_file() and not manager.exists():
+                    shutil.copyfile(tools, manager)
             (bundle / "map.json").write_bytes(data)
             bundle.rename(target)
         (stage / "current").symlink_to(target.name)

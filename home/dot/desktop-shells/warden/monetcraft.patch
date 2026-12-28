@@ -270,3 +270,17 @@
          width: 24
          height: 24
          scale: root.size / 24
+--- a/Modules/Dock/DockAppButton.qml
++++ b/Modules/Dock/DockAppButton.qml
+@@ -486,0 +487,5 @@
++                property string failedSvg: ""
++                onStatusChanged: {
++                    if (status === Image.Error && source.toString().startsWith("file://" + WardenGlyphs.rendered))
++                        failedSvg = source.toString();
++                }
+@@ -501,0 +507,5 @@
++                    const id = Paths.moddedAppId(appData.appId || "");
++                    const name = id !== appData.appId ? id : (cachedDesktopEntry?.icon || id);
++                    const svg = WardenGlyphs.dockIcon(name);
++                    if (svg && failedSvg !== svg)
++                        return svg;

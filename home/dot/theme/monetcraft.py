@@ -109,7 +109,9 @@ def sync(colors):
             with tempfile.TemporaryDirectory(dir=cache) as tmp:
                 stage = Path(tmp) / "theme"
                 stage.mkdir()
-                shutil.copyfile(source / "index.theme", stage / "index.theme")
+                index = (source / "index.theme").read_text()
+                index = re.sub(r"(?m)^Inherits=.*$", f"Inherits=MonetCraft-Fallback-{variant},hicolor", index)
+                (stage / "index.theme").write_text(index)
                 for svg in source.rglob("*.svg"):
                     output = stage / svg.relative_to(source)
                     output.parent.mkdir(parents=True, exist_ok=True)
@@ -122,6 +124,15 @@ def sync(colors):
                 staging = Path(tmp) / link.name
                 staging.symlink_to(target)
                 os.replace(staging, link)
+        # Dock 使用实际目录名刷新 Qt 图片缓存，保留每个 SVG 自身的多层颜色。
+        manifest = {"theme": target.name, "apps": sorted(
+            svg.stem for svg in (target / "scalable/apps").glob("*.svg")
+            if re.fullmatch(r"[A-Za-z0-9_.+-]+", svg.stem)
+        )}
+        with tempfile.TemporaryDirectory(dir=cache) as tmp:
+            index = Path(tmp) / "dock.json"
+            index.write_text(json.dumps(manifest))
+            os.replace(index, cache / "dock.json")
         if old and old != target and re.fullmatch(variant + "-[0-9a-f]{64}", old.name):
             if old.is_dir() and not old.is_symlink():
                 shutil.rmtree(old)

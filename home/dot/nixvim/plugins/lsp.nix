@@ -5,6 +5,18 @@
 # ---
 
 { pkgs, ... }:
+let
+  diagnosticJump = count: ''
+    function()
+      vim.diagnostic.jump({
+        count = ${toString count},
+        on_jump = function(_, bufnr)
+          vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor", focus = false })
+        end,
+      })
+    end
+  '';
+in
 {
   programs.nixvim.extraConfigLuaPre = ''
     -- [LSP] Log level
@@ -60,8 +72,8 @@
           extraOptions = {
             root_dir = {
               __raw = ''
-                function(fname)
-                  return require('lspconfig.util').root_pattern('flake.nix', '.git', 'default.nix')(fname) or vim.fn.getcwd()
+                function(bufnr, on_dir)
+                  on_dir(vim.fs.root(bufnr, { 'flake.nix', '.git', 'default.nix' }) or vim.fn.getcwd())
                 end
               '';
             };
@@ -72,8 +84,8 @@
           extraOptions = {
             root_dir = {
               __raw = ''
-                function(fname)
-                  return require('lspconfig.util').root_pattern('pyproject.toml', 'setup.py', '.git')(fname) or vim.fn.getcwd()
+                function(bufnr, on_dir)
+                  on_dir(vim.fs.root(bufnr, { 'pyproject.toml', 'setup.py', '.git' }) or vim.fn.getcwd())
                 end
               '';
             };
@@ -88,8 +100,8 @@
           extraOptions = {
             root_dir = {
               __raw = ''
-                function(fname)
-                  return require('lspconfig.util').root_pattern('pyproject.toml', 'ruff.toml', '.git', 'setup.py')(fname) or vim.fn.getcwd()
+                function(bufnr, on_dir)
+                  on_dir(vim.fs.root(bufnr, { 'pyproject.toml', 'ruff.toml', '.git', 'setup.py' }) or vim.fn.getcwd())
                 end
               '';
             };
@@ -268,13 +280,13 @@
     {
       mode = "n";
       key = "[d";
-      action = "<cmd>lua vim.diagnostic.goto_prev()<cr>";
+      action.__raw = diagnosticJump (-1);
       options.desc = "上一个诊断";
     }
     {
       mode = "n";
       key = "]d";
-      action = "<cmd>lua vim.diagnostic.goto_next()<cr>";
+      action.__raw = diagnosticJump 1;
       options.desc = "下一个诊断";
     }
     {

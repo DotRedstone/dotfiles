@@ -91,6 +91,7 @@ R4 的 `SHA256SUMS` 摘要和安装目录标识见下方。升级图标包时同
   Orca IDE 的 Wayland 窗口上报 `orca`。在 DMS 运行中应用的 `appIdSubstitutions` 添加精确规则 `orca` → `orca-ide`，避免 Dock 选中同名读屏软件图标。保留系统的 `orca` 图标。
   应用字形优先匹配完整 ID，再尝试去掉文件扩展名。Telegram 的 `org.telegram.desktop` 和窗口类名 `TelegramDesktop` 共用 `mc_telegram`。
   渲染完成后原子更新 ~/.local/share/warden-monetcraft/rendered/dock.json。Dock 按索引读取带色板摘要的 SVG 路径，避免同一明暗模式下换壁纸仍命中旧图片。未命中时沿用 DMS 路径。悬停只放大图标时启用 magnification 并关闭 magnificationExpand。
+  同一轮取色按 SVG 内容复用计算结果，各入口仍写入独立文件。相同色板不重复替换已有链接、Dock 索引和 KDE 配置。索引缺失或损坏时重新生成，图标或配色变更后通知 KDE。
   KDE 使用当前明暗变体，GTK 和 Qt 可通过 `~/.local/share/icons/MonetCraft-Warden` 访问同一套图标。
   [回退索引](../theme/icon-fallback.py) 在构建时按 Papirus、Breeze 的继承顺序为每个名称保留一个可缩放 SVG，生成明暗两套 GTK 缓存，最后回退到 hicolor。
   保持系统级同名主题仅含继承索引，避免 GTK 再次枚举整套 Papirus。升级后执行 `kdeglobals-injector` 更新当前变体，另一个变体在切换明暗时重新生成。
@@ -146,6 +147,7 @@ diff -qr --exclude='*.orig' "$old" "$new"
 离屏回归使用 PySide6 Essentials 6.10.2 和包内的 `qmlcachegen`。在仓库根目录构建候选代后执行以下命令。
 
 ```bash
+python3 scripts/test-monetcraft-sync.py result/home-path/bin/kdeglobals-injector
 ui=$(dirname "$(dirname "$(readlink -f result/home-path/bin/dms)")")
 QT_SCALE_FACTOR=1 python3 scripts/test-warden-ui.py "$ui"
 QT_SCALE_FACTOR=1.5 python3 scripts/test-warden-ui.py "$ui"

@@ -255,3 +255,36 @@
      readonly property int retryInterval: 50
      readonly property int viewportBuffer: 100
      readonly property int extendedBuffer: 200
+--- a/Services/ClipboardService.qml
++++ b/Services/ClipboardService.qml
+@@ -54,6 +54,15 @@
+         onExited: pasteTimer.start()
+     }
+ 
++    Process {
++        id: xwaylandPasteProc
++        command: ["sh", "-c", "command -v niri-mac-shortcut >/dev/null 2>&1 && exec niri-mac-shortcut paste-if-xwayland; exit 1"]
++        onExited: exitCode => {
++            if (exitCode !== 0)
++                root.sendWaylandPasteKeystroke();
++        }
++    }
++
+     Connections {
+         target: DMSService
+         function onIsConnectedChanged() {
+@@ -95,6 +104,14 @@
+     }
+ 
+     function sendPasteKeystroke() {
++        if (CompositorService.isNiri && !xwaylandPasteProc.running) {
++            xwaylandPasteProc.running = true;
++            return;
++        }
++        sendWaylandPasteKeystroke();
++    }
++
++    function sendWaylandPasteKeystroke() {
+         DMSService.sendRequest("clipboard.sendPaste", {
+             "shift": isTerminalFocused()
+         }, function (response) {

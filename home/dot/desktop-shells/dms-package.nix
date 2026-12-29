@@ -132,6 +132,7 @@ let
     apply_ui_patch ${./warden/shell.patch}
     apply_ui_patch ${./warden/controls/tile.patch}
     apply_ui_patch ${./warden/controls/motion.patch}
+    apply_ui_patch ${./warden/controls/focus.patch}
     python3 ${./warden/settings.py} "$ui"
 
     cp ${./warden/monetcraft}/*.qml "$ui/DCommon/Widgets/"

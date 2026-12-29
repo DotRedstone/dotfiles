@@ -142,8 +142,18 @@ let
       --replace-fail '@iconIndex@' '${iconIndex}'
     apply_ui_patch ${./warden/charge.patch}
 
+    # DMS 已设置 Qt 插件和 QML 路径，Home Manager 也提供 Quickshell 的桌面入口。
+    # 通用包装器会把独立的 share 目录加到 XDG_DATA_DIRS，使 DesktopEntries
+    # 监听 /nix/store 的所有增删。只在 DMS 的搜索路径内使用原程序。
+    qs=${pkgs.quickshell}/bin/.quickshell-wrapped
+    test -x "$qs"
+    mkdir -p "$out/libexec"
+    for name in qs quickshell; do
+      ln -s "$qs" "$out/libexec/$name"
+    done
     substitute ${dmsBase}/bin/dms "$out/bin/dms" \
-      --replace-fail "${dmsBase}/share/quickshell/dms" "$ui"
+      --replace-fail "${dmsBase}/share/quickshell/dms" "$ui" \
+      --replace-fail "${pkgs.quickshell}/bin" "$out/libexec"
     chmod +x "$out/bin/dms"
   '';
 in

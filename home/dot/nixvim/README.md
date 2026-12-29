@@ -21,5 +21,6 @@
 `nix shell nixpkgs#bubblewrap -c scripts/test-nixvim.sh ./result` 在隔离目录中检查
 项目定位、搜索范围、选择器布局、圆角色值、LSP、保存、标签和大文件行为。省略 `./result` 时检查当前 Home Manager 世代。
 
+脚本还会在 Neovim 内置终端中检查预览期间的文件删除、替换、重读和转入编辑。
 交互回归时用 `nview README.md` 测试搜索、退出以及按 `e` 进入编辑后的光标位置。
 日常操作见 [编辑器指南](../../../docs/editor-nixvim.md)。

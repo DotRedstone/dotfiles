@@ -18,8 +18,8 @@
   Codex 的会话和编辑菜单由 [Warden 菜单](../home/dot/codex/warden-menus/README.md)适配。更新应用包后需完全退出并重新启动。
   Antigravity 使用 `no-fhs` 和 GNOME 密钥环。升级后检查启动器的可执行文件路径，确认上游已适配 `antigravity-app` 后可移除[兼容分支](../home/dot/antigravity/default.nix)。
 - **Zen** 是默认浏览器，`Mod+W` 打开 Zen。Chrome 与 Camoufox 独立安装。
+  侧栏、搜索和右键菜单共用 [Matugen 双模式色板](../home/dot/zen-browser/colors.css.template)。窗口实时取色与 Dark Reader 网页配色见 [Zen 界面配色](../home/dot/README.md#zen-界面配色)。
 - [Camoufox](../home/dot/camoufox/default.nix) 管理器监听 DMS 色板。通过管理器或 `camoufox-profile` 打开浏览器时，若配置目录没有个人 `chrome/userChrome.css`，则链接到 `~/.config/camoufox/warden.css`。工具栏和菜单复用 Zen 的两套 Matugen 色板，壁纸更新后重新打开该浏览器实例即可读取新色板。自定义样式可用普通文件替代此链接。
-  [界面样式](../home/dot/zen-browser/theme.nix)读取 [Matugen 双模式配色](../home/dot/zen-browser/colors.css.template)。侧栏、搜索以及网页、侧栏、标签页和输入框的右键菜单共用双模式色板，选中项和按钮跟随壁纸色。网页使用 Dark Reader 的系统自动化模式，站点例外在扩展内维护。系统深色且扩展采用动态暗色时，`userContent.css` 从 Matugen 的 `zen-userContent.css` 读取底色、文字和强调色，调整常见中性背景、黑色正文、选区和普通正文链接。换壁纸后完全退出再打开 Zen。扩展升级后检查 `data-darkreader-scheme` 和 `--darkreader-background-ffffff`，移除这段规则即可恢复扩展自身配色。
 - **Chrome**: 
   - 已通过 `modules/system/chrome.nix` 注入企业级管理策略（如禁用部分隐私追踪）。
 

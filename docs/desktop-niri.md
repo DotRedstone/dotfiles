@@ -69,7 +69,7 @@ niri validate
 | 按键 | 功能 |
 | :--- | :--- |
 | `Mod + Return` | 通过 D-Bus 请求 Ghostty 新建窗口，实例不存在或调用失败时执行 `ghostty` |
-| `Mod + W` | 启动 Zen Browser |
+| `Mod + W` | 取回 [Zen 待命窗口](../home/dot/app-prewarm/README.md)，未待命时照常启动 |
 | `Mod + E` | 启动 Dolphin |
 | `Mod + Space` | 切换 Fcitx5 输入法 |
 | `Mod + R / N / B / I / P` | 当前外壳的启动器、通知、剪贴板、桌面中枢、电源菜单 |

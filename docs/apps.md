@@ -35,6 +35,9 @@
 
 - **Remmina** 的[启动入口](../home/dot/remmina/default.nix)默认使用 `GTK_IM_MODULE=fcitx`，避免连接表单重复提交中文和拼音。Home Manager 用 `remmina-applet.desktop` 的 `Hidden=true` 关闭登录自启，手动启动仍可使用托盘。专用 [GTK 3 模块](../home/dot/remmina/theme.c)跟踪 Matugen 配色文件。验收时在空白配置中启动托盘，切换明暗后打开退出确认框并取消。升级后可在没有活动连接时完全退出托盘，用 `GTK_IM_MODULE=wayland remmina` 对照测试。依次填写名称、分组、标签、服务器和用户名，检查空格选词和回车提交拼音是否各写入一次。
 - **Dolphin** 和 KDE 文件选择器共用 [控件样式](../home/dot/dolphin/theme/files.qss)及 Matugen 色板。侧栏书签只在缺失时初始化。[Qt 样式插件](../home/dot/dolphin/theme/warden.cpp)负责菜单、位置栏内距、文件类型下拉框和 F7 目录树。未选中设备的容量条使用主题主色，沿用 KIO 的高占用警告。升级 Qt 或 KIO 后检查二级菜单、清除按钮、展开箭头和设备弹出按钮。
+  登录预热由[应用清单](../home/dot/app-prewarm/apps.nix)统一调度。`warden-dolphin-prewarm.timer` 触发一次低优先级的 KDE 应用和服务索引检查。预热程序与 Dolphin 共用 Qt 包装环境和数据目录，由 KSycoca 按需更新索引。检查结果见 `journalctl --user -b -u warden-dolphin-prewarm.service`。服务退出后无需常驻，预热失败时 Dolphin 仍可自行更新索引。
+  `warden-dolphin-standby.timer` 另行准备一个隐藏的 Dolphin 主窗口。`Super+E` 和 Niri 下无参数的 `dolphin` 通过[待命接口](../home/dot/dolphin/standby.h)显示窗口。服务通过 `ExecReload` 异步补充空位，连续启动时保留正在准备的窗口。指定路径、`--select`、`--new-window` 和 `--daemon` 保持原有行为。待命窗口尚未就绪或接口超时时，启动器直接新开窗口。
+  运行 `systemctl --user stop warden-dolphin-standby.{timer,service}` 可在当前会话停用待命，已显示的窗口不受影响。运行 `systemctl --user start warden-dolphin-standby.service` 可立即恢复。升级 Dolphin 后需验证待命期间没有可见窗口，按键后窗口获得焦点，连续启动和外部文件定位正常。
 - 外部应用定位文件时，[Dolphin 包](../home/dot/dolphin/packages.nix)优先请求原生窗口激活。Niri 下若 100 毫秒后仍未聚焦，只在接收进程对应唯一 Dolphin 窗口且没有模态对话框时切换焦点。升级后应跨工作区检查 `ShowItems` 和 `ShowFolders`。
   [WardenFiles](../home/dot/dolphin/theme/warden.cpp) 在 Breeze 上绘制侧栏和图标选区，配色变化后重新加载样式表。
   升级 KDE 后检查侧栏、图标视图、键盘焦点和开窗期间的明暗切换。若有兼容问题，可在[启动配置](../home/dot/dolphin/packages.nix)的两个入口移除 `-style WardenFiles` 和 `-stylesheet` 及其参数，回到原生 Breeze。

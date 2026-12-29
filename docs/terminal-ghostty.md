@@ -5,7 +5,7 @@
 
 ## 终端启动
 
-登录图形会话后，`warden-ghostty-prewarm.timer` 在约 7 秒后让 Niri 启动无窗口的 Ghostty。已有实例时直接复用。按 `Mod+Enter` 创建窗口，关闭最后一个窗口后保留进程，显式退出应用可释放资源。预热和快捷键启动的实例均使用单实例模式，普通命令行调用保留原参数。
+登录图形会话后，`warden-ghostty-prewarm.timer` 按[应用清单](../home/dot/app-prewarm/apps.nix)中的延时让 Niri 启动无窗口的 Ghostty。已有实例时直接复用。按 `Mod+Enter` 创建窗口，关闭最后一个窗口后保留进程，显式退出应用可释放资源。预热和快捷键启动的实例均使用单实例模式，普通命令行调用保留原参数。
 
 在 Ghostty 下，Fish 的 `done` 插件在启动时检查 Niri 套接字和命令是否可用，执行命令时再记录焦点。升级后可用 `systemctl --user status warden-ghostty-prewarm.timer` 检查定时器，用 `busctl --user status com.mitchellh.ghostty` 核对实例，关闭全部窗口后再开窗检查进程是否复用。
 

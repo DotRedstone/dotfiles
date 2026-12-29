@@ -1,7 +1,6 @@
 # Warden 启动器本地文件检索
 
-[Home Manager 模块](search.nix)默认关闭，目录列表默认为空。由桌面维护者在
-[桌面入口](../../default.nix)的 `imports` 加入 `./warden/search/search.nix`。
+[桌面入口](../../default.nix)已导入 [Home Manager 模块](search.nix)。检索默认关闭，目录列表默认为空。
 仅在确认本地路径后，在独立的用户配置模块中显式启用。以下为合成示例。
 
 ```nix

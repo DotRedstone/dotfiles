@@ -85,7 +85,7 @@ animations {
     }
     // 限制大窗口的位移。坐标换算保留窗口装饰与阴影，纹理之外不得延展边缘像素。
     window-open {
-        spring damping-ratio=0.83 stiffness=620 epsilon=0.001
+        spring damping-ratio=0.83 stiffness=1500 epsilon=0.001
         custom-shader r"
             vec4 open_color(vec3 coords, vec3 size) {
                 float remaining = 1.0 - niri_progress;
@@ -128,12 +128,12 @@ binds {
     // Applications
     // 已运行时直接创建窗口，避免重复初始化 GTK。未运行或接口不可用时照常启动。
     Mod+Return hotkey-overlay-title="终端" {
-        spawn-sh "busctl --user --auto-start=no call com.mitchellh.ghostty /com/mitchellh/ghostty org.gtk.Actions Activate sava{sv} new-window 0 0 2>/dev/null || exec ghostty";
+        spawn-sh "busctl --user --auto-start=no call com.mitchellh.ghostty /com/mitchellh/ghostty org.gtk.Actions Activate sava{sv} new-window 0 0 2>/dev/null || exec ghostty --gtk-single-instance=true --quit-after-last-window-closed=false";
     }
     Mod+W hotkey-overlay-title="Zen Browser" {
         spawn-sh r#"cmd="$XDG_RUNTIME_DIR/warden-zen/launch"; if [ -x "$cmd" ]; then exec "$cmd"; fi; exec zen"#;
     }
-    Mod+E hotkey-overlay-title="文件" { spawn "dolphin"; }
+    Mod+E repeat=true cooldown-ms=230 hotkey-overlay-title="文件" { spawn "dolphin"; }
 
     // Input Method
     Mod+Space repeat=false allow-inhibiting=false hotkey-overlay-title="切换输入法" {

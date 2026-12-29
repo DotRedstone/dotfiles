@@ -1,0 +1,8 @@
+# 毫秒阈值。低于第一档时沿用基础模板的粉色胶囊。
+[[cmd_duration.display]]
+min_time = 10000
+format = " [](bold medium_pill)[󰪢 $duration](bold bg:medium_pill fg:on_medium_pill)[](bold medium_pill)"
+
+[[cmd_duration.display]]
+min_time = 60000
+format = " [](bold long_pill)[󰪢 $duration](bold bg:long_pill fg:on_long_pill)[](bold long_pill)"

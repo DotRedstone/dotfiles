@@ -4,7 +4,7 @@
 # Scope: Home Manager
 # ---
 
-{ lib, ... }:
+{ config, lib, pkgs, ... }:
 # let
 #   # 1. Fetch Mellow themes
 #   mellowThemes = pkgs.fetchFromGitHub {
@@ -23,6 +23,26 @@
 #   };
 # in
 let
+  # Matugen 不保证各模板的生成顺序。用一个渲染结果同步所有明暗主题。
+  themes = {
+    fcitx5-dynamic-rounded-light = "noctalia-dynamic-rounded-light";
+    fcitx5-dynamic-rounded-dark = "noctalia-dynamic-rounded-dark";
+    noctalia-mellow-sync = "noctalia-mellow-sync";
+    noctalia-mellow-dark-sync = "noctalia-mellow-dark-sync";
+    noctalia-inflex-sync = "noctalia-inflex-sync";
+    noctalia-inflex-dark-sync = "noctalia-inflex-dark-sync";
+  };
+  template = pkgs.writeText "fcitx5-themes.json.template" (
+    builtins.toJSON (lib.mapAttrs (_: source:
+      lib.genAttrs [ "panel.svg" "highlight.svg" "theme.conf" ]
+        (file: builtins.readFile (./templates + "/${source}/${file}.template"))
+    ) themes)
+  );
+  syncPython = pkgs.python3.withPackages (ps: [ ps.python-xlib ]);
+  sync = pkgs.writeShellScript "fcitx5-theme-sync" ''
+    exec ${syncPython}/bin/python3 -IB ${./sync-theme.py} \
+      ${pkgs.systemd}/bin/busctl "$1" ${lib.escapeShellArgs (builtins.attrNames themes)}
+  '';
   staticThemes = lib.listToAttrs (
     map
       (theme: {
@@ -61,6 +81,13 @@ let
   );
 in
 {
+  xdg.configFile."matugen/config.toml".text = lib.mkAfter ''
+    [templates.warden_fcitx5]
+    input_path = "${template}"
+    output_path = "${config.home.homeDirectory}/.cache/dms/fcitx5-themes.json"
+    post_hook = "${sync} {{ mode }}"
+  '';
+
   home.activation.fcitx5ClassicUiConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     conf="$HOME/.config/fcitx5/conf/classicui.conf"
     mkdir -p "$(dirname "$conf")"

@@ -32,8 +32,9 @@ branch_pill = "{{colors.primary.light.hex}}"
 on_branch_pill = "{{colors.on_primary.light.hex}}"
 secondary_pill = "{{colors.surface_container_highest.light.hex}}"
 on_secondary_pill = "{{colors.on_surface.light.hex}}"
-version_pill = "{{colors.surface_container_highest.light.hex}}"
-on_version_pill = "{{colors.on_surface_variant.light.hex}}"
+# 版本标签保留主色容器的明度和饱和度，用偏蓝的色相区分相邻的环境标签。
+version_pill = "{{colors.primary_container.light.hex | to_color | set_hue: 225}}"
+on_version_pill = "{{colors.on_primary_fixed.light.hex}}"
 tertiary_pill = "{{colors.tertiary_container.light.hex}}"
 on_tertiary_pill = "{{colors.on_tertiary_container.light.hex}}"
 <* endif *>

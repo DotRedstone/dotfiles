@@ -1,3 +1,5 @@
 # 统一差异格式用前导空格标记上下文，空行和制表符缩进需保留该标记。
 zellij/rounded-ribbons.patch whitespace=-blank-at-eol
 cli-tools/btop/rounded-titles.patch whitespace=-blank-at-eol,-space-before-tab
+zathura/*.patch whitespace=-blank-at-eol
+dolphin/context-menu.patch whitespace=-blank-at-eol

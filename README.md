@@ -18,7 +18,7 @@
 
 | 命令 | 说明 |
 | :--- | :--- |
-| `hms` | 更新 Home Manager 用户配置 (`home-manager switch`) |
+| `hms` | 持部署锁应用主仓库的 Home Manager 配置 |
 | `nrs` | 更新 NixOS 系统配置 (`sudo nixos-rebuild switch`) |
 | `nix flake check .` | 验证 Flake 语法与结构 |
 
@@ -33,6 +33,7 @@ WSL 的源码、镜像构建和日常更新统一在 [nixos-wsl](https://github.
 - [服务器 Flake](./servers/README.md): 云服务器的独立入口、主机清单与部署边界。
 - [docs/](./docs/): 详细的功能模块文档：
   - [架构概览](./docs/architecture.md)
+  - [桌面集成、视觉验收与回退](./docs/desktop-integration.md)
   - [日常维护](./docs/maintenance.md)
   - [Niri 桌面配置](./docs/desktop-niri.md)
   - [DMS 主题和布局](./docs/dms.md)

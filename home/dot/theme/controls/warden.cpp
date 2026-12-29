@@ -13,6 +13,7 @@
 #include <QPlainTextEdit>
 #include <QProxyStyle>
 #include <QPushButton>
+#include <QSlider>
 #include <QStyleFactory>
 #include <QStyleOption>
 #include <QStylePlugin>
@@ -397,6 +398,23 @@ public:
             }
         }
         QProxyStyle::drawComplexControl(cc, o, p, w);
+        // 只加强普通滑块的手柄边缘，保留基类的轨道、刻度、焦点和命中区域。
+        if (cc == CC_Slider && (o->subControls & SC_SliderHandle) && (o->state & State_Enabled)
+            && qobject_cast<const QSlider *>(w)) {
+            const auto *slider = qstyleoption_cast<const QStyleOptionSlider *>(o);
+            if (!slider || slider->tickPosition != QSlider::NoTicks)
+                return;
+            const QRectF handle = subControlRect(cc, o, SC_SliderHandle, w);
+            if (handle.width() != handle.height() || handle.width() < 8)
+                return;
+            const auto ink = highContrast() ? o->palette.text() : o->palette.link();
+            p->save();
+            p->setRenderHint(QPainter::Antialiasing);
+            p->setPen(QPen(ink, 2));
+            p->setBrush(Qt::NoBrush);
+            p->drawEllipse(handle.adjusted(1, 1, -1, -1));
+            p->restore();
+        }
     }
 
 private:

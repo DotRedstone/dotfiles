@@ -127,8 +127,8 @@ in
     output_path = "${homeDir}/.config/obs-studio/themes/matugen.obt"
 
     [templates.zathura_noctalia]
-    input_path = "${homeDir}/.local/state/noctalia/community-templates/zathura/zathurarc"
-    output_path = "${homeDir}/.config/zathura/noctaliarc"
+    input_path = "${../zathura/zathurarc.template}"
+    output_path = "${homeDir}/.config/zathura/warden-theme"
 
     [templates.yazi_noctalia]
     input_path = "${homeDir}/.cache/dms/templates/yazi.toml"

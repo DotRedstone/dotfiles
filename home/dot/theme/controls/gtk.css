@@ -160,6 +160,22 @@ scrollbar:not(.overlay-indicator):not(:disabled) slider:active {
   background-color: @accent_bg_color;
 }
 
+/* 语义按钮仅同步形状，保留工具包的危险色、建议色和焦点。 */
+box:not(.linked):not(.dialog-action-area):not(.response-area) > button.text-button.destructive-action:not(.flat),
+box:not(.linked):not(.dialog-action-area):not(.response-area) > button.text-button.suggested-action:not(.flat) {
+  border-radius: 12px;
+}
+box:not(.linked):not(.dialog-action-area):not(.response-area) > button.text-button.destructive-action:not(.flat):active,
+box:not(.linked):not(.dialog-action-area):not(.response-area) > button.text-button.suggested-action:not(.flat):active {
+  border-radius: 8px;
+}
+.dialog-action-area button.text-button.destructive-action:not(.flat) {
+  border-radius: 19px;
+}
+.dialog-action-area button.text-button.destructive-action:not(.flat):active {
+  border-radius: 12px;
+}
+
 /* 不拆开 linked 按钮组，也不覆盖建议操作、危险操作和扁平按钮的语义。 */
 box:not(.linked):not(.dialog-action-area) > button.text-button:not(.flat):not(.suggested-action):not(.destructive-action) {
   min-height: 34px;

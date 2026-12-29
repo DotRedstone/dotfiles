@@ -65,6 +65,11 @@ let
               export QT_AUTO_SCREEN_SCALE_FACTOR=''${QT_AUTO_SCREEN_SCALE_FACTOR:-0}
               export QT_ENABLE_HIGHDPI_SCALING=''${QT_ENABLE_HIGHDPI_SCALING:-0}
               export QT_SCALE_FACTOR=''${QT_SCALE_FACTOR:-1}
+              # XWayland 重建后 Fcitx5 可能已丢失连接。须在微信创建输入上下文之前补接。
+              if [[ -n "''${DISPLAY:-}" && "''${XMODIFIERS:-}" == *fcitx* ]]; then
+                # 已连接会返回错误，输入法未启动时也不阻塞微信。
+                ${pkgs.coreutils}/bin/timeout 2s ${pkgs.fcitx5}/bin/fcitx5-remote --check -x >/dev/null 2>&1 || true
+              fi
               # 微信内置 Qt 无法使用系统 qt6ct，直接交给桌面选取文件。
               export QT_QPA_PLATFORMTHEME=xdgdesktopportal
               export QT_USE_PORTAL=1

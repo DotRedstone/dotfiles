@@ -1,6 +1,6 @@
 --- a/niri-config/src/window_rule.rs
 +++ b/niri-config/src/window_rule.rs
-@@ -9,6 +9,14 @@
+@@ -9,6 +9,27 @@
  use crate::utils::{MergeWith, RegexEq};
  use crate::FloatOrInt;
 
@@ -10,112 +10,191 @@
 +    pub source: crate::Color,
 +    #[knuffel(argument, str)]
 +    pub target: crate::Color,
++    #[knuffel(property, default)]
++    pub region: SurfaceRegion,
++}
++
++#[derive(knuffel::DecodeScalar, Debug, Default, Clone, Copy, PartialEq, Eq)]
++#[repr(u8)]
++pub enum SurfaceRegion {
++    #[default]
++    Panel = 0,
++    Top = 1,
++    Side = 2,
++    Content = 3,
++    Exact = 4,
 +}
 +
  #[derive(knuffel::Decode, Debug, Default, Clone, PartialEq)]
  pub struct WindowRule {
      #[knuffel(children(name = "match"))]
-@@ -66,6 +74,8 @@
+@@ -66,6 +87,10 @@
      pub geometry_corner_radius: Option<CornerRadius>,
      #[knuffel(child, unwrap(argument))]
      pub clip_to_geometry: Option<bool>,
 +    #[knuffel(children(name = "surface-color"))]
 +    pub surface_colors: Vec<SurfaceColor>,
++    #[knuffel(child, unwrap(argument))]
++    pub surface_color_flat: Option<bool>,
      #[knuffel(child, unwrap(argument))]
      pub baba_is_float: Option<bool>,
      #[knuffel(child)]
 --- a/niri-config/src/lib.rs
 +++ b/niri-config/src/lib.rs
-@@ -2384,6 +2384,7 @@
+@@ -2384,6 +2384,8 @@
                      opacity: None,
                      geometry_corner_radius: None,
                      clip_to_geometry: None,
 +                    surface_colors: vec![],
++                    surface_color_flat: None,
                      baba_is_float: None,
                      block_out_from: None,
                      variable_refresh_rate: Some(
 --- a/src/window/mod.rs
 +++ b/src/window/mod.rs
-@@ -110,6 +110,7 @@
+@@ -110,6 +110,8 @@
 
      /// Whether to clip this window to its geometry, including the corner radius.
      pub clip_to_geometry: Option<bool>,
 +    pub surface_colors: Vec<niri_config::window_rule::SurfaceColor>,
++    pub surface_color_flat: bool,
 
      /// Whether to bob this window up and down.
      pub baba_is_float: Option<bool>,
-@@ -307,6 +308,9 @@
+@@ -307,6 +309,10 @@
                  if let Some(x) = rule.clip_to_geometry {
                      resolved.clip_to_geometry = Some(x);
                  }
 +                if !rule.surface_colors.is_empty() {
 +                    resolved.surface_colors.clone_from(&rule.surface_colors);
++                    resolved.surface_color_flat = rule.surface_color_flat.unwrap_or(false);
 +                }
                  if let Some(x) = rule.baba_is_float {
                      resolved.baba_is_float = Some(x);
                  }
 --- a/src/layout/tile.rs
 +++ b/src/layout/tile.rs
-@@ -1214,6 +1214,11 @@
+@@ -416,6 +416,8 @@
+             .geometry_corner_radius()
+             .fit_to(window_size.w as f32, window_size.h as f32);
+         self.rounded_corner_damage.set_corner_radius(radius);
++        self.rounded_corner_damage
++            .set_surface_colors(&rules.surface_colors, rules.surface_color_flat);
+     }
+
+     pub fn advance_animations(&mut self) {
+@@ -1214,6 +1216,12 @@
              let radius = radius.fit_to(window_size.w as f32, window_size.h as f32);
 
              let clip_shader = ClippedSurfaceRenderElement::shader(ctx.renderer).cloned();
 +            let color_shader = if rules.surface_colors.is_empty() {
 +                None
 +            } else {
-+                ClippedSurfaceRenderElement::color_shader(ctx.renderer).cloned()
++                ClippedSurfaceRenderElement::color_shader(ctx.renderer, rules.surface_color_flat)
++                    .cloned()
 +            };
              let clip = |elem| match elem {
                  LayoutElementRenderElement::Wayland(elem) => {
                      // If we should clip to geometry, render a clipped window.
-@@ -1227,6 +1232,7 @@
+@@ -1227,6 +1235,11 @@
                                      shader.clone(),
                                      radius,
                                  )
-+                                .with_surface_colors(&rules.surface_colors, color_shader.as_ref())
++                                .with_surface_colors(
++                                    &rules.surface_colors,
++                                    rules.surface_color_flat,
++                                    color_shader.as_ref(),
++                                )
                                  .into();
                              }
                          }
 --- a/src/render_helpers/clipped_surface.rs
 +++ b/src/render_helpers/clipped_surface.rs
-@@ -18,6 +18,7 @@
+@@ -1,4 +1,5 @@
+ use glam::{Mat3, Vec2};
++use niri_config::window_rule::SurfaceColor;
+ use niri_config::CornerRadius;
+ use smithay::backend::renderer::buffer_y_inverted;
+ use smithay::backend::renderer::element::surface::WaylandSurfaceRenderElement;
+@@ -15,9 +16,16 @@
+ use super::shaders::{mat3_uniform, Shaders};
+ use crate::backend::tty::{TtyFrame, TtyRenderer, TtyRendererError};
+
++// 采样范围和局部重绘使用同一组逻辑像素尺寸。
++const FLAT_SPAN: [f32; 2] = [144., 245.];
++// 正文横向最多读取 2 × 144，另留 5 个逻辑像素避开文字笔画。
++const CONTENT_SPAN_X: f32 = 293.;
++
  #[derive(Debug)]
  pub struct ClippedSurfaceRenderElement<R: NiriRenderer> {
      inner: WaylandSurfaceRenderElement<R>,
-+    surface_colors: Vec<niri_config::window_rule::SurfaceColor>,
++    surface_colors: Vec<SurfaceColor>,
++    flat: bool,
      program: GlesTexProgram,
      corner_radius: CornerRadius,
      geometry: Rectangle<f64, Logical>,
-@@ -40,11 +41,28 @@
+@@ -27,6 +35,8 @@
+ #[derive(Debug, Default, Clone)]
+ pub struct RoundedCornerDamage {
+     damage: ExtraDamage,
++    surface_colors: Vec<SurfaceColor>,
++    flat: bool,
+     corner_radius: CornerRadius,
+ }
+
+@@ -40,6 +50,8 @@
      ) -> Self {
          Self {
              inner: elem,
 +            surface_colors: Vec::new(),
++            flat: false,
              program,
              corner_radius,
              geometry,
-             scale: scale.x as f32,
+@@ -47,6 +59,42 @@
          }
-+    }
-+
-+    pub fn color_shader(renderer: &mut R) -> Option<&GlesTexProgram> {
-+        Shaders::get(renderer).surface_colors.as_ref()
+     }
+
++    pub fn color_shader(renderer: &mut R, flat: bool) -> Option<&GlesTexProgram> {
++        let shaders = Shaders::get(renderer);
++        if flat {
++            shaders.flat_surface_colors.as_ref()
++        } else {
++            shaders.surface_colors.as_ref()
++        }
 +    }
 +
 +    pub fn with_surface_colors(
 +        mut self,
-+        colors: &[niri_config::window_rule::SurfaceColor],
++        colors: &[SurfaceColor],
++        flat: bool,
 +        program: Option<&GlesTexProgram>,
 +    ) -> Self {
 +        if let Some(program) = program {
 +            self.program = program.clone();
++            self.flat = flat;
 +            self.surface_colors.extend_from_slice(colors);
 +        }
 +        self
-     }
-
++    }
++
++    fn sample_span(&self) -> [f32; 2] {
++        use niri_config::window_rule::SurfaceRegion;
++        if self
++            .surface_colors
++            .iter()
++            .any(|color| color.region == SurfaceRegion::Content)
++        {
++            [CONTENT_SPAN_X, FLAT_SPAN[1]]
++        } else {
++            FLAT_SPAN
++        }
++    }
++
      fn compute_uniforms(&self) -> Vec<Uniform<'static>> {
-@@ -91,12 +109,27 @@
+         let scale = Scale::from(f64::from(self.scale));
+         let elem_geo = self.inner.geometry(scale);
+@@ -91,12 +139,43 @@
 
          let geo_size = (self.geometry.size.w as f32, self.geometry.size.h as f32);
 
@@ -127,16 +206,32 @@
              mat3_uniform("input_to_geo", input_to_geo),
 -        ]
 +        ];
++        if self.flat {
++            let inv = input_to_geo.inverse();
++            let x = inv.x_axis.truncate() / geo_size.0;
++            let y = inv.y_axis.truncate() / geo_size.1;
++            uniforms.push(Uniform::new("flat_step", [x.x, x.y, y.x, y.y]));
++            uniforms.push(Uniform::new("flat_span", self.sample_span()));
++        }
 +        if !self.surface_colors.is_empty() {
 +            // 未使用的槽位必须清空，防止复用程序时沿用另一窗口的颜色。
-+            for (idx, name) in ["map0", "map1", "map2", "map3", "map4", "map5"].iter().enumerate() {
++            for (idx, name) in [
++                "map0", "map1", "map2", "map3", "map4", "map5", "map6", "map7", "map8",
++            ]
++            .iter()
++            .enumerate()
++            {
 +                let pair = self.surface_colors.get(idx).map_or([-1.0_f32; 4], |pair| {
 +                    let pack = |c: niri_config::Color| {
-+                        [(c.r * 255.).round() * 256. + (c.g * 255.).round(), (c.b * 255.).round()]
++                        [
++                            (c.r * 255.).round() * 256. + (c.g * 255.).round(),
++                            (c.b * 255.).round(),
++                        ]
 +                    };
 +                    let [r, g] = pack(pair.source);
 +                    let [u, v] = pack(pair.target);
-+                    [r, g, u, v]
++                    // 目标蓝色只占低八位，高位保存采样区域，避免额外的 uniform。
++                    [r, g, u, v + 256. * pair.region as u8 as f32]
 +                });
 +                uniforms.push(Uniform::new(*name, pair));
 +            }
@@ -145,71 +240,224 @@
      }
 
      pub fn shader(renderer: &mut R) -> Option<&GlesTexProgram> {
+@@ -186,9 +265,29 @@
+         // Intersect with geometry, since we're clipping by it.
+         let mut geo = self.geometry.to_physical_precise_round(scale);
+         geo.loc -= self.geometry(scale).loc;
++        if !self.flat {
++            return damage
++                .into_iter()
++                .filter_map(|r| r.intersection(geo))
++                .collect();
++        }
++
++        // 只扩大读取邻域的两条轴，避免光标闪烁导致整个包围矩形重绘。
++        let dx = (self.sample_span()[0] as f64 * scale.x).ceil() as i32 + 1;
++        let dy = (FLAT_SPAN[1] as f64 * scale.y).ceil() as i32 + 1;
++        let bounds = Rectangle::from_size(self.geometry(scale).size);
+         damage
+             .into_iter()
+-            .filter_map(|rect| rect.intersection(geo))
++            .flat_map(|r| {
++                let mut h = r;
++                h.loc.x -= dx;
++                h.size.w += 2 * dx;
++                let mut v = r;
++                v.loc.y -= dy;
++                v.size.h += 2 * dy;
++                [h, v]
++            })
++            .filter_map(|r| r.intersection(bounds)?.intersection(geo))
+             .collect()
+     }
+
+@@ -290,6 +389,16 @@
+ }
+
+ impl RoundedCornerDamage {
++    // 仅更换色板时客户端可能没有提交新帧。
++    pub fn set_surface_colors(&mut self, colors: &[SurfaceColor], flat: bool) {
++        if self.surface_colors != colors || self.flat != flat {
++            self.surface_colors.clear();
++            self.surface_colors.extend_from_slice(colors);
++            self.flat = flat;
++            self.damage.damage_all();
++        }
++    }
++
+     pub fn set_corner_radius(&mut self, corner_radius: CornerRadius) {
+         if self.corner_radius == corner_radius {
+             return;
 --- a/src/render_helpers/shaders/mod.rs
 +++ b/src/render_helpers/shaders/mod.rs
-@@ -14,6 +14,7 @@
+@@ -14,6 +14,8 @@
      pub border: Option<ShaderProgram>,
      pub shadow: Option<ShaderProgram>,
      pub clipped_surface: Option<GlesTexProgram>,
 +    pub surface_colors: Option<GlesTexProgram>,
++    pub flat_surface_colors: Option<GlesTexProgram>,
      pub postprocess_and_clip: Option<GlesTexProgram>,
      pub resize: Option<ShaderProgram>,
      pub gradient_fade: Option<GlesTexProgram>,
-@@ -104,6 +105,49 @@
+@@ -104,6 +106,70 @@
              })
              .ok();
 
-+        // 单独编译，未匹配窗口使用原裁切程序。失败时仍显示原色。
-+        let surface_colors = renderer
-+            .compile_custom_texture_shader(
-+                concat!(
-+                    include_str!("clipped_surface.frag"),
-+                    include_str!("rounding_alpha.frag"),
-+                    r#"
-+uniform vec4 map0, map1, map2, map3, map4, map5;
-+
-+vec4 mapped(vec2 pair) {
-+    return vec4(floor(pair.x / 256.0), mod(pair.x, 256.0), pair.y, 255.0) / 255.0;
-+}
++        let mut color_uniforms = vec![
++            UniformName::new("niri_scale", UniformType::_1f),
++            UniformName::new("geo_size", UniformType::_2f),
++            UniformName::new("corner_radius", UniformType::_4f),
++            UniformName::new("input_to_geo", UniformType::Matrix3x3),
++            UniformName::new("map0", UniformType::_4f),
++            UniformName::new("map1", UniformType::_4f),
++            UniformName::new("map2", UniformType::_4f),
++            UniformName::new("map3", UniformType::_4f),
++            UniformName::new("map4", UniformType::_4f),
++            UniformName::new("map5", UniformType::_4f),
++            UniformName::new("map6", UniformType::_4f),
++            UniformName::new("map7", UniformType::_4f),
++            UniformName::new("map8", UniformType::_4f),
++        ];
++        let color_shader = concat!(
++            include_str!("clipped_surface.frag"),
++            include_str!("rounding_alpha.frag"),
++        );
++        let mapping = r#"
++uniform vec4 map0, map1, map2, map3, map4, map5, map6, map7, map8;
 +
 +vec4 postprocess(vec4 color) {
 +    if (color.a < 0.999) return color;
 +    vec3 p = floor(color.rgb * 255.0 + 0.5);
 +    vec2 key = vec2(p.r * 256.0 + p.g, p.b);
-+    if (key == map0.xy) return mapped(map0.zw);
-+    if (key == map1.xy) return mapped(map1.zw);
-+    if (key == map2.xy) return mapped(map2.zw);
-+    if (key == map3.xy) return mapped(map3.zw);
-+    if (key == map4.xy) return mapped(map4.zw);
-+    if (key == map5.xy) return mapped(map5.zw);
-+    return color;
++    vec2 pair;
++    if (key == map0.xy) pair = map0.zw;
++    else if (key == map1.xy) pair = map1.zw;
++    else if (key == map2.xy) pair = map2.zw;
++    else if (key == map3.xy) pair = map3.zw;
++    else if (key == map4.xy) pair = map4.zw;
++    else if (key == map5.xy) pair = map5.zw;
++    else if (key == map6.xy) pair = map6.zw;
++    else if (key == map7.xy) pair = map7.zw;
++    else if (key == map8.xy) pair = map8.zw;
++    else return color;
++    if (!allow_surface(p, floor(pair.y / 256.0))) return color;
++    return vec4(floor(pair.x / 256.0), mod(pair.x, 256.0), mod(pair.y, 256.0), 255.0) / 255.0;
 +}
-+"#,
-+                ),
-+                &[
-+                    UniformName::new("niri_scale", UniformType::_1f),
-+                    UniformName::new("geo_size", UniformType::_2f),
-+                    UniformName::new("corner_radius", UniformType::_4f),
-+                    UniformName::new("input_to_geo", UniformType::Matrix3x3),
-+                    UniformName::new("map0", UniformType::_4f),
-+                    UniformName::new("map1", UniformType::_4f),
-+                    UniformName::new("map2", UniformType::_4f),
-+                    UniformName::new("map3", UniformType::_4f),
-+                    UniformName::new("map4", UniformType::_4f),
-+                    UniformName::new("map5", UniformType::_4f),
-+                ],
++"#;
++        // 两种程序独立编译，平坦检测不可用时保留客户端原色。
++        let surface_colors = renderer
++            .compile_custom_texture_shader(
++                &format!("{color_shader}\nbool allow_surface(vec3 p, float region) {{ return true; }}{mapping}"),
++                &color_uniforms,
 +            )
 +            .map_err(|err| warn!("error compiling surface color shader: {err:?}"))
++            .ok();
++        color_uniforms.extend([
++            UniformName::new("flat_step", UniformType::_4f),
++            UniformName::new("flat_span", UniformType::_2f),
++        ]);
++        let flat_surface_colors = renderer
++            .compile_custom_texture_shader(
++                &format!(
++                    "{color_shader}\n{}{mapping}",
++                    include_str!("flat_surface.frag")
++                ),
++                &color_uniforms,
++            )
++            .map_err(|err| warn!("error compiling flat surface color shader: {err:?}"))
 +            .ok();
 +
          let postprocess_and_clip = renderer
              .compile_custom_texture_shader(
                  concat!(
-@@ -152,6 +196,7 @@
+@@ -152,6 +218,8 @@
              border,
              shadow,
              clipped_surface,
 +            surface_colors,
++            flat_surface_colors,
              postprocess_and_clip,
              resize,
              gradient_fade,
+--- /dev/null
++++ b/src/render_helpers/shaders/flat_surface.frag
+@@ -0,0 +1,79 @@
++// flat_step 将逻辑像素偏移变换到当前纹理，兼容缩放和旋转。
++uniform vec4 flat_step;
++uniform vec2 flat_span;
++
++// 0 为无关色，1 为同色，负值为渐变中相邻的灰阶。越界不能借用边缘色。
++float probe(vec2 delta, vec3 center) {
++    // 非整数缩放下对齐物理像素，避免采样点落在两个像素之间。
++    delta = sign(delta) * floor(abs(delta) * niri_scale + 0.5) / niri_scale;
++    vec2 uv = v_coords + flat_step.xy * delta.x + flat_step.zw * delta.y;
++    if (any(notEqual(clamp(uv, 0.0, 1.0), uv))) return 0.0;
++    vec4 other = texture2D(tex, uv);
++#ifndef NO_ALPHA
++    if (other.a < 0.999) return 0.0;
++#endif
++    vec3 d = abs(floor(other.rgb * 255.0 + 0.5) - center);
++    float gap = max(max(d.r, d.g), d.b);
++    return gap == 0.0 ? 1.0 : (gap <= 3.0 ? -4.0 : 0.0);
++}
++
++float support(vec2 delta, vec3 p) {
++    float hit = probe(delta, p);
++    if (hit == 0.0) return probe(delta + sign(delta) * 5.0, p);
++    return hit;
++}
++
++// 横向组件用长边确认宽度，短边确认厚度。两侧或同一侧连续命中均可。
++bool spans(vec2 d, vec3 p) {
++    float a = support(-d, p);
++    float b = support(d, p);
++    if (min(a, b) < 0.0) return false;
++    if (a + b == 2.0) return true;
++    return (a == 1.0 && support(-2.0 * d, p) == 1.0)
++        || (b == 1.0 && support(2.0 * d, p) == 1.0);
++}
++
++// 与 niri_config::window_rule::SurfaceRegion 的编号一致。
++const float TOP = 1.0, SIDE = 2.0, CONTENT = 3.0, EXACT = 4.0;
++
++bool allow_surface(vec3 p, float region) {
++    if (region == EXACT) return true;
++#ifdef EXTERNAL
++    return false;
++#else
++    // 排除小窗口及孤立像素，允许紧贴文字的底色少两个邻点。
++    if (geo_size.x < 320.0 || geo_size.y < 240.0) return false;
++    vec2 x = vec2(1.0, 0.0);
++    vec2 y = vec2(0.0, 1.0);
++    float nearCount = probe(x, p) + probe(-x, p) + probe(y, p) + probe(-y, p);
++    if (nearCount < 2.0) return false;
++
++    // 区域以窗口逻辑坐标为准，不把标题和侧栏的原色扩展到正文。
++    vec2 pos = (input_to_geo * vec3(v_coords, 1.0)).xy * geo_size;
++    if (region == TOP && pos.y > 56.0) return false;
++    if (region == SIDE && pos.x > min(400.0, geo_size.x * 0.55)) return false;
++
++    vec2 farX = x * min(flat_span.x, 144.0);
++    if (min(probe(farX, p), probe(-farX, p)) < 0.0) return false;
++    if (region != 0.0 && min(probe(64.0 * y, p), probe(-64.0 * y, p)) < 0.0) return false;
++    if (region == CONTENT) {
++        if (pos.x < min(200.0, geo_size.x * 0.25) || pos.y < 60.0) return false;
++        // 长边连续的网页卡片及其间隙，保留嵌入图像中的孤立同色像素。
++        bool wide = spans(144.0 * x, p) || spans(136.0 * x, p);
++        if (wide && max(support(8.0 * y, p), support(-8.0 * y, p)) == 1.0) return true;
++        return (support(6.0 * x, p) + support(-6.0 * x, p) >= 1.0)
++            && (spans(120.0 * y, p) || spans(108.0 * y, p));
++    }
++    if (region == TOP || region == SIDE) {
++        float width = region == SIDE ? 52.0 : 68.0;
++        return (spans(width * x, p) || spans((width - 12.0) * x, p))
++            && max(support(8.0 * y, p), support(-8.0 * y, p)) == 1.0;
++    }
++
++    // 大背景保留纵向跨度要求，文字密集处允许改用另一组纵向采样点。
++    if (support(24.0 * x, p) + support(-24.0 * x, p) < 1.0
++        && support(17.0 * x, p) + support(-17.0 * x, p) < 1.0) return false;
++    y *= min((flat_span.y - 5.0) * 0.5, floor(geo_size.y / 3.0));
++    return spans(y, p) || (y.y >= 116.0 && spans(108.0 * vec2(0.0, 1.0), p));
++#endif
++}

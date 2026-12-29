@@ -1,0 +1,210 @@
+--- a/zathura/page.h
++++ b/zathura/page.h
+@@ -8,4 +8,7 @@
+ 
+ #include "types.h"
++
++/* 插件可向当前渲染目标添加原色区域，坐标单位为设备像素。 */
++ZATHURA_PLUGIN_API cairo_region_t* zathura_recolor_region(cairo_surface_t* surface);
+ 
+ /**
+--- a/zathura/render.c
++++ b/zathura/render.c
+@@ -489,13 +489,26 @@
+ }
+ 
+-static bool pixel_inside_rectangles(girara_list_t* rectangles, unsigned int x, unsigned int y) {
+-  for (size_t idx = 0; idx != girara_list_size(rectangles); ++idx) {
+-    zathura_rectangle_t* rect_it = girara_list_nth(rectangles, idx);
+-    if (rect_it->x1 <= x && rect_it->x2 >= x && rect_it->y1 <= y && rect_it->y2 >= y) {
+-      return true;
+-    }
+-  }
+-
+-  return false;
++static cairo_user_data_key_t region_key;
++
++cairo_region_t* zathura_recolor_region(cairo_surface_t* surface) {
++  return cairo_surface_get_user_data(surface, &region_key);
++}
++
++static void free_region(void* region) {
++  cairo_region_destroy(region);
++}
++
++/* Cairo 将并集分解为按 y、x 排列的非重叠矩形。每行只遍历当前水平带。 */
++static unsigned int next_span(cairo_region_t* region, int count, int* index, int y, unsigned int* end) {
++  if (*index < count) {
++    cairo_rectangle_int_t rect;
++    cairo_region_get_rectangle(region, *index, &rect);
++    if (rect.y <= y && y < rect.y + rect.height) {
++      ++*index;
++      *end = rect.x + rect.width;
++      return rect.x;
++    }
++  }
++  return G_MAXUINT;
+ }
+ 
+@@ -532,5 +545,5 @@
+ 
+ static void recolor_slow(ZathuraRendererPrivate* priv, unsigned int page_width, unsigned int page_height,
+-                         cairo_surface_t* surface, girara_list_t* rectangles, bool found_images) {
++                         cairo_surface_t* surface, cairo_region_t* region) {
+   const GdkRGBA rgb1 = priv->recolor.dark;
+   const GdkRGBA rgb2 = priv->recolor.light;
+@@ -560,17 +573,22 @@
+   unsigned char* image = cairo_image_surface_get_data(surface);
+ 
++  const int count = region ? cairo_region_num_rectangles(region) : 0;
++  int band = 0;
+   for (unsigned int y = 0; y < page_height; y++) {
+     unsigned char* data = image + y * rowstride;
+-
++    while (band < count) {
++      cairo_rectangle_int_t first;
++      cairo_region_get_rectangle(region, band, &first);
++      if (first.y + first.height > (int)y) break;
++      ++band;
++    }
++    int index = band;
++    unsigned int end = 0;
++    unsigned int start = next_span(region, count, &index, y, &end);
+     for (unsigned int x = 0; x < page_width; x++, data += 4) {
+-      /* Check if the pixel belongs to an image when in reverse video mode*/
+-      if (priv->recolor.reverse_video == true && found_images == true) {
+-        const bool inside_image = pixel_inside_rectangles(rectangles, x, y);
+-        /* If it's inside and image don't recolor */
+-        if (inside_image == true) {
+-          /* It is not guaranteed that the pixel is already opaque. */
+-          data[3] = 255;
+-          continue;
+-        }
++      if (x == start) {
++        for (; x < end; ++x, data += 4) data[3] = 255;
++        if (x == page_width) break;
++        start = next_span(region, count, &index, y, &end);
+       }
+ 
+@@ -632,5 +650,5 @@
+ 
+ static void recolor_fast(ZathuraRendererPrivate* priv, unsigned int page_width, unsigned int page_height,
+-                         cairo_surface_t* surface, girara_list_t* rectangles, bool found_images) {
++                         cairo_surface_t* surface, cairo_region_t* region) {
+   const GdkRGBA rgb1 = priv->recolor.dark;
+   const GdkRGBA rgb2 = priv->recolor.light;
+@@ -646,17 +664,22 @@
+   unsigned char* image = cairo_image_surface_get_data(surface);
+ 
++  const int count = region ? cairo_region_num_rectangles(region) : 0;
++  int band = 0;
+   for (unsigned int y = 0; y < page_height; y++) {
+     unsigned char* data = image + y * rowstride;
+-
++    while (band < count) {
++      cairo_rectangle_int_t first;
++      cairo_region_get_rectangle(region, band, &first);
++      if (first.y + first.height > (int)y) break;
++      ++band;
++    }
++    int index = band;
++    unsigned int end = 0;
++    unsigned int start = next_span(region, count, &index, y, &end);
+     for (unsigned int x = 0; x < page_width; x++, data += 4) {
+-      /* Check if the pixel belongs to an image when in reverse video mode*/
+-      if (priv->recolor.reverse_video == true && found_images == true) {
+-        const bool inside_image = pixel_inside_rectangles(rectangles, x, y);
+-        /* If it's inside and image don't recolor */
+-        if (inside_image == true) {
+-          /* It is not guaranteed that the pixel is already opaque. */
+-          data[3] = 255;
+-          continue;
+-        }
++      if (x == start) {
++        for (; x < end; ++x, data += 4) data[3] = 255;
++        if (x == page_width) break;
++        start = next_span(region, count, &index, y, &end);
+       }
+ 
+@@ -723,10 +746,4 @@
+   */
+ 
+-  /* TODO: split handling of image handling off
+-   * Ideally we would create a mask surface for the location of the images and
+-   * we would blit the recolored and unmodified surfaces together to get the
+-   * same effect.
+-   */
+-
+   cairo_surface_flush(surface);
+ 
+@@ -740,41 +757,27 @@
+       (rgb1.alpha >= 1. - DBL_EPSILON && rgb2.alpha >= 1. - DBL_EPSILON);
+ 
+-  g_autoptr(girara_list_t) rectangles = NULL;
+-  bool found_images                   = false;
+-
+-  /* If in reverse video mode retrieve images */
+-  if (priv->recolor.reverse_video == true) {
++  cairo_region_t* region = zathura_recolor_region(surface);
++  if (region != NULL) {
+     g_autoptr(girara_list_t) images = zathura_page_images_get(page, NULL);
+-    found_images                    = (images != NULL);
+-
+-    rectangles = girara_list_new_with_free(g_free);
+-    if (rectangles == NULL) {
+-      found_images = false;
+-      girara_warning("Failed to retrieve images.");
+-    }
+-
+-    if (found_images == true) {
+-      /* Get images bounding boxes */
+-      for (size_t idx = 0; idx != girara_list_size(images); ++idx) {
+-        zathura_image_t* image_it = girara_list_nth(images, idx);
+-        zathura_rectangle_t* rect = g_try_malloc(sizeof(zathura_rectangle_t));
+-        if (rect == NULL) {
+-          break;
+-        }
+-        *rect = recalc_rectangle(page, image_it->position);
+-        /* Scale rectangle coordinates by device factors to match surface pixel coordinates */
+-        rect->x1 *= device_factors.x;
+-        rect->x2 *= device_factors.x;
+-        rect->y1 *= device_factors.y;
+-        rect->y2 *= device_factors.y;
+-        girara_list_append(rectangles, rect);
+-      }
+-    }
++    for (size_t i = 0; images && i < girara_list_size(images); ++i) {
++      const zathura_image_t* image = girara_list_nth(images, i);
++      zathura_rectangle_t r = recalc_rectangle(page, image->position);
++      /* 沿用图片原来的闭区间边界，裁剪到实际缓冲区。 */
++      const double x = ceil(r.x1 * device_factors.x), y = ceil(r.y1 * device_factors.y);
++      const double right = floor(r.x2 * device_factors.x) + 1, bottom = floor(r.y2 * device_factors.y) + 1;
++      if (!(x < right && y < bottom && right > 0 && bottom > 0 && x < page_width && y < page_height)) continue;
++      cairo_rectangle_int_t rect = {MAX(0, x), MAX(0, y), 0, 0};
++      rect.width = MIN(right, page_width) - rect.x;
++      rect.height = MIN(bottom, page_height) - rect.y;
++      cairo_region_union_rectangle(region, &rect);
++    }
++    cairo_rectangle_int_t bounds = {0, 0, page_width, page_height};
++    cairo_region_intersect_rectangle(region, &bounds);
+   }
+ 
+   if (fast_formula == true) {
+-    recolor_fast(priv, page_width, page_height, surface, rectangles, found_images);
++    recolor_fast(priv, page_width, page_height, surface, region);
+   } else {
+-    recolor_slow(priv, page_width, page_height, surface, rectangles, found_images);
++    recolor_slow(priv, page_width, page_height, surface, region);
+   }
+ 
+@@ -813,4 +816,10 @@
+   }
+ 
++  ZathuraRendererPrivate* priv = zathura_renderer_get_instance_private(renderer);
++  if (priv->recolor.enabled && priv->recolor.reverse_video) {
++    cairo_region_t* region = cairo_region_create();
++    if (cairo_surface_set_user_data(surface, &region_key, region, free_region) != CAIRO_STATUS_SUCCESS)
++      cairo_region_destroy(region);
++  }
+   zathura_renderer_lock(renderer);
+   const int err = zathura_page_render(page, cairo, false);

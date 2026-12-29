@@ -5,6 +5,7 @@ import qs.Services
 import qs.Modules.ControlCenter
 import qs.Modules.ControlCenter.Widgets
 import qs.Modules.ControlCenter.Components
+import "qs/DCommon/Common/Contrast.js" as Contrast
 
 Item {
     id: root
@@ -111,6 +112,8 @@ Item {
             Theme.fixedRadius = -1
             Theme.radiusStrength = 50
             Theme.wardenEnabled = true
+            Theme.preferences.focusRingColor = Theme.primary
+            Theme.preferences.focusRingWidth = 1.5
             Theme.pillControls = true
             Theme.shapeMorph = true
             SettingsData.controlCenterColumns = 6
@@ -167,6 +170,7 @@ Item {
             compare(tile(1).bodyRadius, 18)
             mousePress(tile(2))
             compare(tile(2).bodyRadius, Theme.cornerRadiusM)
+            verify(toggle.activeFocus)
             snapshot(data.tag + "-playing")
             mouseRelease(tile(2))
             verify(tile(2).active)
@@ -195,6 +199,52 @@ Item {
             grid.editMode = true
             MprisController.activePlayer = null
             compare(tile(5).height, 3 * root.row + 2 * root.gap)
+        }
+        function test_focus_data() {
+            return [{tag: "six", cols: 6, index: 1}, {tag: "eight", cols: 8, index: 1},
+                    {tag: "bluetooth", cols: 6, index: 0}]
+        }
+        function test_focus(data) {
+            SettingsData.controlCenterColumns = data.cols
+            const card = tile(data.index)
+            const toggle = findChild(card, "tileIconBox")
+            const ring = toggle.children.find(child => child.border !== undefined)
+            card.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Tab)
+            verify(toggle.activeFocus && ring.visible && !card.active)
+            compare(ring.border.color, Theme.primary)
+            keyClick(Qt.Key_Space)
+            verify(toggle.activeFocus && ring.visible && card.active)
+            snapshot(data.tag + "-focus")
+            verify(toggle.activeFocus)
+            // 取内开关焦点环左边中点和环外的卡片底色，避开圆角抗锯齿。
+            const image = grabImage(panel)
+            const point = ring.mapToItem(panel, 0, ring.height / 2)
+            const scale = panel.Screen.devicePixelRatio
+            const x = Math.floor((point.x + 0.75) * scale)
+            const y = Math.floor(point.y * scale)
+            const ink = image.pixel(x, y)
+            const bg = image.pixel(Math.floor((point.x - 2) * scale), y)
+            const ratio = Contrast.ratio(ink, bg)
+            console.info(data.tag, "activeFocus", toggle.activeFocus, "ring", ink, "body", bg, "ratio", ratio.toFixed(2))
+            verify(ratio >= 3)
+            compare(ring.border.color, card.contentColor)
+            Theme.preferences.focusRingColor = Theme.hostSurface
+            compare(ring.border.color, Theme.hostSurface)
+            Theme.preferences.focusRingWidth = 0
+            compare(ring.border.width, 0)
+            root.forceActiveFocus()
+            verify(!ring.visible)
+        }
+        function test_focusWardenOff() {
+            Theme.wardenEnabled = false
+            const toggle = findChild(tile(1), "tileIconBox")
+            toggle.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Space)
+            const ring = toggle.children.find(child => child.border !== undefined)
+            verify(toggle.activeFocus && ring.visible && tile(1).active)
+            compare(ring.border.color, Theme.primary)
+            snapshot("warden-off")
         }
         function test_relayout() {
             // 详情带接管位置时，槽位尺寸直接生效，检查恢复首帧。

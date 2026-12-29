@@ -57,11 +57,3 @@
 }
 [data-warden-edit] [data-disabled] { opacity: .48; }
 [data-warden-edit] kbd { font: inherit; font-size: 12px; opacity: .76; }
-
-@media (forced-colors: none) {
-  :root ::selection {
-    background-color: var(--color-accent, Highlight) !important;
-    color: var(--color-token-bg-primary, HighlightText) !important;
-    text-shadow: none !important;
-  }
-}

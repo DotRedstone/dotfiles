@@ -3,11 +3,37 @@ local original = Tabs.redraw
 local click = Tabs.click
 -- Yazi 处理鼠标事件时会重新创建组件实例。
 local pills
+local root, host = os.getenv("WARDEN_REMOTE_ROOT"), os.getenv("WARDEN_REMOTE_HOST")
+
+-- 标签可以切换目录和重排，按当前路径判断，不能把第二个标签永久视作远程。
+local function remote(tab)
+  if not root or not host then return false end
+  local path = tostring(tab.current.cwd)
+  return path == root or path:sub(1, #root + 1) == root .. "/"
+end
+
+if root and host then
+  local height = Tabs.height
+  function Tabs.height() return remote(cx.active) and 1 or height() end
+
+  -- 隐藏本地临时目录，但保留远程起点和过滤器等状态。
+  local cwd = Header.cwd
+  local start = os.getenv("WARDEN_REMOTE_PATH")
+  function Header:cwd()
+    if not remote(self._tab) then return cwd(self) end
+    local dir = start and start ~= "" and start or "~"
+    local path = dir:gsub("/$", "") .. tostring(self._current.cwd):sub(#root + 1)
+    local label = "SSH " .. host .. ":" .. ui.printable(path == "" and "/" or path) .. self:flags()
+    local width = self._area.w - self._right_width
+    if width <= 0 then return "" end
+    return ui.Span(ui.truncate(label, { max = width, rtl = true })):style(th.mgr.cwd)
+  end
+end
 
 function Tabs:redraw()
   pills = nil
   local count = #cx.tabs
-  if count < 2 then return original(self) end
+  if count < 2 and not remote(cx.active) then return original(self) end
 
   local width = math.floor((self._area.w + 1) / count) - 3
   if width < 2 then return original(self) end
@@ -15,10 +41,17 @@ function Tabs:redraw()
   local style, spans, bounds = self:style(), {}, {}
   local x = self._area.x
   for i = 1, count do
+    local tab = cx.tabs[i]
     local colors = i == cx.tabs.idx and style.active or style.inactive
+    local name = ui.printable(tab.name)
+    if remote(tab) then
+      if i == cx.tabs.idx then colors = ui.Style():patch(th.mode.select_main) end
+      name = "SSH " .. host
+      if tostring(tab.current.cwd) ~= root then name = name .. "/" .. ui.printable(tab.name) end
+    end
     local label = tostring(i)
     if width >= 5 then
-      label = " " .. ui.truncate(label .. " " .. ui.printable(cx.tabs[i].name), { max = width - 2 }) .. " "
+      label = " " .. ui.truncate(label .. " " .. name, { max = width - 2 }) .. " "
     end
     local pill = ui.Line {
       ui.Span(""):fg(colors:bg()):bg(App.bg()),

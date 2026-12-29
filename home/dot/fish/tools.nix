@@ -30,6 +30,10 @@ let
     "容器 · Docker 管理" = "lazydocker";
     "文件 · 浏览 JSON" = "jless ";
     "文件 · 浏览日志" = "lnav ";
+    "远程 · 双标签浏览" = "yr";
+    "远程 · Dolphin 双栏" = "yr --gui";
+    "远程 · 上传文件" = "send ";
+    "远程 · 下载文件" = "pull ";
     "磁盘 · 逐层分析" = "dua interactive";
     "磁盘 · 目录占用" = "dust";
     "磁盘 · 文件系统" = "duf";

@@ -39,18 +39,28 @@ Niri 的 `spawn-at-startup` 同步 D-Bus/systemd 环境并启动 `xembedsniproxy
 ## 窗口底色
 
 [窗口底色补丁](../modules/system/desktop/niri-surface-colors.patch)为裁切中的窗口增加
-`surface-color "原色" "目标色"` 规则，每个窗口最多使用六对颜色。未匹配窗口沿用原绘制流程。
+`surface-color "原色" "目标色"` 规则，每个窗口最多使用九对颜色。未匹配窗口沿用原绘制流程。
 [QQ](../home/dot/qq/theme.nix) 与[微信](../home/dot/wechat/theme.nix)按各自的应用 ID
 声明原始 RGB 到颜色角色的映射。蓝色和绿色强调色不参与映射。
-微信浅色模式的引用按钮和输入框阴影共用背景灰阶，保留原色，避免渐变出现色带。空映射不生成窗口规则。
-QQ 深色主窗口的侧栏、聊天区共用底色，微信列表与部分气泡也会同步变化。
-客户端升级时分别核对登录页与主窗口的纯色区域，避免将主背景映射到较亮的输入区。
-图片、视频中与底色完全相同的不透明像素也可能变色。全屏和独立弹窗不保证着色。
+
+- QQ 启用 `flatOnly`。深色主窗口的侧栏与聊天区共用底色，标题栏、搜索框和选中行
+  使用 `regions` 中的 `top`、`side` 横条检测，避免用主背景的高度要求过滤短行。
+- 微信深色模式也启用 `flatOnly`。列表和选中行仅在侧栏使用 `side` 检测，以减少同色气泡误染。
+  公众号正文、卡片的三种灰色单独使用
+  `content` 检测。此规则按微信应用 ID 和色块形状匹配，其他页面的同色区域也可能命中。
+  浅色引用按钮和输入框阴影共用背景灰阶，因此浅色映射为空，不生成规则。
+
+区域检测仅对命中的不透明像素采样，检查近邻、横纵跨度和相邻灰阶。窗口宽度不足
+320 或高度不足 240 逻辑像素时跳过区域检测，外部纹理也跳过。精确换色仍按原规则处理。
+采样无法识别图片边界。与底色相连的图片、宽色带或大块纯色可能被误染，文字密集处也可能漏染。
+升级后分别检查登录页、主窗口、按钮悬停、图片边缘、滚动和缩放。全屏和独立弹窗不保证着色。
 
 [主题模块](../home/dot/theme/surface-colors.nix)在图形会话启动和 DMS 色板变化时调用
 [配色脚本](../home/dot/theme/surface-colors.py)。脚本用运行中的 Niri 校验规则，
-再原子更新 `~/.config/niri/warden-surface-colors.kdl`。旧版只保留注释。
-首次启用需更新系统并进入新的 Niri 会话。检查监听和重新生成可执行以下命令。
+再原子更新 `~/.config/niri/warden-surface-colors.kdl`。旧版无法解析区域规则时只保留
+允许逐色替换的颜色。QQ 和微信均禁止逐色回退，旧版仅生成注释。应用 Home Manager 和系统配置后需注销并
+重新登录 Niri，锁屏解锁不会更换进程。用 `systemctl --user show niri.service -p MainPID -p ExecMainStartTimestamp`
+核对启动时间，并检查深色规则中的 `region="top"` 和 `region="content"`。检查监听和重新生成可执行以下命令。
 
 ```bash
 systemctl --user status warden-surface-colors.path
@@ -58,19 +68,27 @@ systemctl --user start warden-surface-colors.service
 niri validate
 ```
 
-单独停用应用时，移除该应用的 `./theme.nix` 导入并重新应用 Home Manager。
-回退到无补丁的 Niri 之前，先在[主配置](../home/dot/niri/config.kdl)中注释
-`include "./warden-surface-colors.kdl" optional=true` 并执行 `niri validate`。
+使用 `python3 scripts/test-surface-colors.py /path/to/niri` 在临时目录验证深浅色切换。
+测试仅支持逐色替换的版本时追加 `--legacy`，支持平坦检测但不支持区域属性时追加
+`--flat-only`。规则校验不覆盖 GPU 绘制。
+
+单独停用应用时，移除该应用的 `./theme.nix` 导入并重新应用 Home Manager，再重新生成并校验。
+只停用公众号换色时移除微信 `regions` 中的 `content` 项和对应的三种灰色映射，保留 `side` 项。
+
+回退到不支持区域属性的 Niri 时，微信侧栏也可能产生不兼容规则。先停用 [QQ](../home/dot/qq/default.nix) 和[微信](../home/dot/wechat/default.nix) 两处 `./theme.nix` 导入，按[部署流程](./desktop-integration.md#部署与回退)应用用户配置，再运行上面的生成命令。检查 `~/.config/niri/warden-surface-colors.kdl` 中没有 `surface-color-flat` 和 `region=`，用目标版本的 `niri validate -c ~/.config/niri/config.kdl` 验证。
+若目标完全不支持换色，还需先在[主配置](../home/dot/niri/config.kdl)注释 `include "./warden-surface-colors.kdl" optional=true`。可选文件存在时仍会被解析。
 
 ## 核心快捷键（Mod = Super/Win 键）
+
+下表列出仓库默认值。已有 DMS 个人绑定可能保留，以实际加载的配置为准。
 
 ### 应用启动与系统
 
 | 按键 | 功能 |
 | :--- | :--- |
-| `Mod + Return` | 通过 D-Bus 请求 Ghostty 新建窗口，实例不存在或调用失败时执行 `ghostty` |
+| `Mod + Return` | 通过 D-Bus 请求 Ghostty 新建窗口，调用失败时启动[可复用的终端实例](./terminal-ghostty.md#终端启动) |
 | `Mod + W` | 取回 [Zen 待命窗口](../home/dot/app-prewarm/README.md)，未待命时照常启动 |
-| `Mod + E` | 启动 Dolphin |
+| `Mod + E` | 打开 Dolphin 窗口，长按连续开窗，触发间隔至少 230 ms |
 | `Mod + Space` | 切换 Fcitx5 输入法 |
 | `Mod + R / N / B / I / P` | 当前外壳的启动器、通知、剪贴板、桌面中枢、电源菜单 |
 | `Mod + Shift + N` | 当前外壳的控制中心 |

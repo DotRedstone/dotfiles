@@ -1,0 +1,176 @@
+--- a/src/dolphincontextmenu.cpp
++++ b/src/dolphincontextmenu.cpp
+@@ -30,6 +30,7 @@
+ #include <KLocalizedString>
+ #include <KNewFileMenu>
+ #include <KStandardAction>
++#include <KShell>
+ 
+ #include <QAction>
+ #include <QApplication>
+@@ -227,8 +228,11 @@
+         addAction(m_mainWindow->actionCollection()->action(QStringLiteral("open_in_split_view")));
+     }
+ 
+-    // Insert 'Open With' entries
+-    addOpenWithActions();
++    if (m_fileInfo.url().isLocalFile() && ContextMenuSettings::showOpenTerminal()) {
++        addSeparator();
++        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("open_terminal_here")));
++    }
++    addSeparator();
+ 
+     // set up 'Create New' menu
+     QAction *newDirAction = m_mainWindow->actionCollection()->action(QStringLiteral("create_subdir"));
+@@ -327,14 +331,6 @@
+ 
+     addAdditionalActions(selectedItemsProps);
+ 
+-    // insert 'Copy To' and 'Move To' sub menus
+-    if (ContextMenuSettings::showCopyMoveMenu()) {
+-        m_copyToMenu.setUrls(m_selectedItems.urlList());
+-        m_copyToMenu.setReadOnly(!selectedItemsProps.supportsWriting());
+-        m_copyToMenu.setAutoErrorHandlingEnabled(true);
+-        m_copyToMenu.addActionsTo(this);
+-    }
+-
+     if (m_mainWindow->isSplitViewEnabledInCurrentTab()) {
+         if (ContextMenuSettings::showCopyToOtherSplitView()) {
+             addAction(m_mainWindow->actionCollection()->action(QStringLiteral("copy_to_inactive_split_view")));
+@@ -362,9 +358,9 @@
+     newFileMenu->setWorkingDirectory(m_baseUrl);
+     addMenu(newFileMenu->menu());
+ 
+-    // Show "open with" menu items even if the dir is empty, because there are legitimate
+-    // use cases for this, such as opening an empty dir in Kate or VSCode or something
+-    addOpenWithActions();
++    if (m_baseUrl.isLocalFile() && ContextMenuSettings::showOpenTerminal()) {
++        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("open_terminal_here")));
++    }
+ 
+     QAction *pasteAction = createPasteAction();
+     if (pasteAction) {
+@@ -407,6 +403,20 @@
+         QAction *copyPathAction = collection->action(QStringLiteral("copy_location"));
+         copyPathAction->setEnabled(m_selectedItems.size() == 1);
+         addAction(copyPathAction);
++        // 按参数分别引用，避免空格、引号或命令替换改变粘贴后的含义。
++        if (properties.isLocal()) {
++            const auto urls = m_selectedItems.urlList();
++            addAction(QIcon::fromTheme(QStringLiteral("edit-copy")), QStringLiteral("复制 Shell 转义路径"), this, [urls]() {
++                QStringList paths;
++                for (const auto &url : urls) {
++                    if (!url.isLocalFile()) {
++                        return;
++                    }
++                    paths << url.toLocalFile();
++                }
++                QApplication::clipboard()->setText(KShell::joinArgs(paths));
++            });
++        }
+     }
+     QAction *pasteAction = createPasteAction();
+     if (pasteAction) {
+@@ -418,6 +428,14 @@
+         addAction(m_mainWindow->actionCollection()->action(QStringLiteral("duplicate")));
+     }
+ 
++    // insert 'Copy To' and 'Move To' sub menus
++    if (ContextMenuSettings::showCopyMoveMenu()) {
++        m_copyToMenu.setUrls(m_selectedItems.urlList());
++        m_copyToMenu.setReadOnly(!properties.supportsWriting());
++        m_copyToMenu.setAutoErrorHandlingEnabled(true);
++        m_copyToMenu.addActionsTo(this);
++    }
++
+     // Insert 'Rename'
+     addAction(collection->action(KStandardAction::name(KStandardAction::RenameFile)));
+ 
+@@ -509,7 +527,7 @@
+ void DolphinContextMenu::addOpenWithActions()
+ {
+     // insert 'Open With...' action or sub menu
+-    m_fileItemActions->insertOpenWithActionsTo(nullptr, this, QStringList{qApp->desktopFileName()});
++    m_fileItemActions->insertOpenWithActionsTo(nullptr, this, QStringList{qApp->desktopFileName(), QStringLiteral("code"), QStringLiteral("code-url-handler")});
+ 
+     // For a single file, hint in "Open with" menu that middle-clicking would open it in the secondary app,
+     // and shift + middle-clicking would open it in the third associated app.
+@@ -546,11 +564,22 @@
+ {
+     addSeparator();
+ 
+-    QList<QAction *> additionalActions;
+-    if (props.isLocal() && props.isDirectory() && ContextMenuSettings::showOpenTerminal()) {
+-        additionalActions << m_mainWindow->actionCollection()->action(QStringLiteral("open_terminal_here"));
++    // 仅去掉重复的终端、标签入口和空白处的提权删除，其他服务菜单仍按 MIME 类型加载。
++    QStringList excluded{QStringLiteral("RunGhosttyDir"), QStringLiteral("tagsfileitemaction")};
++    if (!(m_context & ItemContext)) {
++        excluded << QStringLiteral("adminDelete");
++    } else if (m_selectedItems.size() > 1 && props.isLocal() && props.isDirectory() && ContextMenuSettings::showOpenTerminal()) {
++        addAction(m_mainWindow->actionCollection()->action(QStringLiteral("open_terminal_here")));
++    }
++    m_fileItemActions->addActionsTo(this, KFileItemActions::MenuActionSource::All, {}, excluded);
++    // 管理员操作放在压缩等常用插件之后。
++    for (QAction *entry : actions()) {
++        if (entry->menu() && entry->menu()->title() == QStringLiteral("管理员操作")) {
++            removeAction(entry);
++            addAction(entry);
++            break;
++        }
+     }
+-    m_fileItemActions->addActionsTo(this, KFileItemActions::MenuActionSource::All, additionalActions);
+ 
+     const DolphinView *view = m_mainWindow->activeViewContainer()->view();
+     const QList<QAction *> versionControlActions = view->versionControlActions(m_selectedItems);
+--- a/src/dolphinmainwindow.cpp
++++ b/src/dolphinmainwindow.cpp
+@@ -90,6 +90,7 @@
+ #include <QSharedPointer>
+ #include <QShowEvent>
+ #include <QStandardPaths>
++#include <QProcess>
+ #include <QTimer>
+ #include <QToolButton>
+ #include <QtConcurrentRun>
+@@ -1450,6 +1451,16 @@
+ void DolphinMainWindow::openTerminalJob(const QUrl &url)
+ {
+     if (url.isLocalFile()) {
++        // 显式传递目标目录，常驻 Ghostty 无法从调用进程继承当前目录。
++        auto *bus = QDBusConnection::sessionBus().interface();
++        const bool running = bus && bus->isServiceRegistered(QStringLiteral("com.mitchellh.ghostty")).value();
++        QStringList args = running ? QStringList{QStringLiteral("+new-window")}
++                                   : QStringList{QStringLiteral("--gtk-single-instance=true"), QStringLiteral("--quit-after-last-window-closed=false")};
++        args << QStringLiteral("--working-directory=") + url.toLocalFile();
++        if (QProcess::startDetached(QStringLiteral("ghostty"), args)) {
++            return;
++        }
++
+         auto job = new KTerminalLauncherJob(QString());
+         job->setWorkingDirectory(url.toLocalFile());
+         job->start();
+--- a/src/settings/dolphin_contextmenusettings.kcfg
++++ b/src/settings/dolphin_contextmenusettings.kcfg
+@@ -8,11 +8,11 @@
+     <group name="ContextMenu">
+         <entry name="ShowCopyMoveMenu" type="Bool">
+             <label>Show 'Copy To' and 'Move To' commands in context menu</label>
+-            <default>false</default>
++            <default>true</default>
+         </entry>
+         <entry name="ShowAddToPlaces" type="Bool">
+             <label>Show 'Add to Places' in context menu.</label>
+-            <default>true</default>
++            <default>false</default>
+         </entry>
+         <entry name="ShowSortBy" type="Bool">
+             <label>Show 'Sort By' in context menu.</label>
+@@ -40,7 +40,7 @@
+         </entry>
+         <entry name="ShowDuplicateHere" type="Bool">
+             <label>Show 'Duplicate Here' in context menu.</label>
+-            <default>true</default>
++            <default>false</default>
+         </entry>
+         <entry name="ShowOpenTerminal" type="Bool">
+             <label>Show 'Open Terminal' in context menu.</label>

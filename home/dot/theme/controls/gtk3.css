@@ -8,6 +8,22 @@ entry.search:not(.error):not(.warning):focus {
   color: @warden_on_selection;
   box-shadow: inset 0 0 0 2px @warden_on_selection;
 }
+box:not(.linked):not(.dialog-action-area) > button.text-button:not(.flat):not(.suggested-action):not(.destructive-action):not(:disabled):focus {
+  outline: 2px solid @accent_bg_color;
+  outline-offset: -2px;
+  -gtk-outline-radius: 12px;
+}
+box:not(.linked):not(.dialog-action-area) > button.text-button:not(.flat):not(.suggested-action):not(.destructive-action):not(:disabled):focus:active {
+  -gtk-outline-radius: 8px;
+}
+box:not(.linked):not(.dialog-action-area):not(.response-area) > button.text-button.destructive-action:not(.flat):not(:disabled):focus {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+  -gtk-outline-radius: 12px;
+}
+box:not(.linked):not(.dialog-action-area):not(.response-area) > button.text-button.destructive-action:not(.flat):not(:disabled):focus:active {
+  -gtk-outline-radius: 8px;
+}
 .dialog-action-area button.text-button:not(.destructive-action):focus {
   outline: 2px solid currentColor;
   outline-offset: -3px;

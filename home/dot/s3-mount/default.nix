@@ -1,6 +1,6 @@
 # ---
 # Module: Cloud Mount
-# Description: 在同一挂载点选择本机 Google Drive 或 S3 回退
+# Description: 选择 Google Drive 分目录挂载或 S3 回退
 # Scope: Home Manager
 # ---
 

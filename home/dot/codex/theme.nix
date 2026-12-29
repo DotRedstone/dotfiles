@@ -14,15 +14,12 @@ let
   python = pkgs.python3.withPackages (ps: [ ps.tomlkit ]);
   palette = mode: {
     accent = "{{colors.primary.${mode}.hex}}";
-    accentSource = "custom";
     ink = "{{colors.on_surface.${mode}.hex}}";
     surface =
       if mode == "dark" then
         "{{colors.surface_container.dark.hex}}"
       else
         "{{colors.surface_container_low.light.hex}}";
-    opaqueWindows = true;
-    contrast = if mode == "dark" then 60 else 45;
     semanticColors = {
       diffAdded = if mode == "dark" then "#75d69e" else "#146b3c";
       diffRemoved = "{{colors.error.${mode}.hex}}";

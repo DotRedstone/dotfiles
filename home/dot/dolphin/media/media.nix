@@ -18,7 +18,7 @@ let
       Type=Service
       MimeType=${mime}
       X-KDE-Protocol=file
-      X-KDE-NumberOfUrls=1
+      X-KDE-RequiredNumberOfUrls=1
       ${actions}
     '';
   };

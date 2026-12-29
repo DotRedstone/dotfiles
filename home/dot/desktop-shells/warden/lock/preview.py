@@ -46,8 +46,14 @@ def stage(tmp):
         }
         (tmp / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(UI / name, tmp / name)
+    # 已安装的 UI 只在副本内反向试验，确认补丁完整后直接使用原始组件。
+    if (UI / helper).is_file():
+        shutil.copyfile(UI / helper, tmp / helper)
+        mode = ["--reverse", "--dry-run", "--force"]
+    else:
+        mode = ["--forward"]
     subprocess.run(
-        ["patch", "--batch", "--forward", "--fuzz=0", "--no-backup-if-mismatch", "-p1", "-i", patch],
+        ["patch", "--batch", *mode, "--fuzz=0", "--no-backup-if-mismatch", "-p1", "-i", patch],
         cwd=tmp,
         check=True,
     )

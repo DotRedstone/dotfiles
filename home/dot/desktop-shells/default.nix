@@ -7,6 +7,7 @@
 { ... }: {
   imports = [
     ./dms.nix
+    ./warden/wallpaper/schedule.nix
     ./dms-templates.nix
     ./dms-plugin-patches.nix
     ./dms-color-scheme.nix

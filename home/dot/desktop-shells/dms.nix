@@ -7,7 +7,16 @@
 { pkgs, lib, config, ... }:
 let
   homeDir = config.home.homeDirectory;
-  dms = import ./dms-package.nix { inherit pkgs lib; };
+  dms = import ./dms-package.nix {
+    inherit pkgs lib;
+    enableLake = config.warden.wallpaper.enable;
+  };
+
+  # 布局命令只依赖这两个同级文件，避免打包界面补丁和离屏测试素材。
+  layoutTools = pkgs.linkFarm "warden-layout" {
+    "profile.py" = ./warden/profile.py;
+    "layout.json" = ./warden/layout.json;
+  };
 
   dmsPrepareCommunityTemplates = pkgs.writeShellScript "dms-prepare-community-templates" ''
     set -eu
@@ -62,7 +71,7 @@ in
   home.packages = [
     dms.dms-shell
     (pkgs.writeShellScriptBin "warden-md3" ''
-      exec ${pkgs.python3}/bin/python3 ${./warden}/profile.py "$@"
+      exec ${pkgs.python3}/bin/python3 ${layoutTools}/profile.py "$@"
     '')
     pkgs.quickshell
     pkgs.udiskie

@@ -4,7 +4,7 @@
 # Scope: Home Manager
 # ---
 
-{ pkgs, lib }:
+{ pkgs, lib, enableLake ? false }:
 let
   mkQmlImportPath = qmlPkgs:
     lib.concatStringsSep ":" (map (o: "${o}/${pkgs.qt6.qtbase.qtQmlPrefix}") qmlPkgs);
@@ -141,6 +141,12 @@ let
     substituteInPlace "$ui/Services/IconThemeService.qml" \
       --replace-fail '@iconIndex@' '${iconIndex}'
     apply_ui_patch ${./warden/charge.patch}
+    apply_ui_patch ${./warden/layout/dock.patch}
+    apply_ui_patch ${./warden/lock/lock.patch}
+    ${lib.optionalString enableLake ''
+      cp ${./warden/wallpaper/guard.js} "$ui/Services/WardenLake.js"
+      apply_ui_patch ${./warden/wallpaper/guard.patch}
+    ''}
 
     # DMS 已设置 Qt 插件和 QML 路径，Home Manager 也提供 Quickshell 的桌面入口。
     # 通用包装器会把独立的 share 目录加到 XDG_DATA_DIRS，使 DesktopEntries

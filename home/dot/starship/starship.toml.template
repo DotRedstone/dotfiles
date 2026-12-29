@@ -11,6 +11,8 @@ error = "{{colors.error.default.hex}}"
 <* if {{ is_dark_mode }} *>
 primary_pill = "{{colors.primary.dark.hex}}"
 on_primary_pill = "{{colors.on_primary.dark.hex}}"
+branch_pill = "{{colors.primary_container.dark.hex}}"
+on_branch_pill = "{{colors.on_primary_container.dark.hex}}"
 secondary_pill = "{{colors.secondary.dark.hex}}"
 on_secondary_pill = "{{colors.on_secondary.dark.hex}}"
 tertiary_pill = "{{colors.tertiary.dark.hex}}"
@@ -18,6 +20,8 @@ on_tertiary_pill = "{{colors.on_tertiary.dark.hex}}"
 <* else *>
 primary_pill = "{{colors.primary_container.light.hex}}"
 on_primary_pill = "{{colors.on_primary_container.light.hex}}"
+branch_pill = "{{colors.primary.light.hex}}"
+on_branch_pill = "{{colors.on_primary.light.hex}}"
 secondary_pill = "{{colors.surface_container_highest.light.hex}}"
 on_secondary_pill = "{{colors.on_surface.light.hex}}"
 tertiary_pill = "{{colors.tertiary_container.light.hex}}"
@@ -93,10 +97,10 @@ format = "[](bold secondary_pill)[󰉋 $path]($style)[](bold secondary_pil
 ".dotfiles" = "  "
 
 [git_branch]
-style = "bold bg:primary_pill fg:on_primary_pill"
+style = "bold bg:branch_pill fg:on_branch_pill"
 symbol = "󰘬"
 truncation_length = 12
-format = "[](bold primary_pill)[$symbol $branch$all_status]($style)[](bold primary_pill)"
+format = "[](bold branch_pill)[$symbol $branch$all_status]($style)[](bold branch_pill)"
 
 [git_status]
 disabled = false

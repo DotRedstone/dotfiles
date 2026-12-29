@@ -19,6 +19,8 @@ branch_pill = "{{colors.primary_container.dark.hex}}"
 on_branch_pill = "{{colors.on_primary_container.dark.hex}}"
 secondary_pill = "{{colors.secondary.dark.hex}}"
 on_secondary_pill = "{{colors.on_secondary.dark.hex}}"
+version_pill = "{{colors.secondary_container.dark.hex}}"
+on_version_pill = "{{colors.on_secondary_container.dark.hex}}"
 tertiary_pill = "{{colors.tertiary.dark.hex}}"
 on_tertiary_pill = "{{colors.on_tertiary.dark.hex}}"
 <* else *>
@@ -30,6 +32,8 @@ branch_pill = "{{colors.primary.light.hex}}"
 on_branch_pill = "{{colors.on_primary.light.hex}}"
 secondary_pill = "{{colors.surface_container_highest.light.hex}}"
 on_secondary_pill = "{{colors.on_surface.light.hex}}"
+version_pill = "{{colors.surface_container_highest.light.hex}}"
+on_version_pill = "{{colors.on_surface_variant.light.hex}}"
 tertiary_pill = "{{colors.tertiary_container.light.hex}}"
 on_tertiary_pill = "{{colors.on_tertiary_container.light.hex}}"
 <* endif *>
@@ -64,25 +68,34 @@ disabled = false
 
 [custom.venv]
 when = 'test -n "$VIRTUAL_ENV"'
-command = 'basename "$VIRTUAL_ENV"'
+shell = ["/run/current-system/sw/bin/sh"]
+# 用环境路径确定项目，切换工作目录后仍显示已激活的环境。
+command = '''
+path=${VIRTUAL_ENV%/}
+case "$path" in
+    */.venv) path=${path%/.venv} ;;
+esac
+name=${path##*/}
+printf '%s' "${name:-.venv}"
+'''
 format = "[](bold primary_pill)[󰌠 $output](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
 
 [nodejs]
-format = "[](bold primary_pill)[󰎙 $version](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
+format = "[](version_pill)[󰎙 $version]($style)[](version_pill) "
 detect_files = ["package.json", ".node-version", ".nvmrc"]
-style = "bold"
+style = "bg:version_pill fg:on_version_pill"
 
 [rust]
-format = "[](bold primary_pill)[󱘗 $version](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
-style = "bold"
+format = "[](version_pill)[󱘗 $version]($style)[](version_pill) "
+style = "bg:version_pill fg:on_version_pill"
 
 [golang]
-format = "[](bold primary_pill)[󰟓 $version](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
-style = "bold"
+format = "[](version_pill)[󰟓 $version]($style)[](version_pill) "
+style = "bg:version_pill fg:on_version_pill"
 
 [c]
-format = "[](bold primary_pill)[ $version](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
-style = "bold"
+format = "[](version_pill)[ $version]($style)[](version_pill) "
+style = "bg:version_pill fg:on_version_pill"
 
 [directory]
 style = "bold bg:secondary_pill fg:on_secondary_pill"

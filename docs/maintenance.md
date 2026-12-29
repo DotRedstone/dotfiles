@@ -27,17 +27,20 @@ Fish 的 `nrs`、`nrb`、`hms` 通过 `warden-build` 在独立的用户 scope �
 
 ## Warden 云盘写回
 
-`~/Cloud` 默认由 `rclone-drive-mount.service` 直挂 Google Drive。本机 OAuth 配置由 [SOPS](secrets-sops.md) 渲染，运行期副本位于用户运行目录。缓存单独保存在 `~/.cache/warden-drive`，存在待写回数据时不得清理。DMS 使用私有 Unix 套接字读取队列，容量由挂载点提供。
+默认使用 [Drive 分目录挂载](../home/dot/s3-mount/README.md)。DMS 主入口为 `~/Share`，`~/Cloud` 只保留兼容链接。OAuth 配置由 [SOPS](secrets-sops.md) 渲染，运行期副本和套接字位于各服务的私有运行目录。
 
 ```bash
-findmnt --mountpoint "$HOME/Cloud"
-systemctl --user status rclone-drive-mount rclone-drive-progress-notifier
-rclone rc --unix-socket "$XDG_RUNTIME_DIR/rclone-monitor/rc.sock" vfs/stats
+systemctl --user status warden-drive-activity
+systemctl --user list-timers 'warden-sync-*'
+for name in Share Pictures Music Videos Archive; do
+  findmnt --mountpoint "$HOME/$name"
+  rclone rc --unix-socket "$XDG_RUNTIME_DIR/warden-${name,,}/rc.sock" vfs/stats
+done
 ```
 
-切换前暂停写入，核对本机 `uploadsQueued`、`uploadsInProgress` 和 `erroredFiles` 均为零，重要文件另行校验。后端由 [云盘模块](../home/dot/s3-mount/default.nix) 的 `warden.cloud.backend` 选择。需要回退时在用户配置中设为 `"s3"`，构建通过后停止当前挂载服务，再激活 Home Manager。恢复直挂时改回 `"drive"`。两个后端不共用缓存，切换不会迁移已在上游排队的文件。
+切换前暂停写入，逐一确认 `uploadsQueued`、`uploadsInProgress` 和 `erroredFiles` 均为零，并另行校验重要文件。保留旧缓存，勿清理可能含待写回文件的目录。后端由 [云盘模块](../home/dot/s3-mount/default.nix) 的 `warden.cloud.backend` 选择。
 
-仅 S3 模式启用 `warden-cloud-status.timer`，通过 SSH 每约 90 秒读取网关队列汇总。S3 本机队列清空仅表示网关已接收，仍需核对网关和云端状态。两个模式均用 `$XDG_RUNTIME_DIR/rclone-monitor.json` 提供汇总，Dolphin 文件同步角标匹配本机队列前 4096 项的路径摘要。下载独立副本不会同步后续更改，网页入口打开当前浏览器账号的云端硬盘首页。
+回退到 `"s3"` 时先核实同步任务已结束，构建通过后停止当前挂载，保留并移走本地 Cloud 兼容目录，确认挂载点为空后再激活 Home Manager。将 DMS 连接切到 `~/Cloud`。仅 S3 模式使用本机上传通知和 `warden-cloud-status.timer` 检查网关。S3 本机队列清空只代表网关已接收。切回 `"drive"` 前核对网关和云端状态，卸载 S3 后再恢复兼容目录。两个后端不共用缓存，切换不会迁移待写回文件。
 
 ## AI 工具用量
 

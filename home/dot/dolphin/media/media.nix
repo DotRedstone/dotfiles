@@ -8,7 +8,7 @@
 
 let
   convert = pkgs.writeShellScript "dolphin-media" ''
-    exec ${pkgs.python3}/bin/python3 -I ${./convert.py} \
+    exec ${pkgs.python3}/bin/python3 -I ${import ../local-action.nix pkgs.lib ./convert.py} \
       ${pkgs.ffmpeg-full.bin}/bin/ffmpeg ${pkgs.libnotify}/bin/notify-send "$@"
   '';
   menu = mime: actions: {

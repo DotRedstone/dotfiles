@@ -23,7 +23,7 @@
       [Desktop Action extractGbk]
       Name=按 GBK 解压到新目录
       Icon=archive-extract
-      Exec=${pkgs.python3}/bin/python3 -IB ${./extract_gbk.py} ${pkgs.libnotify}/bin/notify-send %f
+      Exec=${pkgs.python3}/bin/python3 -IB ${import ../local-action.nix pkgs.lib ./extract_gbk.py} ${pkgs.libnotify}/bin/notify-send %f
     '';
   };
 }

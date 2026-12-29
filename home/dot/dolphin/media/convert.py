@@ -11,6 +11,9 @@ from contextlib import ExitStack
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from cloud_paths import is_cloud_path
+
 IMAGES = {".jpeg": "jpeg_pipe", ".jpg": "jpeg_pipe", ".png": "png_pipe", ".webp": "webp_pipe"}
 VIDEOS = {".mp4": "mov", ".mov": "mov", ".mkv": "matroska", ".webm": "matroska"}
 SUFFIX = {"webp": "-converted.webp", "resize": "-1920.png", "mp4": "-compatible.mp4"}
@@ -29,7 +32,7 @@ def selection(value):
     if not path.is_relative_to(home) or ".." in path.parts or path == home:
         raise ValueError
     relative = path.relative_to(home)
-    if relative.parts[0] == "Cloud":
+    if is_cloud_path(path):
         raise ValueError
     return relative
 

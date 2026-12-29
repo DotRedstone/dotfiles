@@ -11,7 +11,7 @@ let
   merge = pkgs.writeShellScript "dolphin-pdf" ''
     export PATH="${pkgs.poppler-utils}/bin"
     export QT_PLUGIN_PATH="${pkgs.qt6.qtbase}/lib/qt-6/plugins''${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
-    exec ${python}/bin/python3 -sP ${./merge.py} "$@"
+    exec ${python}/bin/python3 -sP ${import ../local-action.nix pkgs.lib ./merge.py} "$@"
   '';
   menu = mode: mime: label: {
     name = "kio/servicemenus/warden-pdf-${mode}.desktop";

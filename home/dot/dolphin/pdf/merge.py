@@ -15,6 +15,9 @@ from PyQt6.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel, QListWidget, QPushButton, QVBoxLayout,
 )
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from cloud_paths import is_cloud_path
+
 LOCAL = {"btrfs", "ext4", "xfs", "f2fs", "tmpfs", "zfs"}
 FORMATS = {".png": b"png", ".jpg": b"jpeg", ".jpeg": b"jpeg"}
 
@@ -31,7 +34,7 @@ def selection(mode, args):
             arg = unquote(url.path, errors="strict")
         path = Path(arg)
         if (path.anchor != "/" or ".." in path.parts or not arg.isprintable()
-                or path.is_relative_to(Path.home() / "Cloud")):
+                or is_cloud_path(path)):
             raise ValueError("请选择本地文件，排除云盘、远程地址和异常路径。")
         if path.suffix.lower() not in (FORMATS if mode == "images" else {".pdf"}):
             raise ValueError(f"文件类型不匹配：{path.name}")

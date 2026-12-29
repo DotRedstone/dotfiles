@@ -14,6 +14,9 @@ import zlib
 from contextlib import ExitStack, contextmanager
 from pathlib import Path, PureWindowsPath
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from cloud_paths import is_cloud_path
+
 DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 RENAME_NOREPLACE = 1
 
@@ -178,9 +181,10 @@ def extract(source):
     if (
         source.anchor != "/"
         or ".." in source.parts
-        or source.is_relative_to(Path.home() / "Cloud")
+        or is_cloud_path(source)
         or source.suffix.lower() != ".zip"
         or source.stem in (".", "..")
+        or is_cloud_path(source.with_suffix(""))
     ):
         raise Refused("请仅选择一个本地 ZIP 文件。")
 

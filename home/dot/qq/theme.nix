@@ -1,27 +1,29 @@
 # ---
 # Module: QQ Surface Colors
-# Description: 声明 QQ 窗口在明暗模式下的六个原始底色
+# Description: 按 QQ 主背景、标题栏与侧栏的形状选择底色
 # Scope: Home Manager
 # ---
 
 {
   warden.surfaceColors.QQ = {
-    # 登录页和主窗口底色不同。主窗口的侧栏和聊天区共用同一个底色。
+    # 搜索框和选中行高度不足以通过主背景的纵向采样。标题灰仅匹配顶部横条。
+    flatOnly = true;
+    regions = {
+      "595959" = "top";
+      "2f2f2f" = "side";
+      "303030" = "side";
+    };
     dark = {
       "111111" = "background";
       "222222" = "background";
       "2f2f2f" = "list";
       "303030" = "list";
       "595959" = "title";
-      "393939" = "selected";
     };
     light = {
       "eaeaea" = "rail";
       "f7f7f7" = "list";
       "f2f2f2" = "background";
-      "fafafa" = "editor";
-      "e3e3e3" = "control";
-      "dedede" = "selected";
     };
   };
 }

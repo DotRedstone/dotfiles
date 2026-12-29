@@ -102,6 +102,11 @@ let
     };
   };
 
+  iconIndex = pkgs.writeShellScript "warden-icon-index" ''
+    export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.findutils ]}
+    ${builtins.readFile ./warden/icon-index.sh}
+  '';
+
   # 全部界面改动放在第二层，调整 QML 时复用 Go 程序和未修改的上游界面。
   dms-shell = pkgs.runCommand "dms-shell-${dmsBase.version}-monetcraft" {
     inherit (dmsBase) meta;
@@ -132,6 +137,9 @@ let
     apply_ui_patch ${./warden/screen-lifecycle.patch}
     apply_ui_patch ${./warden/surfaces.patch}
     apply_ui_patch ${./warden/notification-icons.patch}
+    apply_ui_patch ${./warden/icon-index.patch}
+    substituteInPlace "$ui/Services/IconThemeService.qml" \
+      --replace-fail '@iconIndex@' '${iconIndex}'
     apply_ui_patch ${./warden/charge.patch}
 
     substitute ${dmsBase}/bin/dms "$out/bin/dms" \

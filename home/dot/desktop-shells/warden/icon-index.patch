@@ -1,0 +1,111 @@
+--- a/Services/IconThemeService.qml
++++ b/Services/IconThemeService.qml
+@@ -24,6 +24,7 @@
+     readonly property string managedTheme: settingsTheme || systemProbedTheme
+     property bool ready: false
+     property var _iconPaths: Object.create(null)
++    property string _indexKey: ""
+     property bool _initialized: false
+     property bool _probing: false
+     property bool _building: false
+@@ -144,17 +145,35 @@
+     }
+
+     function _indexTheme(theme, dirs) {
++        if (theme !== "MonetCraft-Warden" || !dirs.length) {
++            _scan(theme, dirs, "");
++            return;
++        }
++        Proc.runCommand(null, ["@iconIndex@", "key", String(dirs.length)].concat(dirs, _looseDirs), (out, code) => {
++            const key = code === 0 ? out.trim() : "";
++            // 复用时也要完成本轮构建，处理检测期间排队的刷新。
++            if (key && root.ready && key === root._indexKey)
++                root._publishIndex(theme, root._iconPaths, key);
++            else
++                root._scan(theme, dirs, key);
++        }, 0);
++    }
++
++    function _scan(theme, dirs, key) {
+         indexJob.createObject(root, {
+             theme: theme,
++            indexKey: key,
+             searchDirs: dirs,
+             looseDirs: _looseDirs
+         });
+     }
+
+-    function _publishIndex(theme, paths) {
++    function _publishIndex(theme, paths, key = "") {
+         _building = false;
+         if (managedTheme === theme && !_probing) {
+-            _iconPaths = paths;
++            _indexKey = key;
++            if (_iconPaths !== paths)
++                _iconPaths = paths;
+             ready = true;
+         }
+         if (_rebuildPending)
+@@ -167,6 +186,7 @@
+         Scope {
+             id: job
+
++            required property string indexKey
+             required property string theme
+             required property var searchDirs
+             required property var looseDirs
+@@ -174,8 +194,11 @@
+             property var looseIndex: IconIndex.create()
+             property int remaining: searchDirs.length ? 2 : 1
+             property bool finished: false
++            property bool failed: false
+
+-            function complete() {
++            function complete(code) {
++                if (code !== 0)
++                    failed = true;
+                 if (finished || --remaining > 0)
+                     return;
+                 for (const name in looseIndex.paths) {
+@@ -189,12 +212,14 @@
+                 if (finished)
+                     return;
+                 finished = true;
+-                root._publishIndex(theme, themeIndex.paths);
++                root._publishIndex(theme, themeIndex.paths, !failed && remaining === 0 ? indexKey : "");
+                 destroy();
+             }
+
+             Process {
+-                command: ["find", "-L"].concat(job.searchDirs, ["(", "-name", "*.svg", "-o", "-name", "*.png", ")"])
++                command: job.indexKey
++                    ? ["@iconIndex@", "scan", String(job.searchDirs.length)].concat(job.searchDirs)
++                    : ["find", "-L"].concat(job.searchDirs, ["(", "-name", "*.svg", "-o", "-name", "*.png", ")"])
+                 running: job.searchDirs.length > 0
+                 stdout: SplitParser {
+                     onRead: data => {
+@@ -202,11 +227,13 @@
+                             IconIndex.add(job.themeIndex, data, job.searchDirs, job.looseDirs);
+                     }
+                 }
+-                onExited: job.complete()
++                onExited: code => job.complete(code)
+             }
+
+             Process {
+-                command: ["find", "-L"].concat(job.looseDirs, ["-maxdepth", "1", "(", "-name", "*.svg", "-o", "-name", "*.png", "-o", "-name", "*.xpm", ")"])
++                command: job.indexKey
++                    ? ["@iconIndex@", "loose", "0"].concat(job.looseDirs)
++                    : ["find", "-L"].concat(job.looseDirs, ["-maxdepth", "1", "(", "-name", "*.svg", "-o", "-name", "*.png", "-o", "-name", "*.xpm", ")"])
+                 running: true
+                 stdout: SplitParser {
+                     onRead: data => {
+@@ -214,7 +241,7 @@
+                             IconIndex.add(job.looseIndex, data, job.searchDirs, job.looseDirs);
+                     }
+                 }
+-                onExited: job.complete()
++                onExited: code => job.complete(code)
+             }
+
+             Timer {

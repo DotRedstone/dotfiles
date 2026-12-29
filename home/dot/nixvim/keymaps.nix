@@ -18,18 +18,40 @@
       end
       local function save(done)
         local buf = vim.api.nvim_get_current_buf()
+        local function write(cmd)
+          local ok, err = pcall(vim.api.nvim_buf_call, buf, function()
+            vim.api.nvim_cmd(cmd, {})
+          end)
+          if not ok then
+            vim.notify(tostring(err):match("E%d+: [^\n]+") or tostring(err), vim.log.levels.ERROR,
+              { title = "保存失败" })
+          elseif done and vim.api.nvim_buf_is_loaded(buf) and not vim.bo[buf].modified then
+            done(buf)
+          end
+        end
         if vim.api.nvim_buf_get_name(0) == "" and vim.bo.buftype == "" then
+          -- 输入框异步返回，路径和内容都应以发起保存时的上下文为准。
+          local cwd, tick = vim.fn.getcwd(), vim.api.nvim_buf_get_changedtick(buf)
           vim.ui.input({ prompt = "保存到", completion = "file" }, function(path)
-            if not path or path == "" or not vim.api.nvim_buf_is_valid(buf) then return end
-            vim.api.nvim_buf_call(buf, function()
-              local file = vim.fs.normalize(path, { expand_env = false })
-              vim.api.nvim_cmd({ cmd = "write", args = { file }, magic = { file = false } }, {})
-            end)
-            if done and not vim.bo[buf].modified then done(buf) end
+            if not path or path == "" or not vim.api.nvim_buf_is_loaded(buf) then return end
+            if vim.api.nvim_buf_get_changedtick(buf) ~= tick or vim.api.nvim_buf_get_name(buf) ~= "" then
+              vim.notify("内容或文件名已变化，请重新保存", vim.log.levels.WARN)
+              return
+            end
+            if path:sub(-1) == "/" then
+              vim.notify("请在目录后输入文件名", vim.log.levels.WARN)
+              return
+            end
+            local file = vim.fs.normalize(path, { expand_env = false })
+            if file:sub(1, 1) ~= "/" then file = vim.fs.joinpath(cwd, file) end
+            if vim.uv.fs_lstat(file) then
+              vim.notify("目标已存在，请另选文件名", vim.log.levels.WARN)
+              return
+            end
+            write({ cmd = "write", args = { file }, magic = { file = false } })
           end)
         else
-          vim.cmd.update()
-          if done and not vim.bo[buf].modified then done(buf) end
+          write({ cmd = "update" })
         end
       end
       local function discard(buf)

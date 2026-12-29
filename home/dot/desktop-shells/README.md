@@ -36,6 +36,8 @@ ANSI 1 至 15 按 4.5∶1 的文字对比度目标校正。自选终端色板沿
 
 首次启动前若用户没有 DMS 设置或现有布局，服务从 [layout.json](./warden/layout.json) 初始化
 `~/.config/dms/config.d/90-warden-md3.json`。已有桌面由用户维护此文件，更新包不会替换它。
+已有布局可用[迁移工具](./warden/layout/README.md)单独预览顶栏、控制中心和 Dock 的改动。
+[锁屏视觉](./warden/lock/README.md)沿用当前控件与隐私设置。[山湖壁纸调度](./warden/wallpaper/README.md)默认关闭。
 顶栏与控制中心复用电池详情中的[临时充满开关](../../../docs/maintenance.md#warden-电池养护)。
 布局只声明组件位置，社区插件另行安装。试用插件的布局和快捷键只在本机配置。
 

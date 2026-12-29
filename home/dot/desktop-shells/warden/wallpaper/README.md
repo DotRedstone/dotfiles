@@ -31,14 +31,7 @@ DMS 启动后延迟 15 秒检查一次。systemd 用户定时器使用本地 05�
 
 ## 接入与保护范围
 
-由桌面入口导入 `./warden/wallpaper/schedule.nix`。将 `config.warden.wallpaper.enable` 作为默认值为 false 的 `enableLake` 参数传至 `dms-package.nix`，在现有界面补丁之后加入以下构建步骤。不要单独无条件安装 IPC 补丁。
-
-```nix
-${lib.optionalString enableLake ''
-  cp ${./warden/wallpaper/guard.js} "$ui/Services/WardenLake.js"
-  apply_ui_patch ${./warden/wallpaper/guard.patch}
-''}
-```
+[桌面入口](../../default.nix)已导入调度模块。在 Home Manager 配置中设置 `warden.wallpaper.enable = true;` 并切换后，[DMS 构建定义](../../dms-package.nix)会同时接入保护逻辑。确认新 DMS 实例已启动后，再执行 `warden-wallpaper start`。关闭选项时不安装这些 IPC 方法。
 
 DMS 2 的 9f39bde 版本中，`Services/WallpaperCyclingService.qml` 的原生 `wallpaper get` 不返回轮播、明暗和修订信息，`set` 会清空轮播目录，`setFor` 还可能开启分屏。调度仅使用可选的 `wardenLake inspect` 和 `swap`。后者在同一次 QML 调用中复核实例、路径、修订号和模式，再调用 `SessionData.setWallpaper`。缺少补丁、加载失败、轮播目录非空、分屏或明暗路径有残留时都不写。仅支持可读的本地 PNG、JPEG、WebP、BMP 单图。
 

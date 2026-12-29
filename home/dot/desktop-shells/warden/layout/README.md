@@ -6,7 +6,7 @@
 
 ## Dock
 
-在 `dms-package.nix` 的 UI 补丁序列中，`charge.patch` 后可追加 `apply_ui_patch ${./warden/layout/dock.patch}`。该补丁仅对显式设置 `wardenMatchPinnedApps: true` 且关闭 `separatePinnedAndRunningApps` 的 Dock 生效。预设不声明 `dockConfigs`，避免覆盖整组 Dock。
+[DMS 构建定义](../../dms-package.nix)在 UI 层应用 [Dock 补丁](./dock.patch)。该补丁仅对显式设置 `wardenMatchPinnedApps: true` 且关闭 `separatePinnedAndRunningApps` 的 Dock 生效。预设不声明 `dockConfigs`，避免覆盖整组 Dock。
 
 - `ApplicationStrip.qml` 在分离模式下始终单列固定项。合并后，开启 `groupByApp` 时同一 ID 的所有窗口共用固定项，关闭时仅第一个窗口占用固定位置。迁移保留原分组、跨屏过滤与溢出上限。
 - 微信 desktop ID 为 `com.tencent.wechat`，窗口类为 `wechat`。Zen 的可见入口和窗口类为 `zen-beta`，`zen` 为隐藏兼容入口，Niri 规则接受两者。补丁只在另一端已固定且没有直接命中时借用其 ID。保留 DMS 全局替换的优先级，不修改固定列表、图标、窗口标题或通知匹配。两个别名均已固定时不删除任何一个。
@@ -14,7 +14,7 @@
 
 ## 单文件迁移
 
-先确认拥有目标字段的活动文件。DMS 会按文件顺序覆盖顶层数组，脚本不跨文件合并。已有布局无需重新执行初始化。仅在没有其他写入者时操作，按需选择 `--bar ID`、`--center`、`--dock ID`。以下路径与 ID 为示例，Dock 选项需先接入补丁。
+先确认拥有目标字段的活动文件。DMS 会按文件顺序覆盖顶层数组，脚本不跨文件合并。已有布局无需重新执行初始化。仅在没有其他写入者时操作，按需选择 `--bar ID`、`--center`、`--dock ID`。以下路径与 ID 为示例，使用 Dock 选项前先确认运行中的 DMS 包含补丁。
 
 ```bash
 tool=home/dot/desktop-shells/warden/layout/migrate.py

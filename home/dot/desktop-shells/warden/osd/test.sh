@@ -13,7 +13,9 @@ cp -r "$here/test/." .
 cp -r "$src/DCommon" .
 cp "$src"/Modules/OSD/{OsdIcon,OsdLevelRow}.qml Modules/OSD/
 chmod u+w Modules/OSD/OsdLevelRow.qml
-patch --batch --forward --fuzz=0 -p1 < "$here/level.patch"
+if ! patch --force --dry-run --reverse --fuzz=0 -p1 < "$here/level.patch" >/dev/null; then
+    patch --batch --forward --fuzz=0 -p1 < "$here/level.patch"
+fi
 patch --batch --dry-run --reverse --fuzz=0 -p1 < "$here/level.patch"
 cat > bus.conf <<BUS
 <busconfig><type>session</type><listen>unix:tmpdir=$PWD/run</listen>

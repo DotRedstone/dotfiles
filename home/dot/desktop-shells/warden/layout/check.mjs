@@ -186,13 +186,22 @@ const shape = library("DCommon/Common/Shape.js");
 const corners = source("Modules/ControlCenter/Widgets/CcTile.qml")
   .split("readonly property real restRadius:")[1]
   .split("property bool acceptsInput")[0];
+const scale = shape.scaleForStrength(preset.radiusStrength);
+const Theme = {
+  warden: { corner: (dp) => Math.round(dp * scale) },
+  pillControls: preset.interfaceStyle !== "classic",
+  fullRadius: (width, height) => shape.fullRadius(width, height, scale, preset.fixedRadius ?? -1),
+};
+const pillRadius = metrics.match(/function pillRadius\(width, height\) \{[\s\S]*?\n    \}/)[0];
+const CcMetrics = runInNewContext("({" + pillRadius.slice("function ".length) + "})", { Theme });
 for (const showsActive of [true, false]) {
   const radius = runInNewContext("(()=>" + corners + ")()", {
     showsActive,
     wardenTile: true,
     width: 280,
     bodyHeight: 64,
-    Theme: { warden: { corner: (dp) => Math.round(dp * shape.scaleForStrength(preset.radiusStrength)) } },
+    Theme,
+    CcMetrics,
   });
   assert.equal(radius, showsActive ? 18 : 32);
 }

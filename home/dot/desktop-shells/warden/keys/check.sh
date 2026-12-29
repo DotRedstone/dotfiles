@@ -16,6 +16,11 @@ cat > session.conf <<EOF_DBUS
 <busconfig><type>session</type><listen>unix:tmpdir=$tmp/runtime</listen></busconfig>
 EOF_DBUS
 chmod u+w Modals/KeybindsContent.qml
+# 已接入时只在临时副本还原旧逻辑，最后与同一基线比较。
+if patch --dry-run --force --reverse --fuzz=0 -p1 < "$here/search.patch" >/dev/null; then
+    patch --force --reverse --fuzz=0 -p1 < "$here/search.patch"
+fi
+cp Modals/KeybindsContent.qml baseline.qml.txt
 for state in before after; do
     if [[ $state == after ]]; then
         patch --batch --forward --fuzz=0 -p1 < "$here/search.patch"
@@ -41,4 +46,4 @@ for state in before after; do
     done
 done
 patch --batch -R --fuzz=0 -p1 < "$here/search.patch"
-cmp Modals/KeybindsContent.qml "$ui/Modals/KeybindsContent.qml"
+cmp Modals/KeybindsContent.qml baseline.qml.txt

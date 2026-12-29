@@ -27,12 +27,26 @@
     {
       "id": "user",
       "enabled": true,
-      "w": 6,
+      "w": 4,
       "h": 1,
       "shape": "cookie12"
     },
     {
+      "id": "edit",
+      "enabled": true,
+      "w": 1,
+      "h": 1,
+      "small": true
+    },
+    {
       "id": "settings",
+      "enabled": true,
+      "w": 1,
+      "h": 1,
+      "small": true
+    },
+    {
+      "id": "lock",
       "enabled": true,
       "w": 1,
       "h": 1,
@@ -88,12 +102,6 @@
       "small": true
     },
     {
-      "id": "wardenMedia",
-      "enabled": true,
-      "w": 8,
-      "h": 3
-    },
-    {
       "id": "audioOutput",
       "enabled": true,
       "width": 50,
@@ -114,28 +122,11 @@
       "h": 1
     },
     {
-      "id": "darkMode",
+      "id": "quickTiles",
       "enabled": true,
-      "w": 1,
-      "h": 1
-    },
-    {
-      "id": "idleInhibitor",
-      "enabled": true,
-      "w": 1,
-      "h": 1
-    },
-    {
-      "id": "lock",
-      "enabled": true,
-      "w": 1,
-      "h": 1
-    },
-    {
-      "id": "edit",
-      "enabled": true,
-      "w": 1,
-      "h": 1
+      "w": 2,
+      "h": 1,
+      "instanceId": "mw30j2kcjju3mzsap0l"
     },
     {
       "id": "diskUsage",
@@ -155,23 +146,34 @@
       "group": "mw30j2kcjju3mzsap0l"
     },
     {
+      "id": "darkMode",
+      "enabled": true,
+      "w": 1,
+      "h": 1
+    },
+    {
+      "id": "idleInhibitor",
+      "enabled": true,
+      "w": 1,
+      "h": 1
+    },
+    {
       "id": "builtin_vpn",
       "enabled": true,
       "w": 1,
       "h": 1
     },
     {
-      "id": "quickTiles",
-      "enabled": true,
-      "w": 2,
-      "h": 1,
-      "instanceId": "mw30j2kcjju3mzsap0l"
-    },
-    {
       "id": "plugin_easytier",
       "enabled": true,
       "w": 1,
       "h": 1
+    },
+    {
+      "id": "wardenMedia",
+      "enabled": true,
+      "w": 8,
+      "h": 3
     }
   ],
   "barConfigs": [
@@ -187,7 +189,8 @@
       "leftWidgets": [
         {
           "id": "launcherButton",
-          "enabled": true
+          "enabled": true,
+          "overflowMode": "bar"
         },
         {
           "id": "workspaceSwitcher",
@@ -203,84 +206,101 @@
           "showWorkspaceName": false,
           "workspaceAppIconSizeOffset": 0,
           "showWorkspacePadding": false,
-          "groupActiveWorkspaceApps": false
+          "groupActiveWorkspaceApps": false,
+          "overflowPriority": 8
+        },
+        {
+          "id": "fcitx5Indicator",
+          "enabled": true,
+          "overflowMode": "bar"
         },
         {
           "id": "focusedWindow",
           "enabled": true,
-          "overflowPriority": 0,
+          "overflowPriority": 2,
           "overflowMode": "section",
-          "focusedWindowSize": 1,
+          "focusedWindowSize": 0,
           "focusedWindowCompactMode": true
-        },
-        {
-          "id": "githubHeatmapRevive",
-          "enabled": true
         },
         {
           "id": "music",
           "enabled": true,
           "mediaStyle": "controls",
           "mediaShowLyrics": true,
-          "mediaShowCoverArt": true
+          "mediaShowCoverArt": true,
+          "overflowPriority": -4
+        },
+        {
+          "id": "orcaStatus",
+          "enabled": true,
+          "overflowPriority": 5
+        },
+        {
+          "id": "dankKDEConnect",
+          "enabled": true,
+          "overflowPriority": -3
+        },
+        {
+          "id": "githubHeatmapRevive",
+          "enabled": true,
+          "overflowMode": "always"
+        },
+        {
+          "id": "clipboard",
+          "enabled": true,
+          "overflowMode": "always"
+        },
+        {
+          "id": "cpuUsage",
+          "enabled": true,
+          "overflowMode": "always"
+        },
+        {
+          "id": "memUsage",
+          "enabled": true,
+          "overflowMode": "always"
         }
       ],
       "centerWidgets": [
-        {
-          "id": "orcaStatus",
-          "enabled": true
-        },
         {
           "id": "clock",
           "enabled": true,
           "clockCompactMode": false,
           "clockDateOrder": "dateFirst",
-          "clockNotificationBadge": false
-        },
-        {
-          "id": "dankKDEConnect",
-          "enabled": true
-        },
-        {
-          "id": "clipboard",
-          "enabled": true
+          "clockNotificationBadge": false,
+          "overflowMode": "bar"
         }
       ],
       "rightWidgets": [
         {
           "id": "rclone",
-          "enabled": true
+          "enabled": true,
+          "overflowMode": "bar"
         },
         {
           "id": "easytier",
-          "enabled": true
-        },
-        {
-          "id": "fcitx5Indicator",
-          "enabled": true
+          "enabled": true,
+          "overflowMode": "bar"
         },
         {
           "id": "systemTray",
           "enabled": true,
           "trayUseInlineExpansion": false,
           "background": true,
-          "trayPopupSingleLine": false
+          "trayPopupSingleLine": false,
+          "overflowPriority": -1
         },
         {
-          "id": "cpuUsage",
+          "id": "notificationButton",
           "enabled": true,
-          "overflowMode": "section"
+          "overflowMode": "bar"
         },
-        {
-          "id": "memUsage",
-          "enabled": true
-        },
-        "notificationButton",
         {
           "id": "battery",
           "enabled": true,
           "batteryStyle": "solid",
-          "showBatteryPercent": true
+          "showBatteryPercent": true,
+          "overflowMode": "bar"
         },
         {
           "id": "controlCenterButton",
@@ -293,7 +313,8 @@
           "showBatteryIcon": false,
           "showScreenSharingIcon": true,
           "showIdleInhibitorIcon": true,
-          "showDoNotDisturbIcon": true
+          "showDoNotDisturbIcon": true,
+          "overflowMode": "bar"
         }
       ],
       "spacing": 8,

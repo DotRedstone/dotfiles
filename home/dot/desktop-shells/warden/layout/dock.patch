@@ -1,0 +1,43 @@
+--- a/Modules/SurfaceWidgets/ApplicationStrip.qml
++++ b/Modules/SurfaceWidgets/ApplicationStrip.qml
+@@ -197,4 +197,20 @@
+                 }
+
++                // 只借用已有固定项的 ID。全局替换、精确命中和独立运行区优先。
++                function dockWindowId(toplevel, pins) {
++                    const raw = toplevel.appId || "unknown";
++                    const id = Paths.moddedAppId(raw);
++                    if (root.barHosted || root.options.wardenMatchPinnedApps !== true || root.options.separatePinnedAndRunningApps || id !== raw)
++                        return id;
++                    for (const [a, b] of [["wechat", "com.tencent.wechat"], ["zen", "zen-beta"]]) {
++                        if (id !== a && id !== b)
++                            continue;
++                        const alias = id === a ? b : a;
++                        if (pins.includes(alias) && Paths.moddedAppId(alias) === alias && !pins.some(pin => Paths.moddedAppId(pin) === id))
++                            return alias;
++                    }
++                    return id;
++                }
++
+                 function buildBaseItems() {
+                     const pinnedApps = [...(root.pinnedApps || [])];
+@@ -228,5 +244,5 @@
+
+                     sortedToplevels.forEach((toplevel, index) => {
+-                        const identity = ApplicationModel.windowIdentity(toplevel, Paths.moddedAppId(toplevel.appId || "unknown"), AppSearchService.coreApps || []);
++                        const identity = ApplicationModel.windowIdentity(toplevel, dockWindowId(toplevel, pinnedApps), AppSearchService.coreApps || []);
+                         const appId = identity.appId;
+                         const coreAppData = identity.coreAppData;
+@@ -300,5 +316,5 @@
+                     sortedToplevels.forEach((toplevel, index) => {
+                         const uniqueKey = CompositorService.windowKey(toplevel);
+-                        const identity = ApplicationModel.windowIdentity(toplevel, Paths.moddedAppId(toplevel.appId || "unknown"), AppSearchService.coreApps || []);
++                        const identity = ApplicationModel.windowIdentity(toplevel, dockWindowId(toplevel, pinnedApps), AppSearchService.coreApps || []);
+                         const finalAppId = identity.appId;
+                         const coreAppData = identity.coreAppData;
+@@ -426,4 +442,5 @@
+     readonly property string modelOptions: JSON.stringify({
+         separatePinnedAndRunningApps: options.separatePinnedAndRunningApps,
++        wardenMatchPinnedApps: options.wardenMatchPinnedApps,
+         isolateDisplays: options.isolateDisplays,
+         launcherEnabled: options.launcherEnabled,

@@ -9,28 +9,17 @@ import sys
 import tomllib
 from pathlib import Path
 
+import desktop_keys
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def bindings(path, inherited):
-    # 仅检查仓库中 binds 块的快捷键声明，完整语法由 Niri 处理。
-    seen = inherited.copy()
-    inside = False
-    for line_no, line in enumerate((ROOT / path).read_text().splitlines(), 1):
-        if line.strip() == "binds {":
-            inside = True
-        elif line == "}":
-            inside = False
-        elif inside and (match := re.match(r"\s*([\w+_-]+)\s+[^{}]*\{", line)):
-            key = match[1]
-            *mods, symbol = key.lower().split("+")
-            normalized = (frozenset("mod" if m == "super" else m for m in mods), symbol)
-            location = f"{path}:{line_no}"
-            if normalized in seen:
-                sys.exit(f"{location}: {key} 与 {seen[normalized]} 重复")
-            seen[normalized] = location
-    if seen == inherited:
-        sys.exit(f"{path}: 未找到快捷键，请检查 binds 块或更新解析规则")
+def bindings(path, overrides):
+    seen, _, _ = desktop_keys.check(ROOT, path, overrides)
+    # CI 还要求主配置和默认外壳的快捷键都实际进入 include 组合。
+    for source in (path, desktop_keys.DMS):
+        if not any(row.path == source for row in seen):
+            sys.exit(f"{source}: 未找到有效快捷键，请检查 include 和 binds 块")
     return seen
 
 
@@ -128,6 +117,5 @@ def check_templates(templates):
 if __name__ == "__main__":
     check_fcitx_themes()
     common = bindings("home/dot/niri/config.kdl", {})
-    effective = bindings("home/dot/desktop-shells/dms-binds.kdl", common)
-    print(f"Niri + DMS 共 {len(effective)} 个快捷键")
+    print(f"Niri + DMS 共 {len(common)} 个快捷键")
     check_templates(tomllib.load(sys.stdin.buffer)["templates"])

@@ -1,8 +1,7 @@
 # Fcitx5 与 DMS 主题同步
 
-DMS 调用 Matugen 渲染[用户模板](../home/dot/desktop-shells/user-templates.toml)，
-同时生成浅色和深色两套文件到 `~/.local/share/fcitx5/themes/`。模板路径沿用 Noctalia 的目录名，
-运行时无需启动 Noctalia。
+DMS 调用 Matugen 渲染 `warden_fcitx5`。为避免多份模板交错写入时反复重载，浅色和深色的圆角、Mellow、Inflex 主题合并为一份 `~/.cache/dms/fcitx5-themes.json`。
+[同步脚本](../home/dot/fcitx5/sync-theme.py) 加锁后校验六套主题，逐文件原子替换 `~/.local/share/fcitx5/themes/` 下的 SVG 和配置。全部写完后只重载一次 Classic UI。输入不完整或校验失败时保留已有文件。模板目录沿用 Noctalia 的名称，运行时无需启动 Noctalia。
 
 [Home Manager 模块](../home/dot/fcitx5/theme.nix) 为 Classic UI 配置以下默认值。
 
@@ -13,6 +12,10 @@ UseDarkTheme=True
 ```
 
 Fcitx5 根据桌面明暗偏好选择主题。若两栏指向同一套文件，壁纸取色仍会更新，明暗切换却看不出差异。
+Classic UI 5.1.25 重载时，已显示的 X11 候选框可能保留旧色，直到下一次输入。
+同步脚本在重载后按 D-Bus 进程号、窗口类和名称定位可见候选框，发送 X11 `Expose` 请求重绘。
+DMS 可能在 Matugen 钩子退出后才更新桌面门户。若候选框可见，脚本在后台等待目标明暗偏好，最多约 5 秒，匹配后重新确认窗口并补一次重绘。浅色接受门户的默认值和显式浅色值。
+没有本地 X11 显示或候选框已关闭时跳过。原生 Wayland 窗口仍由 Fcitx5 自行刷新。
 可用 `dms ipc call theme getMode` 查看桌面模式，再核对 `~/.config/fcitx5/conf/classicui.conf`。
 手动修改后可单独重载 Classic UI，无需重启输入法。
 

@@ -86,6 +86,8 @@
 
       # 只收回内容完全匹配的本机临时覆盖，避免其 ExecStart 遮挡新版单元。
       legacy = {
+          "warden-drive-activity.service.d/95-documents-direct.conf":
+              "29fc85e5a6e42c0bc5ca7f0db156823272615285c313c62e4b6f3a23a49e15db",
           "warden-drive-activity.service.d/90-share-monitor.conf":
               "2f60d00a9fa71fb13cd520123132bf4fc684c14d013534657497ecdf4ab5807f",
           "rclone-drive-mount.service.d/90-openlist-retired.conf":

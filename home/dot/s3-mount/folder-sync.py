@@ -168,7 +168,7 @@ def sync(name, rules, config, state):
 def main():
     os.umask(0o077)
     name, rules, source = sys.argv[1:]
-    if name not in ("Documents", "Backups"):
+    if name != "Backups":
         raise ValueError("unexpected directory")
     state = Path.home() / ".local/state/warden-sync" / name
     state.mkdir(parents=True, exist_ok=True)

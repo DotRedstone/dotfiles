@@ -11,7 +11,7 @@ import sqlite3
 import time
 
 
-FOLDERS = ("Documents", "Backups")
+FOLDERS = ("Backups",)
 
 
 def stamp(value):
@@ -177,8 +177,8 @@ def folder_status(base, now):
         return dict(result, stage="pending")
 
 
-# Share 的实时队列由顶栏插件读取，其余四个入口在这里补齐。
-MOUNTS = ("Share", "Pictures", "Music", "Videos", "Archive")
+# Share 的实时队列由顶栏插件读取，其余五个入口在这里补齐。
+MOUNTS = ("Share", "Pictures", "Music", "Videos", "Archive", "Documents")
 PRIMARY = MOUNTS[0]
 ERRORS = (OSError, http.client.HTTPException, ValueError, KeyError, TypeError)
 

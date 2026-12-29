@@ -1,15 +1,14 @@
 # ---
 # Module: Warden Drive Folders
-# Description: 管理资料目录的 Google Drive 挂载、双向同步和单向归档
+# Description: 管理资料目录的 Google Drive 挂载和单向归档
 # Scope: Home Manager
 # Notes:
-# - Pictures 的底层为持久化绑定挂载。只允许在已确认的空目录上挂载 Drive。
+# - Pictures 和 Documents 的底层为持久化绑定挂载。只允许在已确认的空目录上挂载 Drive。
 # ---
 { config, lib, pkgs, ... }:
 let
   source = config.sops.templates."rclone-gdrive.conf".path;
-  # 各任务独立错峰，移除一个目录不改变其他计时器的启动时间。
-  folders = { Documents = 46; Backups = 58; };
+  folders = { Backups = 58; };
   job = name: "warden-sync-${name}";
   dependencies = [ "sops-nix.service" "network-online.target" ];
   writeCache = "--vfs-cache-mode writes --vfs-cache-max-age 1m --vfs-cache-poll-interval 30s";
@@ -17,19 +16,34 @@ let
   mount = folder: cacheFlags:
     let
       unit = "warden-${lib.toLower folder}";
+      remote = if folder == "Documents" then "\"\${remote[@]}\"" else "warden-drive,root_folder_id=root:${folder}";
+      localLinks = lib.optionalString (folder == "Documents") ''
+        # 只读层仅提供本地入口，普通新文件只写入 Drive。不要遍历或同步本地工作区。
+        local_root="$HOME/Local/Documents"
+        links="$RUNTIME_DIRECTORY/links"
+        mkdir -p "$links" "$local_root/Codex" "$local_root/Local" "$local_root/网络与代理配置"
+        for name in Codex Local 网络与代理配置 antigravity 'WPS Cloud Files' FlowRime-IME-reference \
+            HelloDemo HelloDemo2 SpringBootServletFilterLab Springboot-jdbc .obsidian .trash .Trash-1000; do
+          if [[ -d "$local_root/$name" ]]; then
+            printf '%s' "$local_root/$name" > "$links/$name.rclonelink"
+          fi
+        done
+        remote=(:union: --union-upstreams "$links:ro warden-drive,root_folder_id=root:Documents"
+                --union-create-policy ff --vfs-links)
+      '';
       launcher = pkgs.writeShellApplication {
         name = unit;
         runtimeInputs = [ pkgs.util-linux pkgs.coreutils ];
         text = ''
           dest="$HOME/${folder}"
-          ${lib.removeSuffix "\n" (if folder == "Pictures" then ''
+          ${lib.removeSuffix "\n" (if lib.elem folder [ "Pictures" "Documents" ] then ''
             # 拒绝覆盖其他文件系统，或遮住离线期间写入的本地文件。
             [[ ! -L "$dest" && "$dest" -ef "/persist$dest" ]]
             [[ "$(findmnt -n -M "$dest" -o FSTYPE)" == btrfs ]]
             shopt -s dotglob nullglob
             entries=("$dest"/*)
             if (( ''${#entries[@]} )); then
-              echo "Pictures contains local files. Refusing to mount over them." >&2
+              echo "${folder} contains local files. Refusing to mount over them." >&2
               exit 1
             fi
           '' else ''
@@ -37,10 +51,10 @@ let
             mkdir -p "$dest"
           '')}
           install -m 0600 "${source}" "$RUNTIME_DIRECTORY/drive.conf"
-          exec ${pkgs.rclone}/bin/rclone mount warden-drive,root_folder_id=root:${folder} "$dest" \
+          ${localLinks}exec ${pkgs.rclone}/bin/rclone mount ${remote} "$dest" \
             --config "$RUNTIME_DIRECTORY/drive.conf" --cache-dir "$HOME/.cache/${unit}" \
             ${cacheFlags} \
-            --vfs-write-back 5s --dir-cache-time 10m --poll-interval 1m --drive-skip-shortcuts \
+            --vfs-write-back 5s --dir-cache-time ${if folder == "Documents" then "1m" else "10m"} --poll-interval 1m --drive-skip-shortcuts \
             --rc --rc-no-auth --rc-addr "unix://$RUNTIME_DIRECTORY/rc.sock"
         '';
       };
@@ -105,6 +119,7 @@ lib.mkIf (config.warden.cloud.backend == "drive") {
     };
     warden-share = mount "Share" fileCache;
     # rclone 也会拒绝空的系统挂载点。仅在启动脚本验证底层绑定和空目录后允许叠挂。
+    warden-documents = mount "Documents" "${fileCache} --vfs-cache-min-free-space 5G --allow-non-empty";
     warden-pictures = mount "Pictures" "${fileCache} --allow-non-empty";
     # 压缩包常需要随机读取，按需缓存已读区段。
     warden-archive = mount "Archive" fileCache;
@@ -116,7 +131,7 @@ lib.mkIf (config.warden.cloud.backend == "drive") {
     Unit.Description = "Schedule Google Drive – ${name}";
     Timer = {
       OnActiveSec = "${toString delay}s";
-      OnUnitInactiveSec = if name == "Backups" then "30min" else "15min";
+      OnUnitInactiveSec = "30min";
       AccuracySec = "5s";
     };
     Install.WantedBy = [ "timers.target" ];

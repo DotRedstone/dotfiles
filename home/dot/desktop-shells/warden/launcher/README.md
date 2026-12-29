@@ -19,3 +19,9 @@ bash home/dot/desktop-shells/warden/launcher/check.sh "$ui" work/rice3-launcher/
 脚本分别验证 2560×1440（1×）和 1755×1097（1.75×）两个逻辑屏幕。每档依次运行基线、候选和候选关闭 Warden 三组。基线和关闭组应复现长标题越界、首末项滚出后同向按键未恢复可见的问题。候选组应同时消除两项问题。输出的 `before-*` 与 `after-*` PNG 覆盖预编辑、长文本、悬停、首末项和空结果。
 
 测试在临时 HOME、私有会话总线和 Qt 软件渲染下加载实际 Spotlight、搜索框、结果行、列表与导航函数。用合成应用替代数据源，用普通数组替代 Quickshell ScriptModel，分组标题及外围面板使用替身。回车和 Esc 只记录调用。合成输入法事件覆盖预编辑、取消和提交。真实输入法候选窗、Wayland 焦点交接、动态数据刷新与应用执行仍需独立验证。
+
+## 跨屏浮窗
+
+[floating-show.patch](floating-show.patch) 合并等待显示的请求，保留最后的查询。关闭时取消待显示请求，移屏前释放旧屏登记。移除此补丁的打包调用并重建即可撤回。
+
+在仓库根目录运行 `python3 -IB home/dot/desktop-shells/warden/launcher/test-floating.py "$ui"`，传入已应用补丁的 UI 目录。测试使用无头 Sway 和 wtype，覆盖完整和聚焦布局下的快速开关、查询替换及键盘焦点归还。

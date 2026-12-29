@@ -8,6 +8,7 @@
 [打包模块](../../dms-package.nix) 在 UI 层应用
 `apply_ui_patch ${./warden/keys/search.patch}`。移除此行即可恢复原行为。
 补丁仅在 Warden 下补充完整组合的键帽比较，如 `Mod+/` 与 `Mod+Slash`，可与中文关键词并用。
+Print 键也可用 `PrintScreen` 或 `PrtScr` 检索。
 相同键帽的不同键名可能同时命中。原有子串匹配、显示、快捷键捕获和执行方式保持不变。
 
 ## 离线检查

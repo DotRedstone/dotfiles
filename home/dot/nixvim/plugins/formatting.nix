@@ -13,6 +13,21 @@ let
   };
 in
 {
+  # bashls 接管前可能已经保存过，清除独立 ShellCheck 留下的旧诊断。
+  programs.nixvim.autoCmd = [
+    {
+      event = "LspAttach";
+      callback.__raw = ''
+        function(ev)
+          local client = vim.lsp.get_client_by_id(ev.data.client_id)
+          if client and client.name == "bashls" then
+            vim.diagnostic.reset(require("lint").get_namespace("shellcheck"), ev.buf)
+          end
+        end
+      '';
+    }
+  ];
+
   programs.nixvim.plugins = {
     conform-nvim = {
       enable = true;
@@ -66,7 +81,13 @@ in
           }} "$out/bin/hadolint"
         '';
       };
-      # 使用 NixVim 提供的单个 BufWritePost 回调。
+      autoCmd.callback.__raw = ''
+        function(ev)
+          if #vim.lsp.get_clients({ bufnr = ev.buf, name = "bashls" }) == 0 then
+            vim.api.nvim_buf_call(ev.buf, function() require("lint").try_lint() end)
+          end
+        end
+      '';
       lintersByFt = {
         markdown = [ "markdownlint" ];
         sh = [ "shellcheck" ];

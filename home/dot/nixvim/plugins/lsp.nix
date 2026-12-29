@@ -10,6 +10,9 @@
     vim.lsp.log.set_level("warn")
   '';
 
+  # 仅在对应客户端初始化时读取完整目录，避免启动页和其他语言承担开销。
+  programs.nixvim.extraPlugins = [ pkgs.vimPlugins.SchemaStore-nvim ];
+
   programs.nixvim.plugins = {
     lsp = {
       enable = true;
@@ -21,7 +24,15 @@
         docker_compose_language_service.enable = true;
         dockerls.enable = true;
         gopls.enable = true;
-        jsonls.enable = true;
+        jsonls = {
+          enable = true;
+          settings.json.validate.enable = true;
+          extraOptions.before_init.__raw = ''
+            function(_, config)
+              config.settings.json.schemas = require("schemastore").json.schemas()
+            end
+          '';
+        };
         lua_ls = {
           enable = true;
           settings = {
@@ -105,21 +116,23 @@
             else
               server;
         };
-        yamlls.enable = true;
+        yamlls = {
+          enable = true;
+          settings.yaml.schemaStore = { enable = false; url = ""; };
+          extraOptions.before_init.__raw = ''
+            function(_, config)
+              config.settings.yaml.schemas = require("schemastore").yaml.schemas()
+            end
+          '';
+        };
       };
-    };
-
-    schemastore = {
-      enable = true;
-      json.enable = true;
-      yaml.enable = true;
     };
 
     lazydev = {
       enable = true;
       settings.library = [
         {
-          path = "luvit-meta/library";
+          path = "${pkgs.lua-language-server}/share/lua-language-server/meta/3rd/luv/library";
           words = [ "vim%.uv" ];
         }
       ];

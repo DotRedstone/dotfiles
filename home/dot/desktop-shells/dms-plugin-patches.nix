@@ -1,12 +1,28 @@
 # ---
 # Module: DMS Plugin Patches
-# Description: 维护 ScreenshotPlus 和手机互联的本地补丁
+# Description: 为已安装的 DMS 社区插件应用兼容和性能补丁
 # Scope: Home Manager
 # ---
 
 { pkgs, lib, ... }:
 
 let
+  # 仅对独立检出的热力图版本应用补丁，已有修改冲突时由 git apply 整体拒绝。
+  patchHeatmap = pkgs.writeShellScript "dms-heatmap-patch" ''
+    set -eu
+    plugin="$HOME/.config/dms/plugins/githubHeatmapRevive"
+    [ -f "$plugin/plugin.json" ] || exit 0
+    ${pkgs.jq}/bin/jq -e '.id == "githubHeatmapRevive" and .version == "2.1.0"' "$plugin/plugin.json" >/dev/null || exit 0
+    cd -P "$plugin"
+    git=${pkgs.git}/bin/git
+    [ "$("$git" rev-parse --show-toplevel)" = "$PWD" ] || exit 1
+    patch=${./warden/githubHeatmapRevive-2.1.0.patch}
+    if "$git" apply -R --check "$patch" 2>/dev/null; then
+      exit 0
+    fi
+    "$git" apply "$patch"
+  '';
+
   # 只处理插件管理器检出的对应版本，保留用户翻译和其他本地变更。
   patchPhoneConnect = pkgs.writeShellScript "dms-phone-connect-patch" ''
     set -eu
@@ -62,6 +78,7 @@ in {
   home.packages = [ patchScreenshotPlus ];
 
   home.activation.dmsPluginPatches = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    run ${patchHeatmap} || echo "热力图插件补丁未应用，请检查本地版本和改动" >&2
     run ${patchPhoneConnect} || echo "手机互联插件补丁未应用，请检查本地版本和改动" >&2
     run ${patchScreenshotPlus}/bin/dms-screenshot-plus-patch || true
   '';

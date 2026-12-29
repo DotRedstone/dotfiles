@@ -1,0 +1,203 @@
+--- a/HeatMapWidget.qml
++++ b/HeatMapWidget.qml
+@@ -184,4 +184,32 @@
+     property bool isLoading: false
+-    onIsLoadingChanged: {
+-        SettingsData.setPluginSetting(root.pluginId, "isSyncing", isLoading)
++    property bool initialized: false
++    property string gridSnapshot: ""
++    property string pendingKey: ""
++    readonly property string requestKey: JSON.stringify([pluginId, githubUsername, startDay])
++
++    function setChanged(key, value) {
++        if (readShared(key, undefined) !== value)
++            SettingsData.setPluginSetting(pluginId, key, value)
++    }
++
++    // DMS 的插件全局变量仅驻留内存，实例销毁时移除引用。
++    function widgets() {
++        return PluginService.getGlobalVar(pluginId, "heatmapWidgets", []).filter(w => w)
++    }
++
++    function peers() {
++        return widgets().filter(w => w !== root && w.requestKey === requestKey)
++    }
++
++    function publishResult() {
++        for (const peer of peers()) {
++            peer.rawContributions = rawContributions
++            if (peer.gridSnapshot !== gridSnapshot) {
++                peer.gridSnapshot = gridSnapshot
++                peer.rawGridData = rawGridData
++            }
++            peer.totalContributions = totalContributions
++            peer.lastRefreshTime = lastRefreshTime
++            peer.isError = false
++        }
+     }
+@@ -220,4 +248,18 @@
+     // Initialize with cached data if available
+-    Component.onCompleted: {
++    Component.onDestruction: {
++        if (!initialized) return
++        initialized = false
++        const remaining = widgets().filter(w => w !== root)
++        PluginService.setGlobalVar(pluginId, "heatmapWidgets", remaining)
++        if (!pendingKey) return
++        const next = remaining.find(w => w.requestKey === pendingKey)
++        if (next) Qt.callLater(next.refreshHeatmap)
++        else if (!remaining.some(w => w.pendingKey)) setChanged("isSyncing", false)
++    }
++
++    // SurfaceWidgetHost 在 Loader.onLoaded 中注入 pluginId。
++    Component.onCompleted: Qt.callLater(root.initializeWidget)
++    function initializeWidget() {
+         root.refreshAll()
++        PluginService.setGlobalVar(pluginId, "heatmapWidgets", widgets().concat([root]))
+
+@@ -233,2 +275,3 @@
+                 root.totalContributions = cachedTotal
++                root.gridSnapshot = cachedGridStr
+                 root.rawGridData = cachedGrid
+@@ -246,47 +289,25 @@
+             initializePlaceholders()
+-            if (githubUsername) {
+-                root.refreshHeatmap()
+-            }
+         }
+-
+-        // Start timer after a delay to ensure network is ready
+-        startupDelay.start()
++        initialized = true
++        checkAndStartTimer(true)
+     }
+
+-    Timer {
+-        id: startupDelay
+-        interval: 5000 // 5 second delay for network stability
+-        repeat: false
+-        onTriggered: {
+-            if (githubUsername) {
+-                refreshTimer.start()
+-            }
+-        }
+-    }
+-
+-    // Watch for credential changes
+-    onGithubUsernameChanged: checkAndStartTimer()
+-    onRefreshIntervalChanged: {
+-        if (refreshTimer.running) {
+-            refreshTimer.restart()
+-        }
+-    }
+-    onStartDayChanged: {
+-        if (githubUsername) {
+-            root.isManualRefresh = false
+-            root.lastRefreshTime = null // clear cooldown
+-            root.refreshHeatmap()
+-        }
+-    }
+-
+-    function checkAndStartTimer() {
+-        if (githubUsername) {
+-            if (!refreshTimer.running) {
+-                refreshTimer.start()
+-                root.refreshHeatmap() // Immediate fetch on username change
+-            }
+-        } else {
+-            refreshTimer.stop()
++    // 同一轮设置可能同时改变账号和周起始日，只按最终值请求。
++    onRequestKeyChanged: if (initialized) Qt.callLater(root.checkAndStartTimer)
++    onRefreshIntervalChanged: if (refreshTimer.running) refreshTimer.restart()
++
++    function checkAndStartTimer(startup) {
++        if (!initialized) return
++        refreshTimer.stop()
++        retryTimer.stop()
++        isManualRefresh = false
++        if (!startup) lastRefreshTime = null
++        isRetrying = false
++        if (!githubUsername) {
++            isLoading = false
+             initializePlaceholders()
++            return
+         }
++        refreshTimer.start()
++        refreshHeatmap()
+     }
+@@ -328,2 +349,3 @@
+         }
++        gridSnapshot = ""
+         rawGridData = gridPlaceholders
+@@ -351,3 +373,3 @@
+         running: false
+-        triggeredOnStart: true
++        triggeredOnStart: false
+         onTriggered: {
+@@ -365,2 +387,3 @@
+     function refreshHeatmap() {
++        if (!initialized) return
+         if (!githubUsername) {
+@@ -372,2 +395,9 @@
+         // Cooldown: prevent refreshes within 30 seconds of last successful refresh
++        if (pendingKey) return
++        const owner = widgets().find(w => w.pendingKey === requestKey)
++        if (owner) {
++            isLoading = true
++            if (isManualRefresh) owner.isManualRefresh = true
++            return
++        }
+         const now = Date.now()
+@@ -379,3 +409,5 @@
+         console.log("GitHub: Starting fetch...")
++        pendingKey = requestKey
+         isLoading = true
++        setChanged("isSyncing", true)
+         root.isRetrying = false
+@@ -529,2 +561,3 @@
+             onRead: data => {
++                if (root.pendingKey !== root.requestKey) return
+                 try {
+@@ -609,8 +642,14 @@
+
+-                    root.rawGridData = newGridData
++                    const encoded = JSON.stringify(newGridData)
++                    // 不变的 53 周数据不触发整张日历重新计算。
++                    if (root.gridSnapshot !== encoded) {
++                        root.gridSnapshot = encoded
++                        root.rawGridData = newGridData
++                    }
+                     // Cache successful fetch persistently
+                     root.lastRefreshTime = Date.now()
+-                    SettingsData.setPluginSetting(root.pluginId, "cachedTotal", root.totalContributions)
+-                    SettingsData.setPluginSetting(root.pluginId, "cachedGrid", JSON.stringify(root.rawGridData))
+-                    SettingsData.setPluginSetting(root.pluginId, "cachedStartDay", root.startDay)
++                    root.setChanged("cachedTotal", root.totalContributions)
++                    root.setChanged("cachedGrid", encoded)
++                    root.setChanged("cachedStartDay", root.startDay)
++                    root.publishResult()
+                     SettingsData.setPluginSetting(root.pluginId, "lastRefreshTime", root.lastRefreshTime.toString())
+@@ -622,3 +661,3 @@
+                 } catch (e) {
+-                    console.error("GitHub: Failed to parse response -", e, "Data:", data)
++                    console.error("GitHub: Failed to parse response")
+                     root.isError = true
+@@ -632,3 +671,10 @@
+         onExited: (exitCode, exitStatus) => {
++            const stale = root.pendingKey !== root.requestKey
++            root.pendingKey = ""
+             root.isLoading = false
++            if (!widgets().some(w => w.pendingKey)) root.setChanged("isSyncing", false)
++            if (stale) {
++                if (root.githubUsername) Qt.callLater(root.refreshHeatmap)
++                return
++            }
+             if (exitCode !== 0 && !root.isError) {
+@@ -642,2 +688,7 @@
+             }
++            for (const peer of peers()) {
++                peer.isLoading = false
++                peer.isError = root.isError
++                peer.errorMessage = root.errorMessage
++            }
+         }

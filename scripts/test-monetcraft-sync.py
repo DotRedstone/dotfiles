@@ -1,5 +1,6 @@
 """在临时 HOME 中验证已构建的 kdeglobals-injector，不连接用户会话。"""
 
+from configparser import RawConfigParser
 import json
 from pathlib import Path
 import subprocess
@@ -24,7 +25,14 @@ def check(home, injector):
     def apply(mode):
         palette.write_text(json.dumps(dict(colors, mode=mode)))
         subprocess.run([injector], env={"HOME": str(home), "LANG": "C.UTF-8"}, check=True)
-        assert "Places Icons Static Size=30" in target.read_text()
+        config = RawConfigParser(delimiters=("=",))
+        config.optionxform = str
+        config.read(target)
+        assert config["KFileDialog Settings"]["Places Icons Static Size"] == "30"
+        general = config["General"]
+        for key, size in (("font", 11), ("smallestReadableFont", 9), ("toolBarFont", 10), ("menuFont", 10)):
+            assert general[key].startswith(f"Inter,{size},"), (key, general[key])
+        assert general["fixed"].startswith("Maple Mono NF,11,")
 
     apply("dark")
     assert "Theme=Papirus-Dark" in target.read_text()

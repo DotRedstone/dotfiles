@@ -1,0 +1,22 @@
+--- a/Modules/ControlCenter/ControlCenterContent.qml
++++ b/Modules/ControlCenter/ControlCenterContent.qml
+@@ -306,2 +306,19 @@
++    Keys.onPressed: event => {
++        if (event.key !== Qt.Key_PageDown && event.key !== Qt.Key_PageUp)
++            return;
++        // FocusScope 在子控件获焦时仍可能 activeFocus，不能据此接管冒泡的按键。
++        if (!Theme.warden || root.Window.window?.activeFocusItem !== root || event.modifiers !== Qt.NoModifier)
++            return;
++        if (host.editMode || host.anyModalOpen || !contentOverflows)
++            return;
++        const view = contentFlickable;
++        const next = Math.max(0, Math.min(view.contentHeight - view.height, view.contentY + (event.key === Qt.Key_PageDown ? view.height : -view.height)));
++        if (next === view.contentY)
++            return;
++        view.stopMomentum();
++        view.contentY = next;
++        event.accepted = true;
++    }
++
+     Keys.onEscapePressed: event => {
+         if (handleEscape())

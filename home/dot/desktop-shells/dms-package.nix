@@ -4,7 +4,7 @@
 # Scope: Home Manager
 # ---
 
-{ pkgs, lib, enableLake ? false }:
+{ pkgs, lib, enableLake ? false, enableSearch ? false }:
 let
   mkQmlImportPath = qmlPkgs:
     lib.concatStringsSep ":" (map (o: "${o}/${pkgs.qt6.qtbase.qtQmlPrefix}") qmlPkgs);
@@ -146,6 +146,8 @@ let
       --replace-fail '@iconIndex@' '${iconIndex}'
     apply_ui_patch ${./warden/charge.patch}
     apply_ui_patch ${./warden/layout/dock.patch}
+    apply_ui_patch ${./warden/layout/media.patch}
+    apply_ui_patch ${./warden/layout/page.patch}
     apply_ui_patch ${./warden/lock/lock.patch}
     apply_ui_patch ${./warden/osd/level.patch}
     apply_ui_patch ${./warden/keys/search.patch}
@@ -158,6 +160,9 @@ let
     apply_ui_patch ${./warden/launcher/app-results.patch}
     apply_ui_patch ${./warden/launcher/floating-show.patch}
     apply_ui_patch ${./warden/quick/controller.patch}
+    ${lib.optionalString enableSearch ''
+      apply_ui_patch ${./warden/search/file-actions.patch}
+    ''}
     substitute ${./warden/quick/QuickCalc.qml} "$ui/Modals/DLauncherV2/QuickCalc.qml" \
       --replace-fail '@qalc@' '${pkgs.libqalculate}/bin/qalc'
 

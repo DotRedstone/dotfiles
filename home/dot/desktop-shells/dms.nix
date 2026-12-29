@@ -10,6 +10,7 @@ let
   dms = import ./dms-package.nix {
     inherit pkgs lib;
     enableLake = config.warden.wallpaper.enable;
+    enableSearch = config.warden.search.enable;
   };
 
   # 布局命令只依赖这两个同级文件，避免打包界面补丁和离屏测试素材。

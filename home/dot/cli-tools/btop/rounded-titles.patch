@@ -1,0 +1,177 @@
+--- a/src/btop_draw.hpp
++++ b/src/btop_draw.hpp
+@@ -42,10 +42,11 @@
+ 	extern const string round_right_up;
+ 	extern const string round_left_down;
+ 	extern const string round_right_down;
+-	extern const string title_left_down;
+-	extern const string title_right_down;
+-	extern const string title_left;
+-	extern const string title_right;
++	void setTitleCaps(bool enabled);
++	extern string title_left_down;
++	extern string title_right_down;
++	extern string title_left;
++	extern string title_right;
+ 	extern const string div_right;
+ 	extern const string div_left;
+ 	extern const string div_up;
+--- a/src/btop_draw.cpp
++++ b/src/btop_draw.cpp
+@@ -65,10 +65,10 @@
+ const string Symbols::round_right_up	= "╮";
+ const string Symbols::round_left_down	= "╰";
+ const string Symbols::round_right_down	= "╯";
+-const string Symbols::title_left_down	= "┘";
+-const string Symbols::title_right_down	= "└";
+-const string Symbols::title_left		= "┐";
+-const string Symbols::title_right		= "┌";
++string Symbols::title_left_down	= "┘";
++string Symbols::title_right_down	= "└";
++string Symbols::title_left		= "┐";
++string Symbols::title_right		= "┌";
+ const string Symbols::div_right			= "┤";
+ const string Symbols::div_left			= "├";
+ const string Symbols::div_up			= "┬";
+@@ -82,6 +82,33 @@
+ const string Symbols::enter = "↵";
+ 
+ namespace Symbols {
++	static string panel_left, panel_right;
++
++	// 端帽各占一列，按钮的原始热区和标题预算保持不变。
++	void setTitleCaps(bool enabled) {
++		panel_left.clear();
++		panel_right.clear();
++		if (not enabled) {
++			title_left = "┐";
++			title_right = "┌";
++			title_left_down = "┘";
++			title_right_down = "└";
++			return;
++		}
++
++		// Noctalia 用 followed 表示主色容器，用 selected 表示中性容器。
++		const auto cap = [](const string& key) {
++			const auto& [r, g, b] = Theme::dec(key);
++			return Theme::dec_to_color(r, g, b, Config::getB("lowcolor"));
++		};
++		const auto neutral = Term::bg + cap("selected_bg");
++		title_left = title_left_down = neutral + "" + Theme::c("selected_bg") + Theme::c("selected_fg");
++		title_right = title_right_down = neutral + "" + Theme::c("cpu_box");
++		const auto primary = Term::bg + cap("followed_bg");
++		panel_left = primary + "" + Theme::c("followed_bg") + Theme::c("followed_fg");
++		panel_right = primary + "";
++	}
++
+ 	const string meter = "■";
+ 
+ 	const array<string, 10> superscript = { "⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹" };
+@@ -314,18 +341,21 @@
+ 			+	Mv::to(y + height - 1, x + width - 1) + right_down;
+ 
+ 		//? Draw titles if defined
+-		if (not title.empty()) {
+-			out += fmt::format(
+-				"{}{}{}{}{}{}{}{}{}", Mv::to(y, x + 2), Symbols::title_left, Fx::b, numbering, Theme::c("title"), title, Fx::ub,
+-				line_color, Symbols::title_right
+-			);
+-		}
+-		if (not title2.empty()) {
+-			out += fmt::format(
+-				"{}{}{}{}{}{}{}{}{}", Mv::to(y + height - 1, x + 2), Symbols::title_left_down, Fx::b, numbering, Theme::c("title"), title2, Fx::ub,
+-				line_color, Symbols::title_right_down
+-			);
+-		}
++		const auto draw_title = [&](int row, std::string_view text, const string& left, const string& right) {
++			if (text.empty()) return;
++			out += Mv::to(row, x + 2);
++			if (num != 0 and not Symbols::panel_left.empty()) {
++				out += Symbols::panel_left + Fx::b + Symbols::superscript.at(clamp(num, 0, 9));
++				out += text;
++				out += Fx::ub + Symbols::panel_right + line_color;
++			} else {
++				out += left + Fx::b + numbering + Theme::c("title");
++				out += text;
++				out += Fx::ub + line_color + right;
++			}
++		};
++		draw_title(y, title, Symbols::title_left, Symbols::title_right);
++		draw_title(y + height - 1, title2, Symbols::title_left_down, Symbols::title_right_down);
+ 
+ 		return out + Fx::reset + Mv::to(y + 1, x + 1);
+ 	}
+@@ -1536,17 +1566,22 @@
+ 			//? Interface selector and buttons
+ 
+ 			out += Mv::to(y, x+width - i_size - 9) + title_left + Fx::b + Theme::c("hi_fg") + Symbols::left + "b " + Theme::c("title")
+-				+ uresize(selected_iface, MAX_IFNAMSIZ) + Theme::c("hi_fg") + " n" + Symbols::right + title_right
+-				+ Mv::to(y, x+width - i_size - 15) + title_left + Theme::c("hi_fg") + (safeVal(net.stat, "download"s).offset + safeVal(net.stat, "upload"s).offset > 0 ? Fx::b : "") + 'z'
+-				+ Theme::c("title") + "ero" + title_right;
++				+ uresize(selected_iface, MAX_IFNAMSIZ) + Theme::c("hi_fg") + " n" + Symbols::right + title_right;
++			// 左侧编号标题占到第八列，接口名变长时依次让出按钮与热区。
++			const bool pills = not Symbols::panel_left.empty();
++			for (const auto& key : {"z", "a", "y"}) Input::mouse_mappings.erase(key);
++			if (not pills or width - i_size - 15 >= 8) {
++				out += Mv::to(y, x+width - i_size - 15) + title_left + Theme::c("hi_fg") + (safeVal(net.stat, "download"s).offset + safeVal(net.stat, "upload"s).offset > 0 ? Fx::b : "") + 'z'
++					+ Theme::c("title") + "ero" + title_right;
++				Input::mouse_mappings["z"] = {y, x+width - i_size - 14, 1, 4};
++			}
+ 			Input::mouse_mappings["b"] = {y, x+width - i_size - 8, 1, 3};
+ 			Input::mouse_mappings["n"] = {y, x+width - 6, 1, 3};
+-			Input::mouse_mappings["z"] = {y, x+width - i_size - 14, 1, 4};
+-			if (width - i_size - 20 > 6) {
++			if (pills ? width - i_size - 21 >= 8 : width - i_size - 20 > 6) {
+ 				out += Mv::to(y, x+width - i_size - 21) + title_left + Theme::c("hi_fg") + (net_auto ? Fx::b : "") + 'a' + Theme::c("title") + "uto" + title_right;
+ 				Input::mouse_mappings["a"] = {y, x+width - i_size - 20, 1, 4};
+ 			}
+-			if (width - i_size - 20 > 13) {
++			if (pills ? width - i_size - 27 >= 8 : width - i_size - 20 > 13) {
+ 				out += Mv::to(y, x+width - i_size - 27) + title_left + Theme::c("title") + (net_sync ? Fx::b : "") + 's' + Theme::c("hi_fg")
+ 					+ 'y' + Theme::c("title") + "nc" + title_right;
+ 				Input::mouse_mappings["y"] = {y, x+width - i_size - 26, 1, 4};
+@@ -1955,7 +1990,9 @@
+ 				+ title_left_down + Fx::b + t_color + "info " + hi_color + Symbols::enter + Fx::ub + title_right_down;
+ 				if (selected > 0) Input::mouse_mappings["info_enter"] = {y + height - 1, mouse_x, 1, 6};
+ 				mouse_x += 8;
+-			if (width > 60) {
++			// 右侧计数与边框需留 12 列。各按钮和对应鼠标热区一起取舍。
++			const bool pills = not Symbols::panel_left.empty();
++			if (width > (pills ? 64 : 60)) {
+ 				out += title_left_down + Fx::b + hi_color + 't' + t_color + "erminate" + Fx::ub + title_right_down;
+ 				if (selected > 0) Input::mouse_mappings["t"] = {y + height - 1, mouse_x, 1, 9};
+ 				mouse_x += 11;
+@@ -1968,9 +2005,11 @@
+ 			out += title_left_down + Fx::b + hi_color + 's' + t_color + "ignals" + Fx::ub + title_right_down;
+ 			if (selected > 0) Input::mouse_mappings["s"] = {y + height - 1, mouse_x, 1, 7};
+ 		    mouse_x += 9;
+-		    out += title_left_down + Fx::b + hi_color + 'N' + t_color + "ice" + Fx::ub + title_right_down;
+-		    if (selected > 0) Input::mouse_mappings["N"] = {y + height -1, mouse_x, 1, 5};
+-			mouse_x += 6;
++			if (not pills or width >= 48) {
++				out += title_left_down + Fx::b + hi_color + 'N' + t_color + "ice" + Fx::ub + title_right_down;
++				if (selected > 0) Input::mouse_mappings["N"] = {y + height - 1, mouse_x, 1, 4};
++				mouse_x += 6;
++			}
+ 			if (width > 72) {
+ 			    fmt::format_to(std::back_inserter(out), "{}{}{}{}{}{}{}{}",
+ 			    	title_left_down, follow_process ? Fx::b : "",
+--- a/src/btop_theme.cpp
++++ b/src/btop_theme.cpp
+@@ -22,6 +22,7 @@
+ #include <algorithm>
+ 
+ #include "btop_config.hpp"
++#include "btop_draw.hpp"
+ #include "btop_log.hpp"
+ #include "btop_theme.hpp"
+ #include "btop_tools.hpp"
+@@ -468,6 +469,8 @@
+ 		Term::fg = colors.at("main_fg");
+ 		Term::bg = colors.at("main_bg");
+ 		Fx::reset = Fx::reset_base + Term::fg + Term::bg;
++		Symbols::setTitleCaps(theme_path.stem() == "noctalia" and not Config::getB("tty_mode")
++			and Config::getB("rounded_corners") and rgbs.contains("selected_bg") and rgbs.contains("followed_bg"));
+ 	}
+ 
+ }

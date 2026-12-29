@@ -1,21 +1,19 @@
 gui:
-  theme:
-    activeBorderColor:
-      - "{{colors.primary.default.hex}}"
-      - bold
-    inactiveBorderColor:
-      - "{{colors.outline.default.hex}}"
-    optionsTextColor:
-      - "{{colors.primary.default.hex}}"
-    selectedLineBgColor:
-      - "{{colors.surface_variant.default.hex}}"
-    cherryPickedCommitBgColor:
-      - "{{colors.surface_variant.default.hex}}"
-    cherryPickedCommitFgColor:
-      - "{{colors.primary.default.hex}}"
-    unstagedChangesColor:
-      - "{{colors.error.default.hex}}"
-    defaultFgColor:
-      - "{{colors.on_surface.default.hex}}"
-    searchingActiveBorderColor:
-      - "{{colors.tertiary.default.hex}}"
+  border: rounded
+  nerdFontsVersion: "3"
+  # Snacks 追加 gui.theme。明暗覆盖层优先，均沿用 DMS 当前生成的色板。
+  colorScheme: "{{mode}}"
+  {{mode}}Theme:
+    activeBorderColor: ["{{colors.primary.default.hex}}", bold]
+    inactiveBorderColor: ["{{colors.outline.default.hex}}"]
+    searchingActiveBorderColor: ["{{colors.tertiary.default.hex}}", bold]
+    optionsTextColor: ["{{colors.primary.default.hex}}"]
+    defaultFgColor: ["{{colors.on_surface.default.hex}}"]
+    selectedLineBgColor: ["{{colors.primary_container.default.hex}}"]
+    selectedLineFgColor: ["{{colors.on_primary_container.default.hex}}", bold]
+    inactiveViewSelectedLineBgColor: ["{{colors.surface_container_highest.default.hex}}"]
+    cherryPickedCommitBgColor: ["{{colors.tertiary_container.default.hex}}"]
+    cherryPickedCommitFgColor: ["{{colors.on_tertiary_container.default.hex}}"]
+    markedBaseCommitBgColor: ["{{colors.secondary_container.default.hex}}"]
+    markedBaseCommitFgColor: ["{{colors.on_secondary_container.default.hex}}"]
+    unstagedChangesColor: ["{{colors.error.default.hex}}"]

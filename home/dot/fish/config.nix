@@ -43,34 +43,45 @@ in {
     # [Plugins]
     plugins = [
       { name = "autopair"; src = pkgs.fishPlugins.autopair.src; }
-      { name = "done"; src = pkgs.fishPlugins.done.src; }
+      {
+        name = "done";
+        # Ghostty 创建 Shell 时窗口可能尚未映射。命令开始时仍由 done 记录实际焦点。
+        src = pkgs.runCommand "fish-done-niri" { } ''
+          cp -R ${pkgs.fishPlugins.done.src} "$out"
+          chmod u+w "$out/conf.d" "$out/conf.d/done.fish"
+          substituteInPlace "$out/conf.d/done.fish" \
+            --replace-fail 'and count (__done_get_focused_window_id) >/dev/null' \
+              'and begin
+              test "$TERM_PROGRAM" = ghostty; and test -S "$NIRI_SOCKET"; and command -sq niri; and command -sq jq
+              or count (__done_get_focused_window_id) >/dev/null
+          end'
+        '';
+      }
       { name = "colored-man-pages"; src = pkgs.fishPlugins.colored-man-pages.src; }
     ];
 
     # [Interactive Init]
     interactiveShellInit = ''
       set -g fish_greeting
+      set -q NH_FLAKE; or set -gx NH_FLAKE "$HOME/.dotfiles"
+      set -q NH_ROM; or set -gx NH_ROM 1
       fish_vi_key_bindings
-      # [Environment Variables]
-      set -gx NH_ROM 1     # Enable pretty output for NH
-      set -gx NH_FLAKE /home/dot/.dotfiles # Standard flake for NH
-      set -gx NH_SEARCH_CHANNEL nixpkgs-unstable # Try to fix nh search
-      
-      # FZF with Bat preview
-      set -gx FZF_DEFAULT_OPTS "--height 40% --layout=reverse --border --preview 'bat --style=numbers --color=always --line-range :500 {}'"
-
-      # Custom bind: jk to escape insert mode
-      bind -M insert jk "set fish_bind_mode default; commandline -f backward-char force-repaint"
+      bind -M insert -m default jk backward-char repaint-mode
 
       # [Server Deployment Completions]
-      complete -c deploy-server -f -a "${hostNames}" -d "受管服务器"
-      complete -c rebuild-server -f -a "${hostNames}" -d "受管服务器"
+      for cmd in deploy-server rebuild-server
+          complete -c $cmd -f
+          complete -c $cmd -n __fish_is_first_arg -a "${hostNames}" -d "受管服务器（默认 test，临时激活）"
+          # 部署函数只在主机名后的第一个位置解析 --switch。
+          complete -c $cmd -n 'test (count (commandline -pxc)) -eq 2; and contains -- (commandline -pxc)[2] ${hostNames}' \
+              -a "--switch" -d "持久切换远端配置"
+      end
     '';
 
     # [Functions]
     functions = {
       deploy-server = {
-        description = "Deploy configuration to remote server using nh";
+        description = "使用 nh 部署到远端，默认临时激活";
         body = deployment + ''
           nh os $action "path:$flake" -H $host \
               --target-host "dot@$host" --build-host "dot@$host" \
@@ -79,7 +90,7 @@ in {
       };
 
       rebuild-server = {
-        description = "Deploy configuration to remote server using nixos-rebuild";
+        description = "使用 nixos-rebuild 部署到远端，默认临时激活";
         body = deployment + ''
           nixos-rebuild $action --flake "path:$flake#$host" \
               --target-host "dot@$host" --build-host "dot@$host" \
@@ -93,20 +104,13 @@ in {
       name = "nrs-${host}";
       value = "deploy-server ${host}";
     }) hosts) // {
-      # --- Modern Replacements ---
+      # --- Search & Help ---
       ns   = "nix search nixpkgs";
-      cat  = "bat --paging=never --color=never --decorations=never";
-      grep = "rg";
-      df   = "duf";
-      curl = "xh";
+      nd = {
+        setCursor = true;
+        expansion = "nix develop % --command fish";
+      };
       tl   = "tldr";
-      ds   = "dust";
-
-      # --- Eza (ls enhancements) ---
-      ls = "eza --icons --group-directories-first";
-      ll = "eza -l --icons --group-directories-first --git";
-      la = "eza -la --icons --group-directories-first --git";
-      lt = "eza --tree --icons";
 
       # --- Git Operations ---
       # Status
@@ -126,6 +130,8 @@ in {
       # Diff
       gd    = "git diff";
       gds   = "git diff --staged";
+      gdt   = "git -c diff.external=difft diff";
+      gdts  = "git -c diff.external=difft diff --staged";
 
       # Branch
       gb    = "git branch";
@@ -164,7 +170,7 @@ in {
       gls   = "git log --stat";
 
       # Undo
-      gundo = "git reset --soft HEAD~1";
+      git-uncommit = "git reset --soft HEAD~1";
 
       # --- NixOS Management (nh/nrs) ---
       nrs    = "warden-build nh os switch -H warden ~/.dotfiles";
@@ -180,21 +186,22 @@ in {
       # --- Home Manager (nh/hms) ---
       hms = "warden-build nh home switch ~/.dotfiles";
       hml = "home-manager generations";
-      hme = "home-manager expire-generations \"-0 days\"";
+      hm-expire-old = "home-manager expire-generations \"-0 days\"";
 
       # --- Zellij ---
       zn  = "zellij --new-session-with-layout";
+      zs  = "zellij attach --create";
       za  = "zellij attach";
       zl  = "zellij list-sessions";
       zk  = "zellij kill-session";
-      zka = "zellij kill-all-sessions";
+      z-kill-all = "zellij kill-all-sessions";
       zd  = "zellij delete-session";
-      zda = "zellij delete-all-sessions";
+      z-delete-all = "zellij delete-all-sessions";
 
       # --- Btrfs Maintenance ---
       bmt = "sudo mount /dev/nvme0n1p5 /mnt -o subvolid=5";
       bsl = "sudo btrfs subvolume list /";
-      bsd = "sudo btrfs subvolume delete --recursive";
+      btrfs-delete-tree = "sudo btrfs subvolume delete --recursive";
       bq  = "sudo btrfs qgroup show -re --human-readable /";
       bqr = "sudo btrfs quota rescan /";
     };

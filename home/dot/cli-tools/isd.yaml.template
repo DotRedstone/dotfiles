@@ -1,0 +1,2 @@
+theme: ansi-{{mode}}
+startup_mode: user

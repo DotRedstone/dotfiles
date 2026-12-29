@@ -1,0 +1,7 @@
+gui:
+  border: rounded
+  theme:
+    activeBorderColor: ["{{colors.primary.default.hex}}", bold]
+    inactiveBorderColor: ["{{colors.outline.default.hex}}"]
+    selectedLineBgColor: ["{{colors.primary_container.default.hex}}"]
+    optionsTextColor: ["{{colors.primary.default.hex}}"]

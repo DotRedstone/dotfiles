@@ -1,114 +1,83 @@
-palette = "noctalia"
+# 第一行标识操作位置，第二行保留输入空间。
 add_newline = false
-scan_timeout = 200
+palette = "md3e"
+format = """
+$username$hostname${env_var.VIRTME_KERNEL}$directory$git_branch$git_commit$git_state$git_status$cmd_duration$line_break\
+$nix_shell${env_var.DIRENV_DIR}$python$status$character"""
 
-format = """${custom.user_host_noenv}${custom.user_host_env} 󰜥 $directory $git_branch$cmd_duration\n$direnv${custom.venv}$nodejs$rust$golang$c${custom.status_dot}$character"""
-
-# >>> NOCTALIA STARSHIP PALETTE >>>
-[palettes.noctalia]
+# 与 NixVim 的标签和状态栏共用容器角色。端帽前景等于相邻内容的背景。
+[palettes.md3e]
 primary = "{{colors.primary.default.hex}}"
 error = "{{colors.error.default.hex}}"
-<* if {{ is_dark_mode }} *>
-primary_pill = "{{colors.primary.dark.hex}}"
-on_primary_pill = "{{colors.on_primary.dark.hex}}"
-secondary_pill = "{{colors.secondary.dark.hex}}"
-on_secondary_pill = "{{colors.on_secondary.dark.hex}}"
-tertiary_pill = "{{colors.tertiary.dark.hex}}"
-on_tertiary_pill = "{{colors.on_tertiary.dark.hex}}"
-<* else *>
-primary_pill = "{{colors.primary_container.light.hex}}"
-on_primary_pill = "{{colors.on_primary_container.light.hex}}"
-secondary_pill = "{{colors.surface_container_highest.light.hex}}"
-on_secondary_pill = "{{colors.on_surface.light.hex}}"
-tertiary_pill = "{{colors.tertiary_container.light.hex}}"
-on_tertiary_pill = "{{colors.on_tertiary_container.light.hex}}"
-<* endif *>
-# <<< NOCTALIA STARSHIP PALETTE <<<
-
-[custom.user_host_noenv]
-when = 'test -z "$VIRTUAL_ENV" && test -z "$DIRENV_DIR" && test ! -f package.json && test ! -f Cargo.toml && test ! -f go.mod'
-command = 'printf "dot•%s" "${VIRTME_KERNEL:-warden}"'
-shell = ["/run/current-system/sw/bin/sh"]
-format = "[](bold primary_pill)[$output](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill)"
-
-[custom.user_host_env]
-when = 'test -n "$VIRTUAL_ENV" || test -n "$DIRENV_DIR" || test -f package.json || test -f Cargo.toml || test -f go.mod'
-command = 'printf "dot•%s" "${VIRTME_KERNEL:-warden}"'
-shell = ["/run/current-system/sw/bin/sh"]
-format = "[](bold tertiary_pill)[$output](bold bg:tertiary_pill fg:on_tertiary_pill)[](bold tertiary_pill)"
+active = "{{colors.primary_container.default.hex}}"
+on_active = "{{colors.on_primary_container.default.hex}}"
+# Warden 深色终端的背景已使用 surface_container_high。
+visible = "{{colors.surface_container_highest.default.hex}}"
+on_visible = "{{colors.on_surface.default.hex}}"
+context = "{{colors.secondary_container.default.hex}}"
+on_context = "{{colors.on_secondary_container.default.hex}}"
+accent = "{{colors.tertiary_container.default.hex}}"
+on_accent = "{{colors.on_tertiary_container.default.hex}}"
+failure = "{{colors.error_container.default.hex}}"
+on_failure = "{{colors.on_error_container.default.hex}}"
 
 [username]
-disabled = true
+show_always = false
+style_user = "bold fg:on_context bg:context"
+style_root = "bold underline fg:on_context bg:context"
+format = "[](context)[ $user ]($style)[](context) "
+
 [hostname]
-disabled = true
+ssh_only = true
+format = "[](accent)[ ssh·$hostname ](bold fg:on_accent bg:accent)[](accent) "
 
-[cmd_duration]
-min_time = 0
-format = " [](bold tertiary_pill)[󰪢 $duration](bold bg:tertiary_pill fg:on_tertiary_pill)[](bold tertiary_pill)"
-disabled = false
-
-[direnv]
-format = "[](bold primary_pill)[ ](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
-style = "bold"
-disabled = false
-
-[custom.venv]
-when = 'test -n "$VIRTUAL_ENV"'
-command = 'basename "$VIRTUAL_ENV"'
-format = "[](bold primary_pill)[󰌠 $output](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
-
-[nodejs]
-format = "[](bold primary_pill)[󰎙 $version](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
-detect_files = ["package.json", ".node-version", ".nvmrc"]
-style = "bold"
-
-[rust]
-format = "[](bold primary_pill)[󱘗 $version](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
-style = "bold"
-
-[golang]
-format = "[](bold primary_pill)[󰟓 $version](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
-style = "bold"
-
-[c]
-format = "[](bold primary_pill)[ $version](bold bg:primary_pill fg:on_primary_pill)[](bold primary_pill) "
-style = "bold"
+[env_var.VIRTME_KERNEL]
+format = "[](accent)[ vm·$env_value ](bold fg:on_accent bg:accent)[](accent) "
 
 [directory]
-style = "bold bg:secondary_pill fg:on_secondary_pill"
-truncation_length = 6
-truncation_symbol = " ••/"
-home_symbol = "  "
-read_only = "  "
-format = "[](bold secondary_pill)[󰉋 $path]($style)[](bold secondary_pill)"
-
-[directory.substitutions]
-"Desktop" = "  "
-"Documents" = "  "
-"Downloads" = "  "
-"Music" = " 󰎈 "
-"Pictures" = "  "
-"Videos" = "  "
-"GitHub" = " 󰊤 "
-".dotfiles" = "  "
+truncation_length = 4
+truncation_symbol = "…/"
+truncate_to_repo = true
+read_only = " ro"
+format = "[](active)[ 󰉋 $path$read_only ](bold fg:on_active bg:active)[](active)"
 
 [git_branch]
-style = "bold bg:primary_pill fg:on_primary_pill"
-symbol = "󰘬"
-truncation_length = 12
-format = "[](bold primary_pill)[$symbol $branch$all_status]($style)[](bold primary_pill)"
+symbol = ""
+only_attached = true
+format = " [](visible)[ $symbol $branch ](bold fg:on_visible bg:visible)[](visible)"
+
+[git_commit]
+only_detached = true
+format = " [](visible)[ @$hash ](bold fg:on_visible bg:visible)[](visible)"
+
+[git_state]
+format = " [](failure)[ $state( $progress_current/$progress_total) ](bold fg:on_failure bg:failure)[](failure)"
 
 [git_status]
-disabled = false
+format = "( [](accent)[ $all_status$ahead_behind ](bold fg:on_accent bg:accent)[](accent))"
 
-[custom.status_dot]
-when = 'test -z "$VIRTUAL_ENV" && test -z "$DIRENV_DIR" && test ! -f package.json && test ! -f Cargo.toml && test ! -f go.mod'
-command = 'echo ""'
-format = "[$output ](bold primary)"
+[cmd_duration]
+min_time = 2000
+format = " [](visible)[ 󰔛 $duration ](fg:on_visible bg:visible)[](visible)"
+
+[nix_shell]
+format = "[](context)[  nix(·$name) ](bold fg:on_context bg:context)[](context) "
+
+[env_var.DIRENV_DIR]
+format = "[](context)[ direnv ](bold fg:on_context bg:context)[](context) "
+
+[python]
+# 只显示已激活的虚拟环境，不探测解释器版本。
+detect_extensions = []
+detect_files = []
+detect_folders = []
+format = "([](context)[ 󰌠 $virtualenv ](bold fg:on_context bg:context)[](context) )"
+
+[status]
+disabled = false
+format = "[](failure)[ exit $status ](bold fg:on_failure bg:failure)[](failure) "
 
 [character]
-success_symbol = "[](bold primary)"
-error_symbol = "[ ](bold error)"
-
-[package]
-disabled = true
+success_symbol = "[❯](bold primary)"
+error_symbol = "[❯](bold error)"
+vimcmd_symbol = "[❮](bold primary)"

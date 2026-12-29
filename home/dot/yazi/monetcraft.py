@@ -189,4 +189,20 @@ def convert(template, bundle):
 if __name__ == "__main__":
     source = Path(sys.argv[1]).read_text()
     template = source.replace("{{{", "[fold-start]").replace("}}}", "[fold-end]")
-    sys.stdout.write(convert(template, Path.home() / ".local/share/warden-monetcraft/current"))
+    template = convert(template, Path.home() / ".local/share/warden-monetcraft/current")
+    if len(sys.argv) > 2:
+        # 先完成按行匹配的图标替换，再按 TOML 键合并显示样式。
+        import tomllib
+        import tomli_w
+
+        styles = tomllib.loads(Path(sys.argv[2]).read_text())
+        try:
+            theme = tomllib.loads(template)
+        except tomllib.TOMLDecodeError:
+            # 社区模板可能改用渲染前无法解析的表达式，不能因此阻止 DMS 启动。
+            print("Yazi 社区模板暂时无法合并样式，保留原模板。", file=sys.stderr)
+        else:
+            for section, values in styles.items():
+                theme.setdefault(section, {}).update(values)
+            template = tomli_w.dumps(theme)
+    sys.stdout.write(template)

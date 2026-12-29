@@ -97,6 +97,18 @@ in
     # 只通知已注册重载信号的当前用户进程，兼容 Nix 包装后的进程名。
     post_hook = "${pkgs.procps}/bin/pkill -USR2 -H -u $(id -u) -x 'ghostty|[.]ghostty-wrappe[d]?' || true"
 
+    [templates.warden_wiremix]
+    input_path = "${../cli-tools/wiremix.toml.template}"
+    output_path = "${config.xdg.cacheHome}/warden-wiremix.toml"
+
+    [templates.warden_isd]
+    input_path = "${../cli-tools/isd.yaml.template}"
+    output_path = "${config.xdg.cacheHome}/warden-isd.yaml"
+
+    [templates.warden_lazydocker]
+    input_path = "${../cli-tools/lazydocker.yml.template}"
+    output_path = "${config.xdg.cacheHome}/warden-lazydocker.yml"
+
     [templates.btop_noctalia]
     input_path = "${noctaliaAssets}/templates/btop/btop.theme"
     output_path = "${homeDir}/.config/btop/themes/noctalia.theme"

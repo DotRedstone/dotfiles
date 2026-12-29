@@ -4,4 +4,4 @@
 # Scope: Home Manager
 # ---
 
-{ imports = [ ./config.nix ]; }
+{ imports = [ ./config.nix ./tools.nix ]; }

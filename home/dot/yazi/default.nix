@@ -1,6 +1,6 @@
 # ---
 # Module: Yazi
-# Description: Blazing fast terminal file manager with Fish integration
+# Description: 提供 Fish 目录联动和圆角多标签文件浏览
 # Scope: Home Manager
 # ---
 
@@ -11,6 +11,7 @@
     # Type 'y' in Fish to launch yazi and auto-cd on exit
     shellWrapperName = "y";
     enableFishIntegration = true;
+    initLua = ./tabs.lua;
 
     # [Configuration]
     settings = {
@@ -33,7 +34,9 @@
     # Keep it minimal, matching Warden's ethos
     keymap = {
       mgr.prepend_keymap = [
-        { on = [ "g" "d" ]; run = "cd ~/.dotfiles"; desc = "Go to dotfiles"; }
+        { on = [ "g" "d" ]; run = "cd ~/.dotfiles"; desc = "进入 dotfiles"; }
+        { on = [ "g" "p" ]; run = "cd ~/Projects"; desc = "进入项目目录"; }
+        { on = [ "g" "D" ]; run = "cd ~/Downloads"; desc = "进入下载目录"; }
       ];
     };
   };

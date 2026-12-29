@@ -18,12 +18,14 @@ let
     "layout.json" = ./warden/layout.json;
   };
 
+  yaziPython = pkgs.python3.withPackages (ps: [ ps.tomli-w ]);
   dmsPrepareCommunityTemplates = pkgs.writeShellScript "dms-prepare-community-templates" ''
     set -eu
     mkdir -p "${homeDir}/.cache/dms/templates"
     if [ -f "${homeDir}/.local/state/noctalia/community-templates/yazi/yazi.toml" ]; then
-      ${pkgs.python3}/bin/python3 ${../yazi/monetcraft.py} \
+      ${yaziPython}/bin/python3 ${../yazi/monetcraft.py} \
         "${homeDir}/.local/state/noctalia/community-templates/yazi/yazi.toml" \
+        ${../yazi/md3e.toml.template} \
         > "${homeDir}/.cache/dms/templates/yazi.toml.tmp"
       mv "${homeDir}/.cache/dms/templates/yazi.toml.tmp" "${homeDir}/.cache/dms/templates/yazi.toml"
     fi

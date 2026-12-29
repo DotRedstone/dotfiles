@@ -1,0 +1,96 @@
+--- a/zellij-server/src/ui/components/ribbon.rs
++++ b/zellij-server/src/ui/components/ribbon.rs
+@@ -2,7 +2,8 @@
+ use crate::panes::terminal_character::{AnsiCode, CharacterStyles, RESET_STYLES};
+ use zellij_utils::data::{PaletteColor, Style, StyleDeclaration};
+ 
+-static ARROW_SEPARATOR: &str = "";
++static LEFT_CAP: &str = "";
++static RIGHT_CAP: &str = "";
+ 
+ pub fn ribbon(
+     content: Text,
+@@ -16,7 +17,7 @@
+         let declaration = colors.ribbon_unselected;
+         let disabled_content = content.into_disabled();
+         let (first_arrow_styles, text_style, last_arrow_styles) = (
+-            character_style(background, declaration.background),
++            character_style(declaration.background, background),
+             RESET_STYLES
+                 .foreground(Some(declaration.base.into()))
+                 .background(Some(declaration.background.into()))
+@@ -24,7 +25,7 @@
+             character_style(declaration.background, background),
+         );
+         let (arrow, padding) = if arrow_fonts {
+-            (ARROW_SEPARATOR, Some(4))
++            (RIGHT_CAP, Some(4))
+         } else {
+             ("", None)
+         };
+@@ -43,7 +44,7 @@
+             "{}{}{}{} {} {}{}{}",
+             RESET_STYLES,
+             first_arrow_styles,
+-            arrow,
++            if arrow_fonts { LEFT_CAP } else { "" },
+             text_style,
+             text,
+             last_arrow_styles,
+@@ -75,19 +76,19 @@
+         colors.ribbon_unselected
+     };
+     let (first_arrow_styles, text_style, last_arrow_styles) = (
+-        character_style(background, declaration.background),
++        character_style(declaration.background, background),
+         character_style(declaration.base, declaration.background),
+         character_style(declaration.background, background),
+     );
+ 
+     let (arrow, padding) = match (arrow_fonts, flags.unpadded) {
+-        (true, false) => (ARROW_SEPARATOR, Some(4)),
+-        (true, true) => (ARROW_SEPARATOR, Some(2)),
++        (true, false) => (RIGHT_CAP, Some(4)),
++        (true, true) => (RIGHT_CAP, Some(2)),
+         (false, false) => ("", None),
+         (false, true) => ("", None),
+     };
+     let space = if flags.unpadded { "" } else { " " };
+-    let first_arrow = if flags.open_start { "" } else { arrow };
++    let first_arrow = if flags.open_start || !arrow_fonts { "" } else { LEFT_CAP };
+     let padding = if flags.open_start && arrow_fonts {
+         padding.map(|padding| padding - 1)
+     } else {
+@@ -123,7 +124,7 @@
+ 
+ pub fn mode_separator(label: Text, style: &Style, arrow_fonts: bool) -> Vec<u8> {
+     let colors = style.colors;
+-    let separator = if arrow_fonts { ARROW_SEPARATOR } else { " " };
++    let (left, right) = if arrow_fonts { (LEFT_CAP, RIGHT_CAP) } else { (" ", " ") };
+     let mut stringified = String::new();
+     if label.disabled {
+         let dimmed = RESET_STYLES
+@@ -133,7 +134,7 @@
+         if !label.text.is_empty() {
+             stringified.push_str(&format!("{} {} ", dimmed, label.text));
+         }
+-        stringified.push_str(&format!("{}{} {}", dimmed, separator, separator));
++        stringified.push_str(&format!("{}{} {}", dimmed, left, right));
+     } else {
+         let emphasis = colors.text_unselected.emphasis_0;
+         let ribbon_text = colors.ribbon_selected.base;
+@@ -146,11 +147,11 @@
+         }
+         stringified.push_str(&format!(
+             "{}{}{} {}{}",
+-            character_style(ribbon_text, emphasis),
+-            separator,
++            character_style(emphasis, ribbon_text),
++            left,
+             character_style(emphasis, emphasis),
+             character_style(emphasis, ribbon_text),
+-            separator
++            right
+         ));
+     }
+     stringified.push_str(&RESET_STYLES.to_string());

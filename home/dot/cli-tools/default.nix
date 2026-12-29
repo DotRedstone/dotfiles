@@ -1,6 +1,6 @@
 # ---
 # Module: CLI Tools Switchboard
-# Description: Unified entry point for core, modern, and network toolsets
+# Description: 汇集基础命令、交互工具和网络工具
 # Scope: Home Manager
 # ---
 
@@ -8,6 +8,7 @@
   imports = [
     ./core.nix
     ./modern.nix
+    ./interactive.nix
     ./usage.nix
     ./network.nix
   ];

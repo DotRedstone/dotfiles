@@ -6,6 +6,8 @@
 
 { config, lib, ... }:
 {
+  imports = [ ./package.nix ];
+
   programs.zellij.enable = true;
 
   # [Dynamic Configuration Link]

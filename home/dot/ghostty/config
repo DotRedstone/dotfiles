@@ -1,68 +1,37 @@
-# ---
-# Module: Ghostty Configuration
-# Description: 试用期配置，视觉与 WezTerm 的 visuals/ui/theme 模块对齐
-# Scope: Home Manager
-# ---
-
-# [Font]
-# 与 wezterm/modules/visuals.lua 的字体栈和字号保持一致
+# 字体与 DMS 配色
 font-family = Maple Mono NF
 font-family = FZYJHK B
 font-family = Symbols Nerd Font Mono
 font-size = 12
-
-# [Theme]
-# 由 desktop-shells/dms-templates.nix 的 ghostty_noctalia 模板生成，与 WezTerm 的
-# colors/Noctalia.toml 取自同一组颜色令牌。主题缺失时 Ghostty 只告警不退出。
 theme = Noctalia
-# GTK 默认只在启动时读取用户样式。热重载时一并更新弹窗和危险操作颜色。
 gtk-custom-css = ?../gtk-4.0/noctalia.css
 gtk-custom-css = ?dialog.css
 
-# [Window Chrome]
-# 对齐 ui.lua：window_decorations = "NONE"、enable_tab_bar = false，
-# 以及 left/right 1cell、top/bottom 0.5cell 的内边距（按 12pt 字宽换算像素）。
 window-decoration = false
 gtk-tabs-location = hidden
 window-padding-x = 10
 window-padding-y = 8
 window-padding-balance = true
 background-opacity = 1
-
-# [Selection]
-# 选中即写入剪贴板。WezTerm 默认把选区写进 primary selection（中键粘贴），
-# Ghostty 默认 copy-on-select = none，所以换过来会感觉「选中没复制」。
-# both：同时写 primary 和 clipboard，Ctrl+V 与中键都能立刻用；
-# 只想要原来的中键行为就改成 primary。
-copy-on-select = both
-
-# [Cursor]
-# 对齐 visuals.lua 的 BlinkingBar + cursor_thickness = "2pt"。
-# adjust-cursor-thickness 是在字体原始值上增减的像素数，不是绝对值；
-# 觉得还细就调到 3 或 4，想更细回到 1。
 cursor-style = bar
 cursor-style-blink = true
 adjust-cursor-thickness = 2
 
-# [Scroll]
-# precision 对应触控板等像素精度设备，discrete 对应滚轮。
-# 验收滚动是否顺滑时主要看 precision 这一项：1 表示严格跟随像素增量，
-# 可以在行中间停住；discrete 的 3 是每格行数，觉得快就调小。
+# 选中只更新中键选区，避免查看输出时覆盖准备粘贴的命令。
+copy-on-select = primary
 mouse-scroll-multiplier = precision:1,discrete:3
 scrollback-limit-lines = unlimited
 scrollbar = system
+scroll-to-bottom = keystroke,no-output
 
-# [Input]
-# 关闭输入时自动回到底部，阅读历史输出时不被打断。
-scroll-to-bottom = keystroke
-
-# [Keybindings]
-# 释放默认的 Ctrl+Enter 全屏绑定，透传给 Claude Code 等终端应用。
-keybind = ctrl+enter=unbind
-
-# [Working Directory]
-# 新窗口、标签页与分屏均固定从用户主目录启动，避免单实例复用时继承项目路径。
-window-inherit-working-directory = false
-tab-inherit-working-directory = false
-split-inherit-working-directory = false
+# 窗口独立起步，同一窗口内的标签和分屏延续当前项目。
 working-directory = home
+window-inherit-working-directory = false
+tab-inherit-working-directory = true
+split-inherit-working-directory = true
+
+# 关闭当前分屏，保留同标签的其他任务。无标题栏时通过概览定位标签。
+keybind = ctrl+shift+w=close_surface
+keybind = ctrl+shift+g=toggle_tab_overview
+# 透传给终端应用。
+keybind = ctrl+enter=unbind

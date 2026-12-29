@@ -1,26 +1,139 @@
-// DMS MD3 Theme Definitions
+// 单独指定标签、边框和列表，避免旧式 ANSI 调色板把前景色当作容器底色。
 themes {
     dms {
-        fg "{{colors.on_surface.default.hex}}"
-        bg "{{colors.surface.default.hex}}"
-        black "{{colors.surface_variant.default.hex}}"
-        red "{{colors.error.default.hex}}"
-        green "{{colors.primary.default.hex}}"
-        yellow "{{colors.tertiary.default.hex}}"
-        blue "{{colors.secondary.default.hex}}"
-        magenta "{{colors.primary.default.hex}}"
-        cyan "{{colors.secondary.default.hex}}"
-        orange "{{colors.tertiary.default.hex}}"
-        white "{{colors.on_surface.default.hex}}"
+        text_unselected {
+            base "{{colors.on_surface.default.hex}}"
+            background "{{colors.surface_container_lowest.default.hex}}"
+            emphasis_0 "{{colors.tertiary.default.hex}}"
+            emphasis_1 "{{colors.secondary.default.hex}}"
+            emphasis_2 "{{colors.primary.default.hex}}"
+            emphasis_3 "{{colors.secondary.default.hex}}"
+        }
+        text_selected {
+            base "{{colors.on_surface.default.hex}}"
+            background "{{colors.surface_container_highest.default.hex}}"
+            emphasis_0 "{{colors.tertiary.default.hex}}"
+            emphasis_1 "{{colors.secondary.default.hex}}"
+            emphasis_2 "{{colors.primary.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
+        ribbon_selected {
+            base "{{colors.on_primary_container.default.hex}}"
+            background "{{colors.primary_container.default.hex}}"
+            emphasis_0 "{{colors.on_primary_container.default.hex}}"
+            emphasis_1 "{{colors.on_primary_container.default.hex}}"
+            emphasis_2 "{{colors.on_primary_container.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
+        ribbon_unselected {
+            base "{{colors.on_surface.default.hex}}"
+            background "{{colors.surface_container_highest.default.hex}}"
+            emphasis_0 "{{colors.tertiary.default.hex}}"
+            emphasis_1 "{{colors.secondary.default.hex}}"
+            emphasis_2 "{{colors.primary.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
+        ribbon_hover {
+            base "{{colors.on_secondary_container.default.hex}}"
+            background "{{colors.secondary_container.default.hex}}"
+            emphasis_0 "{{colors.on_secondary_container.default.hex}}"
+            emphasis_1 "{{colors.on_secondary_container.default.hex}}"
+            emphasis_2 "{{colors.on_secondary_container.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
+        frame_selected {
+            base "{{colors.primary.default.hex}}"
+            background 0
+            emphasis_0 "{{colors.tertiary.default.hex}}"
+            emphasis_1 "{{colors.secondary.default.hex}}"
+            emphasis_2 "{{colors.primary.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
+        frame_unselected {
+            base "{{colors.on_surface_variant.default.hex}}"
+            background 0
+            emphasis_0 "{{colors.tertiary.default.hex}}"
+            emphasis_1 "{{colors.secondary.default.hex}}"
+            emphasis_2 "{{colors.primary.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
+        frame_highlight {
+            base "{{colors.tertiary.default.hex}}"
+            background 0
+            emphasis_0 "{{colors.tertiary.default.hex}}"
+            emphasis_1 "{{colors.secondary.default.hex}}"
+            emphasis_2 "{{colors.primary.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
+        table_title {
+            base "{{colors.primary.default.hex}}"
+            background "{{colors.surface_container_lowest.default.hex}}"
+            emphasis_0 "{{colors.tertiary.default.hex}}"
+            emphasis_1 "{{colors.secondary.default.hex}}"
+            emphasis_2 "{{colors.primary.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
+        table_cell_selected {
+            base "{{colors.on_primary_container.default.hex}}"
+            background "{{colors.primary_container.default.hex}}"
+            emphasis_0 "{{colors.on_primary_container.default.hex}}"
+            emphasis_1 "{{colors.on_primary_container.default.hex}}"
+            emphasis_2 "{{colors.on_primary_container.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
+        table_cell_unselected {
+            base "{{colors.on_surface.default.hex}}"
+            background "{{colors.surface_container_lowest.default.hex}}"
+            emphasis_0 "{{colors.tertiary.default.hex}}"
+            emphasis_1 "{{colors.secondary.default.hex}}"
+            emphasis_2 "{{colors.primary.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
+        list_selected {
+            base "{{colors.on_primary_container.default.hex}}"
+            background "{{colors.primary_container.default.hex}}"
+            emphasis_0 "{{colors.on_primary_container.default.hex}}"
+            emphasis_1 "{{colors.on_primary_container.default.hex}}"
+            emphasis_2 "{{colors.on_primary_container.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
+        list_unselected {
+            base "{{colors.on_surface.default.hex}}"
+            background "{{colors.surface_container_lowest.default.hex}}"
+            emphasis_0 "{{colors.tertiary.default.hex}}"
+            emphasis_1 "{{colors.secondary.default.hex}}"
+            emphasis_2 "{{colors.primary.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
+        exit_code_success {
+            base "{{colors.primary.default.hex}}"
+            background 0
+            emphasis_0 "{{colors.tertiary.default.hex}}"
+            emphasis_1 "{{colors.secondary.default.hex}}"
+            emphasis_2 "{{colors.primary.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
+        exit_code_error {
+            base "{{colors.error.default.hex}}"
+            background 0
+            emphasis_0 "{{colors.tertiary.default.hex}}"
+            emphasis_1 "{{colors.secondary.default.hex}}"
+            emphasis_2 "{{colors.primary.default.hex}}"
+            emphasis_3 "{{colors.error.default.hex}}"
+        }
     }
 }
 
 theme "dms"
 default_layout "compact"
+// 先解锁再进入管理模式，保留 Fish 的 Ctrl+R、Ctrl+T 与 Vi 键位。
+keybinds preset="unlock-first" {}
+default_mode "locked"
+copy_clipboard "primary"
 
 ui {
     pane_frames {
         rounded_corners true
-        hide_session_name true
+        hide_session_name false
     }
 }

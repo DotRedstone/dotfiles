@@ -70,3 +70,9 @@ treeview.view:focus, list > row:focus {
   outline: 2px solid @accent_bg_color;
   outline-offset: -2px;
 }
+
+scale:not(.color):not(.temperature):not(.warmth):not(:disabled):focus trough {
+  outline: 2px solid @accent_bg_color;
+  outline-offset: 9px;
+  -gtk-outline-radius: 13px;
+}

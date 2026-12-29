@@ -247,6 +247,31 @@ def gtk(version, output, width):
     expander.set_expanded(False)
     flush()
     assert not calendar.get_mapped()
+    # 键盘聚焦普通滑块时，除轨道和手柄外还应出现贯穿控件的强调色焦点环。
+    slider = add(page, Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1))
+    slider.set_draw_value(False)
+    slider.set_value(38)
+    slider.set_visible(True)
+    action.grab_focus()
+    flush()
+    bounds = (0, 0, *(side * scale for side in size(window)))
+    before = ImageGrab.grab(bbox=bounds, xdisplay=os.environ["DISPLAY"])
+    slider.grab_focus()
+    flush()
+    assert window.get_focus() == slider
+    after = ImageGrab.grab(bbox=bounds, xdisplay=os.environ["DISPLAY"])
+    after.save(output.with_name(output.stem + "-slider.png"))
+    css_text = (Path.home() / f"gtk-{version}.0/noctalia.css").read_text()
+    accent = css_text.split("@define-color accent_bg_color #", 1)[1][:6]
+    ink = tuple(bytes.fromhex(accent))
+    added = sum(
+        a == ink and b != ink
+        for a, b in zip(after.get_flattened_data(), before.get_flattened_data())
+    )
+    if version == 4 and os.environ.get("WARDEN_HIGH_CONTRAST") == "1":
+        assert added < after.width * scale, ("高对比焦点环被强调色覆盖", added)
+    else:
+        assert added > 2 * after.width * scale, ("滑块焦点环不清晰", added)
     window.destroy()
 
 
@@ -397,6 +422,36 @@ def qt(version, output, controls, width):
     # 复用样式公布的点击区域，不假定箭头一定在右边或按上下排列。
     cc, sc = widgets.QStyle.ComplexControl, widgets.QStyle.SubControl
     if style == "Warden":
+        radio.setFocus()
+        test.keyClick(radio, core.Qt.Key.Key_Tab)
+        test.qWait(200)
+        assert slider.hasFocus()
+        option = widgets.QStyleOptionSlider()
+        slider.initStyleOption(option)
+        rect = slider.style().subControlRect(cc.CC_Slider, option, sc.SC_SliderHandle, slider)
+        image = slider.grab(rect).toImage()
+        ink = option.palette.text() if contrast else option.palette.link()
+        assert image.pixelColor(image.rect().center()) == ink.color(), "键盘焦点未填充滑块"
+        if version == 5:
+            # 仅普通主题替换轨道色，高对比应逐像素保留 Breeze 的绘制。
+            gui = import_module("PyQt5.QtGui")
+            option.subControls = sc.SC_SliderGroove
+            warden = app.style().baseStyle()
+
+            def groove(renderer):
+                image = gui.QImage(slider.size(), gui.QImage.Format.Format_ARGB32_Premultiplied)
+                image.fill(0)
+                painter = gui.QPainter(image)
+                renderer.drawComplexControl(cc.CC_Slider, option, painter, slider)
+                painter.end()
+                return image
+
+            actual = groove(warden)
+            if not contrast:
+                option.palette.setColor(gui.QPalette.ColorRole.Highlight, ink.color())
+            expected = groove(warden.baseStyle())
+            assert actual == expected, "Qt 5 滑块轨道色不符合对比度偏好"
+        action.setFocus()
         # 用实际手柄区域采样，避免把轨道或焦点框误认为手柄描边。
         for orientation in (core.Qt.Orientation.Horizontal, core.Qt.Orientation.Vertical):
             probe = widgets.QSlider(orientation)

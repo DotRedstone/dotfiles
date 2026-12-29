@@ -143,3 +143,9 @@ combobox > box.linked > entry:focus-within {
   outline: 2px solid @accent_bg_color;
   outline-offset: -2px;
 }
+
+@media not (prefers-contrast: more) {
+  scale:not(.color):not(.temperature):not(.warmth):not(:disabled):focus-visible trough {
+    outline-color: @accent_bg_color;
+  }
+}

@@ -397,8 +397,21 @@ public:
                 return;
             }
         }
-        QProxyStyle::drawComplexControl(cc, o, p, w);
-        // 只加强普通滑块的手柄边缘，保留基类的轨道、刻度、焦点和命中区域。
+        // Qt 5 Breeze 的已填充轨道采用浅色选区色，改用普通滑块的描边色。
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+        const auto *track = cc == CC_Slider ? qstyleoption_cast<const QStyleOptionSlider *>(o) : nullptr;
+        if (track && (o->state & State_Enabled) && (o->subControls & SC_SliderGroove) &&
+            track->tickPosition == QSlider::NoTicks && qobject_cast<const QSlider *>(w) &&
+            !highContrast()) {
+            QStyleOptionSlider tinted(*track);
+            tinted.palette.setColor(QPalette::Highlight, o->palette.link().color());
+            QProxyStyle::drawComplexControl(cc, &tinted, p, w);
+        } else
+#endif
+        {
+            QProxyStyle::drawComplexControl(cc, o, p, w);
+        }
+        // 保留基类的轨道、刻度、焦点和命中区域。
         if (cc == CC_Slider && (o->subControls & SC_SliderHandle) && (o->state & State_Enabled)
             && qobject_cast<const QSlider *>(w)) {
             const auto *slider = qstyleoption_cast<const QStyleOptionSlider *>(o);
@@ -411,7 +424,8 @@ public:
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
             p->setPen(QPen(ink, 2));
-            p->setBrush(Qt::NoBrush);
+            // 外缘始终标明手柄位置，实心中心单独指示焦点。
+            p->setBrush((o->state & State_HasFocus) ? ink : QBrush(Qt::NoBrush));
             p->drawEllipse(handle.adjusted(1, 1, -1, -1));
             p->restore();
         }

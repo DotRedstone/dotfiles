@@ -152,7 +152,9 @@ Item {
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("qml", type=Path, help="DMS 包内的 share/quickshell/dms")
-    parser.add_argument("--baseline", action="store_true", help="原样验证输入，跳过候选补丁")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--baseline", action="store_true", help="原样验证输入，跳过候选补丁")
+    mode.add_argument("--focus-only", action="store_true", help="输入已含圆角与动效补丁，仅追加焦点补丁")
     parser.add_argument("--output", type=Path, required=True, help="预览图目录")
     args = parser.parse_args()
     output = args.output.resolve()
@@ -161,7 +163,8 @@ def main():
         root = Path(tmp)
         prepare(args.qml.resolve(), root, output)
         if not args.baseline:
-            for patch in ("tile.patch", "motion.patch"):
+            patches = ("focus.patch",) if args.focus_only else ("tile.patch", "motion.patch", "focus.patch")
+            for patch in patches:
                 subprocess.run(["patch", "--batch", "--forward", "--fuzz=0", "-p1",
                                 "-i", HERE / patch], cwd=root / "qs", check=True)
         env = dict(HOME=tmp, XDG_RUNTIME_DIR=tmp, QT_QPA_PLATFORM="offscreen",

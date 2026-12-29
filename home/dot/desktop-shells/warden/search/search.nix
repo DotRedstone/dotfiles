@@ -51,6 +51,8 @@ in {
       }
     ];
     home.packages = [ client ];
+    # 将检索命令绑定到本世代的受限客户端，不依赖图形会话的 PATH。
+    systemd.user.services.dms.Service.Environment = [ "WARDEN_DSEARCH=${client}/bin/dsearch" ];
     systemd.user.services.warden-search = {
       Unit = {
         Description = "Warden local filename search for DMS";

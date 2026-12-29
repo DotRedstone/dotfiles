@@ -1,0 +1,136 @@
+diff --git a/Services/DSearchService.qml b/Services/DSearchService.qml
+index 5496ee8..93b799a 100644
+--- a/Services/DSearchService.qml
++++ b/Services/DSearchService.qml
+@@ -22,31 +22,8 @@ Singleton {
+     signal statsReceived(var stats)
+     signal errorOccurred(string error)
+
+-    Process {
+-        id: checkProcess
+-        command: ["sh", "-c", "command -v dsearch"]
+-        running: false
+-
+-        onExited: exitCode => {
+-            root.dsearchAvailable = exitCode === 0;
+-            if (!root.dsearchAvailable) {
+-                root.log.warn("dsearch not found, command -v exit", exitCode, "PATH", Quickshell.env("PATH"));
+-                return;
+-            }
+-            root._checkVersion();
+-        }
+-    }
+-
+-    function _checkVersion() {
+-        Proc.runCommand("dsearch-version", ["dsearch", "version", "--json"], (stdout, exitCode) => {
+-            root.versionChecked = true;
+-            if (exitCode !== 0)
+-                return;
+-            const response = JSON.parse(stdout);
+-            root.indexVersion = response.index_schema || 0;
+-            root.supportsTypeFilter = root.indexVersion >= 2;
+-        });
+-    }
++    readonly property string clientPath: Quickshell.env("WARDEN_DSEARCH") || ""
++    property bool checking: false
+
+     function ensureChecked() {
+         if (_checked)
+@@ -56,9 +33,22 @@ Singleton {
+
+     function recheck() {
+         _checked = true;
+-        if (dsearchAvailable || checkProcess.running)
++        if (dsearchAvailable || checking || !clientPath.startsWith("/"))
+             return;
+-        checkProcess.running = true;
++        checking = true;
++        Proc.runCommand("dsearch-version", [clientPath, "version", "--json"], (stdout, exitCode) => {
++            root.checking = false;
++            root.versionChecked = true;
++            if (exitCode !== 0)
++                return;
++            try {
++                root.indexVersion = JSON.parse(stdout).index_schema || 0;
++                root.supportsTypeFilter = root.indexVersion >= 2;
++                root.dsearchAvailable = root.supportsTypeFilter;
++            } catch (_) {
++                root.dsearchAvailable = false;
++            }
++        });
+     }
+
+     function search(query, params, callback) {
+@@ -81,7 +71,7 @@ Singleton {
+             return;
+         }
+
+-        const args = ["dsearch", "search", query, "--json"];
++        const args = [clientPath, "search", query, "--json"];
+
+         if (params) {
+             if (params.limit !== undefined) {
+diff --git a/Modals/DLauncherV2/Controller.qml b/Modals/DLauncherV2/Controller.qml
+index ed5b704..de02382 100644
+--- a/Modals/DLauncherV2/Controller.qml
++++ b/Modals/DLauncherV2/Controller.qml
+@@ -1780,6 +1780,7 @@ Item {
+                         var isDir = docTypes ? !!docTypes["dir"] : false;
+                         aggregatedItems.push(transformFileResult({
+                             path: hit.id || "",
++                            wardenId: hit.wardenId || "",
+                             score: hit.score || 0,
+                             is_dir: isDir
+                         }));
+@@ -2758,8 +2759,8 @@ Item {
+             }
+             return;
+         case "file":
+-            openFile(item.data?.path);
+-            break;
++            verifyFileAction(item, "open");
++            return;
+         case "dmenu":
+             if (item.data.nonSelectable)
+                 return;
+@@ -2776,9 +2777,40 @@ Item {
+         itemExecuted();
+     }
+
++    function verifyFileAction(item, action) {
++        const path = item.data?.path;
++        const stamp = item.data?.wardenId;
++        const client = DSearchService.clientPath;
++        if (!path || !stamp || !client.startsWith("/"))
++            return;
++        const kind = item.data.is_dir ? "dir" : "file";
++        const version = root._searchVersion;
++        // 独立进程编号避免并发验证的结果交给另一条路径。
++        Proc.runCommand(null, [client, "verify", kind, path, stamp], (stdout, code) => {
++            if (!root.active || version !== root._searchVersion)
++                return;
++            if (code !== 0 || stdout.trim() !== "ok") {
++                root.performSearch();
++                return;
++            }
++            switch (action) {
++            case "open": root.openFile(path); break;
++            case "open_folder": root.openFolder(path); break;
++            case "open_with": root.openWith(path); break;
++            case "open_terminal": root.openTerminal(path); break;
++            default: return;
++            }
++            root.itemExecuted();
++        }, 0, 1500, root);
++    }
++
+     function executeAction(item, action) {
+         if (!item || !action)
+             return;
++        if (item.type === "file" && action.action !== "copy_path") {
++            verifyFileAction(item, action.action);
++            return;
++        }
+         switch (action.action) {
+         case "launch":
+             executeItem(item);

@@ -60,19 +60,30 @@ def home_fd(home):
         os.close(parent)
 
 
-def kind(base, path):
+def describe(base, path):
     try:
         fd = open_local(base, path, os.O_PATH)
     except OSError:
         return None
     try:
-        mode = os.fstat(fd).st_mode
-        if stat.S_ISDIR(mode):
-            return "dir"
-        if stat.S_ISREG(mode):
-            return "file"
+        info = os.fstat(fd)
+        if stat.S_ISDIR(info.st_mode):
+            return "dir", info
+        if stat.S_ISREG(info.st_mode):
+            return "file", info
     finally:
         os.close(fd)
+
+
+def identity(base, roots, path, expected):
+    # 标识只随本次命中返回，不写入索引。点击时从家目录再次进行同样的受限解析。
+    if not allowed(path) or not any(path == r or path.startswith(r + "/") for r in roots):
+        return None
+    result = describe(base, path)
+    if not result or result[0] != expected:
+        return None
+    info = result[1]
+    return f"{info.st_dev}:{info.st_ino}:{info.st_ctime_ns}"
 
 
 def snapshot(base, roots):
@@ -97,7 +108,10 @@ def snapshot(base, roots):
                     if not allowed(entry.name):
                         continue
                     child = path + "/" + entry.name
-                    entry_type = kind(base, child)
+                    entry_info = describe(base, child)
+                    if not entry_info:
+                        continue
+                    entry_type = entry_info[0]
                     if entry_type == "dir":
                         walk(child, depth + 1)
                     elif entry_type == "file":
@@ -184,8 +198,19 @@ def client(base, home, roots, state, command, options, args):
         # DMS 只探测一次版本，服务仍在生成首份快照时也要能识别类型过滤。
         subprocess.run([*command, *args], cwd=state.parent, env=options["env"], check=True)
         return
+    if not (state / "config.toml").is_file() or not any(
+        path.is_socket() for path in state.glob("dsearch-*.sock")
+    ):
+        raise SystemExit("warden-search is unavailable")
+    if len(args) == 4 and args[0] == "verify":
+        _, expected, absolute, stamp = args
+        path = str(Path(absolute).relative_to(home))
+        if identity(base, roots, path, expected) != stamp:
+            raise SystemExit("stale result")
+        print("ok")
+        return
     if len(args) < 3 or args[0] != "search":
-        raise SystemExit("only DMS search and version are supported")
+        raise SystemExit("unsupported DMS command")
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--json", required=True, action="store_true")
     parser.add_argument("-t", choices=["file", "dir", "all"], default="all")
@@ -196,10 +221,6 @@ def client(base, home, roots, state, command, options, args):
     parser.add_argument("--desc", choices=["true", "false"], default="true")
     parser.add_argument("--fuzzy", action="store_true")
     query = parser.parse_args(args[2:])
-    if not (state / "config.toml").is_file() or not any(
-        path.is_socket() for path in state.glob("dsearch-*.sock")
-    ):
-        raise SystemExit("warden-search is unavailable")
     tree = state / "tree"
     flags = ["--json", "-t", query.t, "-n", str(query.n), "--sort", query.sort, "--desc=" + query.desc]
     if query.fuzzy:
@@ -218,11 +239,11 @@ def client(base, home, roots, state, command, options, args):
     hits = []
     for hit in json.loads(data)["hits"] or []:
         path = str(Path(hit["id"]).relative_to(tree))
-        if not allowed(path) or not any(path == r or path.startswith(r + "/") for r in roots):
-            continue
         # 快照可能落后于删除、改名或挂载变化。只返回当前仍然有效的同类型路径。
         expected = "dir" if hit["locations"]["doc_type"].get("dir") else "file"
-        if kind(base, path) == expected:
+        stamp = identity(base, roots, path, expected)
+        if stamp:
+            hit["wardenId"] = stamp
             hit["id"] = str(home / path)
             hits.append(hit)
     print(json.dumps({"hits": hits, "total_hits": len(hits)}))

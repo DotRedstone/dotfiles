@@ -18,17 +18,26 @@ let
           stateVersion = "24.11";
         };
         warden.search = settings;
+        systemd.user.services.dms.Service = {
+          ExecStart = "/bin/false";
+          Environment = [ "QS_DISABLE_CRASH_HANDLER=1" ];
+        };
       }
     ];
   }).config;
   disabled = evaluate { };
-  enabled = evaluate { enable = true; directories = [ "Study/计算机网络" "Local Notes" ]; };
+  enabled = evaluate { enable = true; directories = [ "课程 A" "课程 B" ]; };
   rejected = directories: !(builtins.tryEval
     (evaluate { enable = true; inherit directories; }).warden.search.enable).success;
   names = cfg: map (p: p.name) cfg.home.packages;
+  env = cfg: cfg.systemd.user.services.dms.Service.Environment;
+  client = builtins.head (builtins.filter (p: p.name == "dsearch") enabled.home.packages);
 in
 assert !(disabled.systemd.user.services ? warden-search);
 assert !(builtins.elem "dsearch" (names disabled));
+assert env disabled == [ "QS_DISABLE_CRASH_HANDLER=1" ];
+assert builtins.elem "QS_DISABLE_CRASH_HANDLER=1" (env enabled);
+assert builtins.elem "WARDEN_DSEARCH=${client}/bin/dsearch" (env enabled);
 assert builtins.elem "dsearch" (names enabled);
 assert !(builtins.elem pkgs.dux-search.name (names enabled));
 assert builtins.all rejected [
@@ -37,5 +46,6 @@ assert builtins.all rejected [
 {
   dsearch = pkgs.lib.getExe pkgs.dux-search;
   python = "${pkgs.python3}/bin/python3";
+  clientScript = client.text;
   service = enabled.systemd.user.services.warden-search.Service;
 }

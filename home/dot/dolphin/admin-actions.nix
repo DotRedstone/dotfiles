@@ -84,6 +84,8 @@ in
     MimeType=all/allfiles;inode/directory;
     Actions=adminDelete;
     X-KDE-Priority=TopLevel
+    X-KDE-Protocol=file
+    X-KDE-Submenu=管理员操作
 
     [Desktop Action adminDelete]
     Name=以管理员权限删除...
@@ -98,7 +100,10 @@ in
     Type=Service
     MimeType=inode/directory;
     Actions=openAsAdmin;
+    X-KDE-RequiredNumberOfUrls=1
     X-KDE-Priority=TopLevel
+    X-KDE-Protocol=file
+    X-KDE-Submenu=管理员操作
 
     [Desktop Action openAsAdmin]
     Name=以管理员身份打开文件夹

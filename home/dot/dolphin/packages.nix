@@ -40,6 +40,7 @@ let
     exec niri msg action focus-window --id "$id"
   '';
   dolphin = pkgs.kdePackages.dolphin.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ./context-menu.patch ];
     postPatch = (old.postPatch or "") + ''
       cp ${./standby.h} src/warden-standby.h
       substituteInPlace src/main.cpp \

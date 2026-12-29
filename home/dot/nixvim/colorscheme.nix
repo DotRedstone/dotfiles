@@ -33,6 +33,15 @@
         return (r * 299 + g * 587 + b * 114) > 128000 and "light" or "dark"
       end
 
+      local function blend(base, color, amount)
+        local function channel(i)
+          local a = tonumber(base:sub(i, i + 1), 16)
+          local b = tonumber(color:sub(i, i + 1), 16)
+          return math.floor(a + (b - a) * amount + 0.5)
+        end
+        return string.format("#%02x%02x%02x", channel(2), channel(4), channel(6))
+      end
+
       local applied_palette
       local function apply_palette()
         local custom_palette = read_dms_palette()
@@ -106,6 +115,12 @@
             local on_sec_c = p.on_secondary_container or colors.text
             local ter = p.tertiary or colors.pink
             local err = p.error or colors.maroon
+            -- DMS 的 green 可能与 secondary 同色，保留可辨认的薄荷色增量。
+            local light = background_for(bg_lowest) == "light"
+            local add = blend(sec, light and "#006849" or "#53e5ad", 0.76)
+            local del = light and blend(err, colors.text, 0.32) or err
+            local line, word = light and 0.12 or 0.17, light and 0.27 or 0.37
+            local added, deleted = blend(bg_lowest, add, line), blend(bg_lowest, err, line)
 
             return {
               -- 1. 编辑区
@@ -236,6 +251,31 @@
               GitSignsChange = { fg = ter },
               GitSignsDelete = { fg = err },
 
+              -- CodeDiff 根据这四个源组重建差异高亮，整行保留语法前景色。
+              Md3eLineInsert = { bg = added },
+              Md3eLineDelete = { bg = deleted },
+              Md3eCharInsert = { bg = blend(bg_lowest, add, word), fg = colors.text, style = { "bold" } },
+              Md3eCharDelete = { bg = blend(bg_lowest, err, word), fg = colors.text, style = { "bold" } },
+              Md3eDiffOld = { fg = del, bg = deleted, style = { "bold" } },
+              Md3eDiffNew = { fg = add, bg = added, style = { "bold" } },
+              Md3eDiffOldCap = { fg = deleted, bg = bg_lowest },
+              Md3eDiffNewCap = { fg = added, bg = bg_lowest },
+              CodeDiffGutterInsert = { fg = add, style = { "bold" } },
+              CodeDiffGutterDelete = { fg = del, style = { "bold" } },
+              CodeDiffGutterInsertNumber = { fg = add },
+              CodeDiffGutterDeleteNumber = { fg = del },
+              CodeDiffFiller = { fg = border, bg = bg_low },
+              Md3eDiffPanel = { fg = colors.text, bg = bg_low },
+              Md3eDiffGroup = { fg = on_sec_c, bg = sec_c, style = { "bold" } },
+              Md3eDiffGroupCap = { fg = sec_c, bg = bg_low },
+              CodeDiffExplorerSelected = { fg = on_pri_c, bg = blend(bg_low, pri_c, 0.70) },
+              CodeDiffHistoryTitle = { fg = pri, style = { "bold" } },
+              CodeDiffStatusAdded = { fg = add },
+              CodeDiffStatusUntracked = { fg = add },
+              CodeDiffStatusModified = { fg = ter },
+              CodeDiffStatusDeleted = { fg = del },
+              CodeDiffStatusRenamed = { fg = pri },
+
               -- Snacks.explorer (<leader>e) 柔和 tonal 抽屉与 MD3E 文件树色阶
               SnacksExplorerNormal = { fg = colors.text, bg = bg_low },
               SnacksPickerList = { fg = colors.text, bg = bg_low },
@@ -301,12 +341,7 @@
         pill("Md3eError", p.error_container or high, p.on_error_container or text, true)
         -- 启动页用上半块绘制两行像素。配色变化时原地更新前景和背景。
         local function tint(color, amount)
-          local function channel(i)
-            local a = tonumber(canvas:sub(i, i + 1), 16)
-            local b = tonumber(color:sub(i, i + 1), 16)
-            return math.floor(a + (b - a) * amount + 0.5)
-          end
-          return string.format("#%02x%02x%02x", channel(2), channel(4), channel(6))
+          return blend(canvas, color, amount)
         end
         local primary, accent = p.primary or text, p.tertiary or text
         local lake = { [0] = canvas, tint(primary, 0.13), tint(primary, 0.23), tint(primary, 0.35),
@@ -324,9 +359,11 @@
 
       apply_palette()
       local group = vim.api.nvim_create_augroup("dot_dms_theme", { clear = true })
-      vim.api.nvim_create_autocmd("FocusGained", { group = group, callback = apply_palette })
+      -- 允许调色板切换触发 ColorScheme，供 CodeDiff 等插件重建派生高亮。
+      vim.api.nvim_create_autocmd("FocusGained", { group = group, nested = true, callback = apply_palette })
       vim.api.nvim_create_autocmd("BufWritePost", {
         group = group,
+        nested = true,
         pattern = vim.fn.expand("~/.cache/nvim_colors.lua"),
         callback = apply_palette,
       })

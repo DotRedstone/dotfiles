@@ -290,16 +290,52 @@ if key == "gc" then
   picker:action("confirm")
 end
 local mode = key == "gD" and "explorer" or "history"
-local label = ({ gD = "Changes (1)", gf = "default.nix (3)", gl = "default.nix (2)", gc = "^! (1)" })[key]
+local label = ({ gD = "改动  1", gf = "default.nix (3)", gl = "default.nix (2)", gc = "^! (1)" })[key]
+local function title()
+  return api.nvim_eval_statusline(vim.o.tabline, { use_tabline = true }).str
+end
+local function status()
+  return api.nvim_eval_statusline(vim.o.statusline, {}).str
+end
 assert(vim.wait(5000, function()
   local session = require("codediff.api").get_session()
   if not session or session.mode ~= mode then return false end
+  if not title():find(key == "gD" and "代码审查" or "提交历史", 1, true) then return false end
   for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do
     local buf = api.nvim_win_get_buf(win)
     local header = table.concat(api.nvim_buf_get_lines(buf, 0, 3, false), " ")
     if header:find(label, 1, true) then return true end
   end
 end), key .. " " .. vim.v.errmsg)
+if key == "gD" then
+  local function hl(name) return api.nvim_get_hl(0, { name = name, link = false }) end
+  for _, kind in ipairs({ "Insert", "Delete" }) do
+    local line, word = hl("CodeDiffLine" .. kind), hl("CodeDiffChar" .. kind)
+    assert(line.bg and line.bg == hl("Md3eLine" .. kind).bg)
+    assert(word.bg and word.bg ~= line.bg and word.bold)
+  end
+  assert(hl("CodeDiffLineInsert").bg ~= hl("CodeDiffLineDelete").bg)
+  assert(vim.wait(3000, function() return title():find("工作区") and status():find("行内对比") end))
+  -- 模拟审查中途 DMS 更新配色，检查插件派生的高亮也随之重建。
+  local palette = fn.expand("~/.cache/nvim_colors.lua")
+  fn.mkdir(fn.fnamemodify(palette, ":h"), "p")
+  local old = hl("CodeDiffLineInsert").bg
+  fn.writefile({ 'base = "#fbf8ff"', 'text = "#1e1b25"', 'primary = "#5d4487"' }, palette)
+  api.nvim_exec_autocmds("FocusGained", {})
+  assert(vim.o.background == "light" and hl("CodeDiffLineInsert").bg ~= old)
+  assert(hl("CodeDiffLineInsert").bg == hl("Md3eLineInsert").bg and hl("CodeDiffCharDelete").bold)
+  fn.delete(palette)
+  api.nvim_set_current_win(require("codediff.api").get_session().modified.winid)
+  api.nvim_feedkeys("t", "xt", false)
+  assert(vim.wait(3000, function() return status():find("左右对比") end))
+  api.nvim_feedkeys("q", "xt", false)
+  assert(vim.wait(3000, function() return not title():find("代码审查") and title():find("default.nix", 1, true) end))
+  -- 两侧均为历史版本时，无需切换焦点即可显示版本号。
+  vim.cmd("CodeDiff file HEAD~2 HEAD --side-by-side")
+  assert(vim.wait(3000, function()
+    return title():find(before:sub(1, 7), 1, true) and not status():find("codediff://", 1, true)
+  end), title())
+end
 assert(fn.system({ "git", "rev-parse", "HEAD" }) == before)
 assert(fn.system({ "git", "status", "--short" }) == " M a/default.nix\n")
 assert(fn.readfile("a/default.nix")[1] == "{ value=6; }")

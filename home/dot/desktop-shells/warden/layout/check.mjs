@@ -210,14 +210,14 @@ const screens = [
   [2560, 1440, 1],
 ];
 const names = ["left", "center", "right"];
-function bar(data, screen, busy, hidden = [], previous = {}, wideTray = false) {
+function bar(data, screen, busy, hidden = [], previous = {}, wideTray = false, workspaceWidth = 352) {
   const [width, height, dpr] = screen;
   const config = data.barConfigs[0];
   const thickness = (2 * Math.round(((26 + config.innerPadding * 0.6) * dpr) / 2)) / dpr;
   // 逻辑像素。忙碌态模拟超长标题、播放、满托盘和同步告警。
   const widths = {
     launcherButton: 42,
-    workspaceSwitcher: busy ? 352 : 128,
+    workspaceSwitcher: busy ? workspaceWidth : 128,
     focusedWindow: busy ? 1400 : 126,
     githubHeatmapRevive: 156,
     music: busy ? 254 : 0,
@@ -288,7 +288,7 @@ function bar(data, screen, busy, hidden = [], previous = {}, wideTray = false) {
       "notificationButton",
       "battery",
       "controlCenterButton",
-      "focusedWindow",
+      ...(workspaceWidth === 352 ? ["focusedWindow"] : []),
       ...(data === refined ? ["dmsScreenshot"] : []),
     ])
       assert.ok(hidden.includes(id) || visible.some((v) => v.id === id), id);
@@ -390,6 +390,11 @@ for (const screen of screens) {
       assert.deepEqual(idle.more, ["cpuUsage", "memUsage"]);
       const expected = screen[0] === 1755 ? ["music", "dankKDEConnect", "githubHeatmapRevive"] : [];
       assert.deepEqual(busy.more, [...expected, "cpuUsage", "memUsage"]);
+      // 仅改变工作区宽度，验证收纳后仍有更多入口，压力解除后恢复。
+      const crowded = bar(refined, screen, true, [], busy.hidden, false, 410);
+      assert.equal(crowded.more.includes("focusedWindow"), screen[0] === 1755);
+      assert.ok(crowded.visible.some((v) => v.id === "more"));
+      assert.deepEqual(bar(refined, screen, false, [], crowded.hidden).more, idle.more);
       const geometric = { ...data, centeringMode: "geometric" };
       assert.deepEqual(bar(geometric, screen, true).visible, busy.visible);
     }

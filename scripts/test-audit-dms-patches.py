@@ -11,7 +11,7 @@ CHANGE = "--- a/X.qml\n+++ b/X.qml\n@@ -1 +1 @@\n-old\n+new\n"
 
 
 class AuditTest(unittest.TestCase):
-    def run_audit(self, package, **patches):
+    def run_audit(self, package, *args, **patches):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             files = {"dms-package.nix": package, **patches}
@@ -19,7 +19,7 @@ class AuditTest(unittest.TestCase):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 (root / name).write_text(text, encoding="utf-8")
             result = subprocess.run(
-                [sys.executable, "-IB", SCRIPT, "dms-package.nix"], cwd=root,
+                [sys.executable, "-IB", SCRIPT, "dms-package.nix", *args], cwd=root,
                 capture_output=True, encoding="utf-8", check=False,
             )
             self.assertEqual({str(p.relative_to(root)): p.read_text(encoding="utf-8")
@@ -75,8 +75,72 @@ class AuditTest(unittest.TestCase):
         self.assertIn("可选检索 enableSearch", result.stdout)
         self.assertIn("先接入 warden/shell.patch", result.stderr)
 
+    def test_replay_combinations(self):
+        package = """\
+            patch --batch -p1 < ${./go.patch}
+            apply_ui_patch ${./start.patch}
+            ${lib.optionalString enableLake ''
+              apply_ui_patch ${./warden/wallpaper/guard.patch}
+            ''}
+            ${lib.optionalString enableSearch ''
+              apply_ui_patch ${./warden/search/file-actions.patch}
+            ''}
+            """
+        patches = {
+            "go.patch": CHANGE, "core/X.qml": "old\n",
+            "start.patch": CHANGE, "ui/X.qml": "old\n", "ui/Y.qml": "old\n",
+            "warden/wallpaper/guard.patch": CHANGE.replace("X.qml", "Y.qml"),
+            "warden/search/file-actions.patch": CHANGE.replace("-old\n+new", "-new\n+last"),
+        }
+        args = ("--ui-base", "ui", "--core-base", "core")
+        result = self.run_audit(package, *args, **patches)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Go 顺向零模糊重放通过", result.stdout)
+        for lake, search in [(0, 0), (0, 1), (1, 0), (1, 1)]:
+            self.assertIn(f"UI enableLake={lake} enableSearch={search} 顺向零模糊重放通过，"
+                          f"{1 + lake + search} 份补丁", result.stdout)
+
+        patches["warden/search/file-actions.patch"] = CHANGE.replace("-old\n+new", "-missing\n+last")
+        result = self.run_audit(package, *args, **patches)
+        self.assertEqual(result.returncode, 1)
+        for lake in (0, 1):
+            self.assertIn(f"UI enableLake={lake} enableSearch=0 顺向零模糊重放通过", result.stdout)
+            self.assertIn(f"UI enableLake={lake} enableSearch=1 第 7 行 warden/search/file-actions.patch",
+                          result.stderr)
+        self.assertEqual(result.stderr.count("patching file X.qml"), 2)
+        self.assertEqual(result.stderr.count("Hunk #1 FAILED"), 2)
+
+    def test_missing_core_still_checks_ui(self):
+        result = self.run_audit("patch -p1 < ${./go.patch}\napply_ui_patch ${./ui.patch}",
+                                "--core-base", "missing", "--ui-base", "ui",
+                                **{"go.patch": CHANGE, "ui.patch": CHANGE, "ui/X.qml": "old\n"})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Go 未找到补丁或基础目录", result.stderr)
+        self.assertIn("UI 顺向零模糊重放通过", result.stdout)
+
+    def test_offset_is_reported(self):
+        result = self.run_audit("apply_ui_patch ${./test.patch}", "--ui-base", "ui",
+                                **{"test.patch": CHANGE, "ui/X.qml": "extra\nold\n"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("test.patch 存在行偏移", result.stderr)
+
+    def test_replay_rejects_reverse_fuzz_and_escape(self):
+        context = CHANGE.replace("-1 +1", "-1,3 +1,3").replace("-old", " first\n-old") + " last\n"
+        for original, patch in [("new\n", CHANGE), ("drift\nold\nlast\n", context),
+                                ("old\n", CHANGE.replace("X.qml", "../X.qml"))]:
+            with self.subTest(original=original):
+                result = self.run_audit("apply_ui_patch ${./test.patch}", "--ui-base", "ui",
+                                        **{"test.patch": patch, "ui/X.qml": original})
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("test.patch", result.stderr)
+
     def test_errors(self):
         for definition, reason in [
+            ("${lib.optionalString enableLake ''\n${lib.optionalString enableSearch ''\n''}\n''}", "嵌套"),
+            ("${lib.optionalString other ''\napply_ui_patch ${./ok.patch}\n''}", "未知"),
+            ("${lib.optionalString (enableLake && enableSearch) ''\n''}", "不支持"),
+            ("apply_ui_patch ${./warden/wallpaper/guard.patch}", "需要 enableLake"),
+            ("{ enableSearch ? false }:\napply_ui_patch ${./ok.patch}", "enableSearch 缺少"),
             ("# 无补丁", "未找到补丁调用"),
             ("apply_ui_patch ${./missing.patch}", "missing.patch 缺失"),
             ("apply_ui_patch ${./bad.patch}", "无有效统一差异文件头"),

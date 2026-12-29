@@ -1,0 +1,292 @@
+--- a/DCommon/Widgets/DClockFace.qml
++++ b/DCommon/Widgets/DClockFace.qml
+@@ -9,6 +9,7 @@
+     property string seconds: ""
+     property string dateText: ""
+     property bool stacked: false
++    property bool outline: false
+     property color color: Style.primary
+     property color minutesColor: color
+     property color secondsColor: minutesColor
+@@ -122,6 +123,8 @@
+         width: root.width
+         text: root.supportText
+         color: root.supportingColor
++        style: root.outline ? Text.Outline : Text.Normal
++        styleColor: Style.withAlpha(Style.screenOffColor, 0.75)
+         font.pixelSize: root.supportSize
+         font.weight: Style.fontWeightMedium
+         minimumPixelSize: Style.fontSizeSmall
+@@ -135,6 +138,8 @@
+     component Digits: StyledText {
+         width: root.width
+         color: root.color
++        style: root.outline ? Text.Outline : Text.Normal
++        styleColor: Style.withAlpha(Style.screenOffColor, 0.55)
+         font.pixelSize: root.digitSize
+         font.family: root.digitFamily
+         // only Normal resolves to the variable face, other weights pick axis-less static instances
+--- a/DCommon/Widgets/DClockWidget.qml
++++ b/DCommon/Widgets/DClockWidget.qml
+@@ -107,7 +107,17 @@
+     }
+     property color accentColor: themeAccent
+     property color twoToneColor: lockScreen ? Style.lockScreenContentColor : Style.onSurface
+-    readonly property color minutesColor: twoTone ? (colorMode === "primary" ? twoToneColor : Style.primary) : accentColor
++    property bool wardenFace: false
++    property bool brightWall: false
++    readonly property bool solidLightFace: Style.isLightMode && transparency >= 0.7
++    // 透明表盘沿用锁屏暗色遮罩。浅色实底使用深色字，两种分钟色保留主色色相。
++    readonly property color minutesColor: {
++        if (!twoTone)
++            return accentColor;
++        if (wardenFace)
++            return Hct.fromHct(primaryHct.hue, primaryHct.chroma, brightWall ? 16 : solidLightFace ? 36 : 86);
++        return colorMode === "primary" ? twoToneColor : Style.primary;
++    }
+     readonly property color dimColor: Style.withAlpha(accentColor, 0.65)
+     readonly property color backgroundColorBase: {
+         switch (colorMode) {
+@@ -215,6 +225,7 @@
+             seconds: root.showDigitalSeconds && !tallBox ? root.secondsText : ""
+             dateText: root.showDate ? root.formattedDate : ""
+             stacked: tallBox
++            outline: root.wardenFace && !root.brightWall && root.transparency < 0.7
+             color: root.accentColor
+             minutesColor: root.minutesColor
+             supportingColor: root.accentColor
+--- a/Modules/BuiltinDesktopPlugins/DesktopClockWidget.qml
++++ b/Modules/BuiltinDesktopPlugins/DesktopClockWidget.qml
+@@ -2,6 +2,7 @@
+ import Quickshell
+ import qs.Common
+ import qs.Services
++import "../Lock/LockTones.js" as LockTones
+ import qs.DCommon.Widgets
+
+ DClockWidget {
+@@ -22,7 +23,15 @@
+     showAmPm: SettingsData.showAmPm
+     dateFormat: lockScreen ? SettingsData.lockDateFormat : SettingsData.clockDateFormat
+     fallbackFontFamily: SettingsData.lockScreenFontFamily
+-    accentColor: lockHost ? lockHost.contentColor(colorMode, customColor) : themeAccent
++    wardenFace: lockScreen && !!Theme.warden && lockHost?.greeterPreview === false && face === "expressive" && colorMode === "default"
++    brightWall: wardenFace && transparency === 0 && LockTones.bright(lockHost, LockPlacementService)
++    accentColor: {
++        if (brightWall)
++            return Theme.screenOffColor;
++        if (wardenFace && solidLightFace)
++            return Theme.onSurface;
++        return lockHost ? lockHost.contentColor(colorMode, customColor) : themeAccent;
++    }
+
+     SystemClock {
+         id: systemClock
+--- a/Modules/Lock/LockStatusRow.qml
++++ b/Modules/Lock/LockStatusRow.qml
+@@ -15,7 +15,12 @@
+     property bool showWeather: true
+     property bool useFahrenheit: false
+
+-    readonly property color contentColor: Theme.lockScreenContentColor
++    property bool wardenLock: false
++    property bool tonal: false
++    property bool brightWall: false
++    property real screenWidth: 0
++    readonly property color contentColor: tonal ? Theme.onSurface : brightWall ? Theme.screenOffColor : Theme.lockScreenContentColor
++    readonly property color onContent: tonal ? Theme.hostSurface : brightWall ? Theme.lockScreenContentColor : Theme.screenOffColor
+     readonly property color dimColor: Theme.withAlpha(contentColor, Theme.pendingOpacity)
+     readonly property color dividerColor: Theme.withAlpha(contentColor, Theme.stateLayerPressed)
+     readonly property bool weatherVisible: showWeather && WeatherService.weather.available
+@@ -33,7 +38,7 @@
+         return contentColor;
+     }
+
+-    spacing: Theme.spacingL
++    spacing: wardenLock ? Theme.spacingS : Theme.spacingL
+
+     function cycleKeyboardLayout() {
+         KeyboardLayoutService.cycle();
+@@ -164,12 +169,22 @@
+                 color: root.contentColor
+                 anchors.verticalCenter: parent.verticalCenter
+                 elide: Text.ElideRight
+-                width: Math.min(implicitWidth, LockMetrics.fieldWidth)
++                // 为时钟、分隔线和播放控件留出空间，只截短媒体标题。
++                width: {
++                    const normal = Math.min(implicitWidth, LockMetrics.fieldWidth);
++                    if (!root.wardenLock)
++                        return normal;
++                    const groups = [keyboardLayout, weatherRow, systemRow, batteryRow].filter(item => item.visible);
++                    const reserved = groups.reduce((sum, item) => sum + item.width + root.spacing * 2 + Theme.dividerWidth, 0);
++                    const controls = visualizer.width + transport.width + Theme.spacingS * 2;
++                    return Math.min(normal, Math.max(Theme.iconSize * 2, root.screenWidth * 0.33 - reserved - controls));
++                }
+                 wrapMode: Text.NoWrap
+                 maximumLineCount: 1
+             }
+
+             Row {
++                id: transport
+                 spacing: Theme.spacingXS
+                 anchors.verticalCenter: parent.verticalCenter
+
+@@ -214,7 +229,7 @@
+                         anchors.centerIn: parent
+                         name: parent.playing ? "pause" : "play_arrow"
+                         size: Theme.iconSizeSmall
+-                        color: parent.playing ? Theme.screenOffColor : root.contentColor
++                        color: parent.playing ? root.onContent : root.contentColor
+                     }
+
+                     MouseArea {
+--- a/Modules/Lock/Widgets/LockDateWidget.qml
++++ b/Modules/Lock/Widgets/LockDateWidget.qml
+@@ -16,8 +16,18 @@
+     readonly property real minHeight: implicitHeight / 2
+     readonly property real fitScale: implicitWidth > 0 && implicitHeight > 0 ? Math.min(width / implicitWidth, height / implicitHeight) : 1
+
+-    implicitWidth: dateText.implicitWidth
+-    implicitHeight: dateText.implicitHeight
++    readonly property bool tonal: !!Theme.warden && lockHost?.greeterPreview === false && (cfg.colorMode ?? "default") === "default"
++    readonly property real inset: tonal ? Theme.spacingL : 0
++
++    implicitWidth: tonal ? Math.min(dateText.implicitWidth + inset * 2, lockHost.width * 0.30) : dateText.implicitWidth
++    implicitHeight: tonal ? Math.max(Theme.buttonHeightS, dateText.implicitHeight + Theme.spacingM) : dateText.implicitHeight
++
++    Rectangle {
++        anchors.fill: parent
++        visible: root.tonal
++        radius: Theme.fullRadius(width, height)
++        color: Theme.hostSurface
++    }
+
+     SystemClock {
+         id: systemClock
+@@ -28,6 +38,12 @@
+         id: dateText
+         anchors.centerIn: parent
+         scale: root.fitScale
++        width: Math.max(0, root.implicitWidth - root.inset * 2)
++        horizontalAlignment: Text.AlignHCenter
++        wrapMode: Text.NoWrap
++        elide: Text.ElideRight
++        minimumPixelSize: Theme.fontSizeMedium
++        fontSizeMode: root.tonal ? Text.HorizontalFit : Text.FixedSize
+         text: {
+             if (SettingsData.lockDateFormat && SettingsData.lockDateFormat.length > 0)
+                 return systemClock.date.toLocaleDateString(I18n.locale(), SettingsData.lockDateFormat);
+@@ -35,6 +51,6 @@
+         }
+         font.pixelSize: Theme.fontSizeXLarge
+         font.family: root.fontFamily !== "" ? root.fontFamily : resolvedFontFamily
+-        color: root.contentColor
++        color: root.tonal ? Theme.onSurface : root.contentColor
+     }
+ }
+--- a/Modules/Lock/Widgets/LockNotificationsWidget.qml
++++ b/Modules/Lock/Widgets/LockNotificationsWidget.qml
+@@ -74,7 +74,7 @@
+         readonly property real contentWidth: chipContent.implicitWidth
+         height: Theme.buttonHeightXS
+         width: contentWidth + Theme.spacingM * 2
+-        radius: Theme.cornerRadiusM
++        radius: Theme.warden ? Theme.fullRadius(width, height) : Theme.cornerRadiusM
+         color: Theme.notificationFloatingSurface
+         border.width: Theme.layerOutlineWidth
+         border.color: Theme.outlineVariant
+@@ -96,6 +96,9 @@
+             // One width for every app chip keeps the row symmetric about the centre whatever the label lengths.
+             property real chipWidth: 0
+             property bool moreFits: true
++            // 先预留应用图标、计数和溢出提示，极窄时优先保留当前应用。
++            readonly property real moreWidth: Math.ceil(moreMetrics.width) + Theme.spacingM * 2 + chipRow.spacing
++            readonly property real chipBudget: root.appNameGroups.length > 1 && width - moreWidth >= Theme.listItemTwoLineHeight * 2 ? width - moreWidth : width
+             readonly property int hiddenCount: root.appNameGroups.length - fitCount
+             implicitWidth: chipRow.implicitWidth
+             implicitHeight: chipRow.implicitHeight
+@@ -181,16 +184,26 @@
+                         StyledText {
+                             anchors.verticalCenter: parent.verticalCenter
+                             text: chip.modelData.appName
++                            width: {
++                                if (!Theme.warden)
++                                    return implicitWidth;
++                                const counter = chip.modelData.count > 1 ? badge.width + Theme.spacingXS : 0;
++                                const reserved = Theme.spacingM * 2 + Theme.iconSizeSmall + Theme.spacingXS + counter;
++                                return Math.min(implicitWidth, Math.max(0, chipHost.chipBudget - reserved));
++                            }
++                            wrapMode: Text.NoWrap
++                            elide: Text.ElideRight
+                             font.pixelSize: Theme.fontSizeSmall
+                             font.weight: Theme.fontWeightMedium
+                             color: Theme.onSurface
+                         }
+
+                         Rectangle {
++                            id: badge
+                             anchors.verticalCenter: parent.verticalCenter
+                             visible: chip.modelData.count > 1
+                             width: Math.max(height, countText.implicitWidth + Theme.spacingXS * 2)
+-                            height: Theme.iconSizeSmall
++                            height: Theme.warden ? Math.max(Theme.iconSizeSmall, countText.implicitHeight) : Theme.iconSizeSmall
+                             radius: Theme.fullRadius(width, height)
+                             color: Theme.primary
+
+@@ -317,6 +330,8 @@
+                             text: I18n.tr("+ %1 more", "lock screen notification list overflow, %1 is a count of hidden apps").arg(root.appNameGroups.length - LockMetrics.notificationLimit)
+                             font.pixelSize: Theme.fontSizeSmall
+                             color: Theme.lockScreenContentColor
++                            style: Theme.warden ? Text.Outline : Text.Normal
++                            styleColor: Theme.screenOffColor
+                             horizontalAlignment: Text.AlignHCenter
+                         }
+                     }
+--- a/Modules/Lock/Widgets/LockStatusWidget.qml
++++ b/Modules/Lock/Widgets/LockStatusWidget.qml
+@@ -1,6 +1,8 @@
+ import QtQuick
+ import qs.Common
+ import qs.Modules.Lock
++import qs.Services
++import "../LockTones.js" as LockTones
+
+ Item {
+     id: root
+@@ -21,13 +23,17 @@
+         anchors.fill: parent
+         visible: root.background
+         radius: Theme.fullRadius(width, height)
+-        color: Theme.readableSurface
++        color: statusRow.tonal ? Theme.hostSurface : Theme.readableSurface
+         border.width: Theme.layerOutlineWidth
+         border.color: Theme.outlineMedium
+     }
+
+     LockStatusRow {
+         id: statusRow
++        wardenLock: !!Theme.warden && root.lockHost?.greeterPreview === false
++        tonal: wardenLock && root.background
++        brightWall: wardenLock && !root.background && LockTones.bright(root.lockHost, LockPlacementService)
++        screenWidth: root.lockHost?.width ?? 0
+         anchors.top: parent.top
+         anchors.right: parent.right
+         anchors.margins: root.pad
+--- /dev/null
++++ b/Modules/Lock/LockTones.js
+@@ -0,0 +1,15 @@
++.pragma library
++
++// 复用 DMS 已合成遮罩的亮度样本。仅整屏都亮时翻转字色，避免与时钟自动选位相互依赖。
++function bright(host, placement) {
++    if (!host?.screenName || !host.backgroundKey)
++        return false;
++    const sample = placement.sampleFor(host.screenName, host.backgroundKey);
++    if (!sample)
++        return false;
++    for (let i = 0; i < sample.pixels.length; i += 2) {
++        if (!(parseInt(sample.pixels.slice(i, i + 2), 16) >= 64))
++            return false;
++    }
++    return true;
++}

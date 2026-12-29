@@ -13,35 +13,18 @@ in {
   xdg.configFile."ghostty/dialog.css".source = ./dialog.css;
 
   # 由 Niri 持有终端进程，重载用户服务时不打断正在运行的 Shell。
-  systemd.user.services.warden-ghostty-prewarm = {
-    Unit = {
-      Description = "Start Ghostty without opening a terminal window";
-      PartOf = [ "graphical-session.target" ];
-      After = [ "graphical-session.target" ];
-    };
-    Service = {
-      Type = "oneshot";
-      ExecStart = pkgs.writeShellScript "warden-ghostty-prewarm" ''
-        set -eu
-        if [[ $(${pkgs.systemd}/bin/busctl --user --timeout=1s call org.freedesktop.DBus \
-          /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s com.mitchellh.ghostty) == "b true" ]]; then
-          exit 0
-        fi
-        exec niri msg action spawn -- ${pkgs.ghostty}/bin/ghostty \
-          --gtk-single-instance=true --initial-window=false --quit-after-last-window-closed=false
-      '';
-    };
-  };
-  systemd.user.timers.warden-ghostty-prewarm = {
-    Unit = {
-      Description = "Delay Ghostty startup until after login";
-      PartOf = [ "graphical-session.target" ];
-    };
-    Timer = {
-      OnActiveSec = "7s";
-      AccuracySec = "1s";
-    };
-    Install.WantedBy = [ "graphical-session.target" ];
+  programs.appPrewarm.apps.ghostty.daemon = {
+    description = "Start Ghostty without opening a terminal window";
+    timerDescription = "Delay Ghostty startup until after login";
+    start = pkgs.writeShellScript "warden-ghostty-prewarm" ''
+      set -eu
+      if [[ $(${pkgs.systemd}/bin/busctl --user --timeout=1s call org.freedesktop.DBus \
+        /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s com.mitchellh.ghostty) == "b true" ]]; then
+        exit 0
+      fi
+      exec niri msg action spawn -- ${pkgs.ghostty}/bin/ghostty \
+        --gtk-single-instance=true --initial-window=false --quit-after-last-window-closed=false
+    '';
   };
 
   # 登录外壳由 Bash 转入 Fish 时，Ghostty 可能只注入 Bash 集成。

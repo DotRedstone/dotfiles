@@ -7,6 +7,7 @@
 { ... }: {
   imports = [
     ./profile.nix
+    ./standby.nix
     ./settings.nix
     ./extensions.nix
     ./search.nix

@@ -17,6 +17,7 @@
     ./niri
     ./desktop-shells
     ./default-apps
+    ./app-prewarm
     ./activitywatch
     ./autoclicker
     ./theme

@@ -137,11 +137,39 @@ Blueman 托盘按 `blueman-tray`、`blueman-active` 和 `blueman-disabled` 选�
 
 - [Orca IDE](../harness/orca.nix) 使用纯数据主题。Matugen 生成 `~/.local/share/warden-orca`，首次生成后执行 `orca-ide plugin validate ~/.local/share/warden-orca` 和 `orca-ide plugin dev load ~/.local/share/warden-orca`。在 Orca 的外观设置中选「系统」，分别指定 Warden MD3E Light 和 Warden MD3E Dark。使用开发目录保留主题文件的更新能力。若客户端未检测到变动，执行 `orca-ide plugin dev reload ~/.local/share/warden-orca`。回退时选回原主题，再执行 `orca-ide plugin dev unload ~/.local/share/warden-orca`。
 
-- [公共控件样式](../theme/controls/) 由 GTK 3、GTK 4 和 Qt Widgets 分别加载。GTK 在 Matugen 模板末尾追加搜索框、对话框按钮和弹出菜单样式，保留个人 `gtk.css`。入口需导入同目录的 `noctalia.css`。Qt 通过 qt5ct 和 qt6ct 的 `Interface/stylesheets` 使用动态调色板，覆盖菜单、对话框按钮及带清除按钮的对话框输入框。KDE 文件窗口继续用 WardenFiles。应用自绘控件可能不读取这些规则。
+- [公共控件样式](../theme/controls/) 由 GTK 3、GTK 4 和 Qt Widgets 分别加载。GTK 在 Matugen 模板末尾追加样式，个人 `gtk.css` 保留对同目录 `noctalia.css` 的导入。Qt Quick、libadwaita 和自绘控件需单独核对。KDE 文件窗口继续用 WardenFiles。
+  - [Qt 模块](../theme/qt.nix) 为 Qt 5 和 Qt 6 分别构建 [Warden 样式插件](../theme/controls/warden.cpp)。qt5ct 与 qt6ct 选择 Warden 并提供动态调色板。原生模式不设置全局 `QT_STYLE_OVERRIDE`，清空 `Interface/stylesheets`。Warden 以 Breeze 为基础，定制普通按钮、输入框、下拉框、步进器、标签页、表头、分组框、停靠标题、列表焦点和进度条着色。菜单、工具栏、勾选标记、滑块、滚动条和复杂布局沿用基类。缺少 Breeze 或 Qt 5 进程没有程序名时，插件改用 Fusion 作为基类。
+  - 搜索框、普通输入框和对话框操作按钮的目标高度分别为 40、36 和 38 逻辑像素，字体或应用布局可增大实际高度。Qt 对话框内带边框和清除按钮的输入框使用搜索框样式，表格行内编辑器保留原生布局。GTK 保留组合按钮、错误、警告和危险操作样式。
+  - 明暗模式下分别用 Tab 检查焦点轮廓、按压圆角和禁用菜单项，确认复选框切换时标签不偏移。检查 GTK 开关和进度条、横纵滑块与滚动条两端，以及 Qt 拆分菜单、下拉箭头与步进按钮。GTK 覆盖式滚动条沿用原生收起行为。
+  - GTK 4 跟随增强对比和减少动效偏好。Qt 6.10 起读取增强对比偏好，Qt 6.12 起读取减少动效偏好。Qt 5/6 也可按进程设置 `WARDEN_HIGH_CONTRAST=1` 或 `WARDEN_REDUCED_MOTION=1`。减少动效时关闭 Warden 按钮过渡，原生忙碌指示器保留进度反馈。
+  - 切换后检查 `systemctl --user show-environment` 中的 Qt 路径和 qtct 平台主题。已启动的桌面进程可能仍向子程序传递旧的 Fusion 覆盖值。重新登录后检查 qt5ct 和 qt6ct 的风格选择以及菜单、输入框和弹窗。
+  - 单进程对照可指定 `QT_STYLE_OVERRIDE=Breeze`。完整回退时将 [qt.nix](../theme/qt.nix) 中的 `native` 设为 `false`，切换 Home Manager 后重新登录，恢复 Fusion 和 [公共 QSS](../theme/controls/qt.qss)。
 - **GTK 3** 由 DMS 配合 Matugen 切换主题。浅色使用 `adw-gtk3`，深色使用 `adw-gtk3-dark`。执行 `hms` 后对照 `dms ipc call theme getMode` 与 `gsettings get org.gnome.desktop.interface gtk-theme`，避免浅色对话框沿用深色主题的白字。
 - [Codex Desktop](../codex/theme.nix) 通过 Matugen 生成两套原生主题。[同步脚本](../codex/sync-theme.py) 仅更新已有普通文件 `~/.codex/config.toml` 的 `desktop.appearanceLightChromeTheme` 和 `desktop.appearanceDarkChromeTheme`，将旧版默认界面字体 Inter 迁移到 Maple Mono NF，保留其他自选字体和明暗偏好。首次使用先运行一次客户端，让它创建 `[desktop]`。选择系统外观后，深浅模式使用各自色板。本地客户端通过[窗口色板监听](../codex/warden-menus/palette.js)刷新已打开的自定义主题。升级客户端本身后需完全退出再打开。
 - [编辑器主题](./dms-color-scheme.nix) 使用 DMS 的语法和终端色。VS Code 和 Antigravity 编辑器需先安装并选用 `NoctaliaTheme`。同步只更新已有扩展目录，保留图标主题。Antigravity 主应用另用自身的深浅主题种子。
 - 验证时分别检查 Matugen 生成文件、应用实际选中的主题和运行中界面。单独验证时使用临时 HOME 和只含测试模板的配置，避免执行其他应用的钩子。
+
+### 公共控件回归测试
+
+[测试脚本](../../../scripts/test-toolkit.py) 需要 Python 3.11+、PyGObject、GTK 3/4 类型库、adw-gtk3、支持 XCB 的 Pillow、PyQt5/6、qt5ct/qt6ct 插件、Xvfb 和 Matugen。默认测试 Warden，使用当前会话的插件路径和 `~/.config/matugen/config.toml`。可用 `--controls` 指定另一版样式目录。构建后可在子 Shell 中对照三种样式，避免更改当前会话。
+
+```bash
+(
+  out=$(mktemp -d)
+  echo "$out"
+  export QT_PLUGIN_PATH="$(printf '%s:' "$PWD"/result/home-path/lib/qt-*/plugins)${QT_PLUGIN_PATH:-}"
+  config=result/home-files/.config/matugen/config.toml
+  python3 scripts/test-toolkit.py --config "$config" "$out/normal"
+  GDK_SCALE=2 QT_SCALE_FACTOR=1.5 python3 scripts/test-toolkit.py --config "$config" --width 380 "$out/scaled"
+  WARDEN_HIGH_CONTRAST=1 WARDEN_REDUCED_MOTION=1 WARDEN_TEST_LARGE=1 \
+    python3 scripts/test-toolkit.py --config "$config" "$out/contrast"
+  for style in Breeze Fusion; do
+    python3 scripts/test-toolkit.py --config "$config" --qt-only --style "$style" "$out/$style"
+  done
+)
+```
+
+完整测试在临时 HOME 中运行，向输出目录写入八张明暗模式主窗口截图和四张 Qt 复杂控件截图。GTK 测试包含日历和折叠面板。Qt 测试检查实际加载的样式链、双向布局下的点击区域、运行中调色板更新、表格编辑、弹出菜单、日历、时间输入、分组框、停靠面板和忙碌进度动画。GTK 使用 Xvfb，Qt 使用 offscreen。Wayland 窗口定位和应用自绘需另行验证。
 
 ## DMS 剪贴板
 

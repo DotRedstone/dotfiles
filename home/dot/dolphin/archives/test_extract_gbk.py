@@ -2,7 +2,9 @@
 
 import errno
 import os
+import shutil
 import stat
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -158,6 +160,25 @@ class ExtractionTest(unittest.TestCase):
         ):
             with self.assertRaises(gbk.Refused):
                 gbk.extract(Path(arg))
+
+    @unittest.skipUnless(shutil.which("zip"), "需要 Info-ZIP")
+    def test_encrypted_after_plain(self):
+        self.make("明文.txt")
+        second = self.base / "second.txt"
+        second.write_bytes(b"second")
+        subprocess.run(
+            ["zip", "-q", "-P", "fixture", self.source, second.name],
+            cwd=self.base,
+            check=True,
+        )
+        before = self.source.read_bytes()
+        with zipfile.ZipFile(self.source) as archive:
+            self.assertEqual([i.flag_bits & 1 for i in archive.infolist()], [0, 1])
+        with patch.object(gbk.subprocess, "run") as notify, patch("sys.stderr"):
+            self.assertEqual(gbk.main("notify", self.source), 1)
+        self.assertIn("取消", notify.call_args.args[0][-1])
+        self.assertEqual(self.source.read_bytes(), before)
+        self.assertEqual(set(self.base.iterdir()), {self.source, second})
 
     def test_bad_crc_after_first_file(self):
         self.make("ok", "bad")

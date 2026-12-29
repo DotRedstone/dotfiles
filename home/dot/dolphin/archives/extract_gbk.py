@@ -70,7 +70,10 @@ def validate(archive, parent):
             zipfile.ZIP_STORED,
             zipfile.ZIP_DEFLATED,
         ):
-            raise Refused("加密或特殊压缩方式请使用 Ark。")
+            raise Refused(
+                "加密或特殊压缩方式请用 Ark 解压到空目录。"
+                "取消或出错后可能留下部分文件。"
+            )
         total += item.file_size
 
     if total + 16 * 1024**2 > shutil.disk_usage(parent).free:

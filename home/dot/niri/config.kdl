@@ -81,7 +81,7 @@ animations {
         spring damping-ratio=1.0 stiffness=850 epsilon=0.0001
     }
     overview-open-close {
-        spring damping-ratio=0.82 stiffness=470 epsilon=0.0001
+        spring damping-ratio=0.87 stiffness=545 epsilon=0.0001
     }
     // 限制大窗口的位移。坐标换算保留窗口装饰与阴影，纹理之外不得延展边缘像素。
     window-open {

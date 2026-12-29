@@ -1,0 +1,88 @@
+--- a/sshConnections.qml
++++ b/sshConnections.qml
+@@ -53,15 +53,11 @@
+         const item_list = [];
+         let index = 0;
+         for (let item of server_list) {
+-          let action_string = item['server'];
+-          if (item['options'] && item['options'].length > 0) {
+-              action_string = action_string + ":" + item['options']
+-          }
+           item_list.push({
+               name: item['server'],
+               icon: "material:terminal",
+               comment: "SSH to " + item['server'],
+-              action: "ssh:" + action_string,
++              action: "saved:" + index,
+               categories: ["SSH Connections"],
+               _preScored: 1000 - index
+           });
+@@ -108,13 +104,14 @@
+     function executeItem(item) {
+         if (!item?.action)
+             return;
+-        const action_items = item.action.split(':');
+-        if (action_items.length < 2)
++        // 预设参数仅从本地列表取，输入框和历史只提供目标。
++        const saved = /^saved:(\d+)$/.exec(item.action);
++        const entry = saved ? server_list[Number(saved[1])] : null;
++        const server = entry ? entry.server : item.action.startsWith("ssh:") ? item.action.slice(4).trim() : "";
++        const args = destination(server);
++        if (!args) {
++            ToastService.showError("请输入主机、用户@主机或主机:端口");
+             return;
+-        const server = action_items[1];
+-        let options = "";
+-        if (action_items.length > 2) {
+-            options = action_items.slice(2).join(':');
+         }
+ 
+         // Save to history
+@@ -123,7 +120,7 @@
+         if (! server_list.some(item => item.server.toLowerCase() == s)) {
+             const index = history.indexOf(server)
+             if (index > -1) {
+-                history.splice(server, 1);
++                history.splice(index, 1);
+             }
+ 
+             history.unshift(server);
+@@ -139,14 +136,30 @@
+             itemsChanged();
+         }
+ 
+-        // Build command array
+-        const termcmd = (" " + terminal + " ").includes(" -e ") ? terminal : terminal + " -e";
+-        const command = termcmd.split(' ').concat(
+-          "sh", "-c",
+-          ssh_command + " " + (options.length > 0 ? options + " " : "") + server
+-        );
+-
+-        console.info(plugin_name + ": Running '" + command.join(' ') + "'");
++        const command = terminal.trim().split(/\s+/);
++        if (!command.includes("-e"))
++            command.push("-e");
++        if (ssh_command === "ssh" && !entry?.options) {
++            command.push("ssh", ...args);
++        } else {
++            // 用户保存的命令可带引号，目标始终作为独立参数传入。
++            command.push("sh", "-c", "exec " + ssh_command + " " + (entry?.options || "") + ' "$@"', "ssh", ...args);
++        }
+         Quickshell.execDetached(command);
+     }
++
++    function destination(server) {
++        const match = /^(?:([a-zA-Z0-9_.+][a-zA-Z0-9_.+-]*)@)?(?:\[([a-fA-F0-9:.]+(?:%[\w.-]+)?)\]|([\w.][\w.-]*))(?::([0-9]{1,5}))?$/.exec(server);
++        if (!match) {
++            // 未加方括号的 IPv6 最后一段是地址的一部分。
++            if (/^(?:[\w.+][\w.+-]*@)?[a-fA-F0-9.]*:[a-fA-F0-9.]*:[a-fA-F0-9:.]*(?:%[\w.-]+)?$/.test(server))
++                return ["--", server];
++            return null;
++        }
++        const host = (match[1] ? match[1] + "@" : "") + (match[2] || match[3]);
++        if (!match[4])
++            return ["--", host];
++        const port = Number(match[4]);
++        return port >= 1 && port <= 65535 ? ["-p", String(port), "--", host] : null;
++    }
+ }

@@ -11,9 +11,15 @@ let
   cursorTheme = "Bibata-Modern-Classic";
   cursorSize = 48;
   cursorPath = "${pkgs.bibata-cursors}/share/icons";
+  # 预览器和模拟身份只用于离屏验证，不随登录主题部署。
+  themeSource = builtins.path {
+    path = ./warden-live;
+    name = "warden-live";
+    filter = path: _: baseNameOf path != "preview";
+  };
   wardenLive = pkgs.runCommand "warden-live-sddm" { } ''
     mkdir -p "$out/share/sddm/themes"
-    cp -r ${./warden-live} "$out/share/sddm/themes/warden-live"
+    cp -r ${themeSource} "$out/share/sddm/themes/warden-live"
   '';
 in {
   imports = [ inputs.silent-sddm.nixosModules.default ];

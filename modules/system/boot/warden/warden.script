@@ -94,9 +94,10 @@ fun refresh() {
     pixels = Math.Int(bar_width*global.shown+0.5);
     if (pixels > global.last_width) {
         progress.SetImage(fill.Scale(pixels, 6));
-        progress.SetOpacity(1);
         global.last_width = pixels;
     }
+    # 取整后的宽度可能连续多帧不变，淡入仍需跟随轨道。
+    if (global.last_width > 0) progress.SetOpacity(f);
 }
 Plymouth.SetRefreshFunction(refresh);
 

@@ -53,7 +53,7 @@ Rectangle {
     }
     Timer { interval: 1000; running: true; repeat: true; onTriggered: root.now = new Date() }
     Component.onCompleted: resetInput()
-    Landscape { anchors.fill: parent; phase: root.phase }
+    Landscape { anchors.fill: parent; phase: root.phase; centeredClock: root.tall }
 
     // 登录卡片按屏幕高度缩放，文字直接绘制曲线，小图标按最终尺寸栅格化。
     component Glyph: IconImage {
@@ -77,6 +77,7 @@ Rectangle {
         property color surface: root.field
         property color foreground: root.ink
         property string hint: text
+        property real maximumLabelWidth: Infinity
         Accessible.name: hint
         implicitHeight: 62
         implicitWidth: Math.max(62, body.implicitWidth + 40)
@@ -102,6 +103,7 @@ Rectangle {
                 }
                 LabelText {
                     text: action.text
+                    width: Math.min(implicitWidth, action.maximumLabelWidth)
                     visible: text.length > 0
                     color: action.down ? root.accentInk : action.foreground
                     font.pixelSize: 21
@@ -310,8 +312,9 @@ Rectangle {
                 }
             }
             LabelText {
-                y: 448; height: 38
+                y: 448; width: 396; height: 38
                 anchors.horizontalCenter: parent.horizontalCenter
+                horizontalAlignment: Text.AlignHCenter
                 color: root.muted
                 font.pixelSize: 20
                 text: session.count === 0 || session.currentIndex < 0 ? "没有可用会话" : root.pending ? "正在登录…"
@@ -343,6 +346,8 @@ Rectangle {
             }
             Action {
                 glyph: "keyboard"; surface: root.panel
+                // 最窄画布为 820，需同时容纳最长会话名和右侧三个按钮。
+                maximumLabelWidth: root.tall ? 112 : 280
                 visible: keyboard && keyboard.layouts && keyboard.layouts.length > 0
                 text: visible && keyboard.currentLayout >= 0 && keyboard.currentLayout < keyboard.layouts.length
                       ? keyboard.layouts[keyboard.currentLayout].shortName.toUpperCase() : ""

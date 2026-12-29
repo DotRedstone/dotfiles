@@ -4,6 +4,7 @@ import QtQuick.Controls.impl
 Item {
     id: lake
     required property string phase
+    property bool centeredClock: false
     clip: true
     Image {
         id: scene
@@ -20,6 +21,8 @@ Item {
             source: "assets/clouds.svg"
             color: lake.phase === "Sunset" ? "#ffe6e6" : "#fffcf5"
             visible: lake.phase !== "Night"
+            // 窄屏时亮云和流星会经过居中的白色时钟。
+            opacity: lake.centeredClock && lake.phase === "Sunset" ? 0.20 : 1
             width: scene.height * 0.420; height: scene.height * 0.280
             x: scene.width / 2 - scene.height * 0.225
             y: scene.height * 0.075
@@ -55,7 +58,7 @@ Item {
             property real flight: 0
             x: parent.width / 2 - parent.height * (0.018 + flight * 0.16)
             y: parent.height * (0.13 + flight * 0.11)
-            opacity: Math.sin(flight * Math.PI)
+            opacity: Math.sin(flight * Math.PI) * (lake.centeredClock ? 0.38 : 1)
             visible: lake.phase === "Night"
             SequentialAnimation on flight {
                 running: meteor.visible

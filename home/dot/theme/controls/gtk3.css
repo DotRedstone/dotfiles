@@ -1,19 +1,56 @@
+.dialog-vbox > entry:not(.search):not(.error):not(.warning):focus,
+.dialog-vbox > box.vertical:first-child > entry:not(.search):not(.error):not(.warning):focus {
+  border-color: @accent_bg_color;
+  box-shadow: inset 0 0 0 1px @accent_bg_color;
+}
 entry.search:not(.error):not(.warning):focus {
   background: @warden_selection;
   color: @warden_on_selection;
+  box-shadow: inset 0 0 0 2px @warden_on_selection;
 }
-menu {
+.dialog-action-area button.text-button:not(.destructive-action):focus {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+  -gtk-outline-radius: 19px;
+}
+.dialog-action-area button.text-button:not(.destructive-action):focus:active {
+  -gtk-outline-radius: 12px;
+}
+menu, popover.menu {
   padding: 6px;
+  border: 1px solid @warden_divider;
+  border-radius: 18px;
   background: @popover_bg_color;
   color: @popover_fg_color;
 }
-menu menuitem {
+menu menuitem, popover.menu modelbutton {
   border-radius: 12px;
   min-height: 30px;
   padding: 3px 12px;
 }
-menu menuitem:hover, popover modelbutton:hover {
+menu separator, popover.menu separator {
+  min-height: 1px;
+  margin: 5px 12px;
+  background: @warden_divider;
+}
+menu menuitem:not(:disabled):hover,
+popover modelbutton:not(:disabled):hover,
+popover modelbutton:not(:disabled):focus {
   background: @warden_selection;
   color: @warden_on_selection;
 }
+menu menuitem:disabled:hover, popover modelbutton:disabled:hover { background: transparent; }
 menu menuitem:disabled { color: alpha(@popover_fg_color, 0.58); }
+
+box:not(.linked) > entry:not(.search):not(.error):not(.warning):focus,
+spinbutton:not(.error):not(.warning):focus,
+combobox > box > button.combo:focus {
+  border-color: @accent_bg_color;
+  box-shadow: inset 0 0 0 1px @accent_bg_color;
+}
+
+calendar:focus, expander > title:focus, notebook > header > tabs > tab:focus,
+treeview.view:focus, list > row:focus {
+  outline: 2px solid @accent_bg_color;
+  outline-offset: -2px;
+}

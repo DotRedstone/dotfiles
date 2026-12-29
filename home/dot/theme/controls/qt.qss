@@ -3,14 +3,15 @@ QMenu {
     background: palette(window);
     color: palette(window-text);
     border: 1px solid palette(midlight);
-    padding: 6px 10px;
+    border-radius: 18px;
+    padding: 6px;
 }
 QMenu::icon { padding-left: 7px; }
 QMenu::item {
     padding: 8px 20px 8px 12px;
     border-radius: 12px;
 }
-QMenu::item:selected {
+QMenu::item:selected:enabled {
     color: palette(highlighted-text);
     background: palette(highlight);
 }
@@ -20,6 +21,23 @@ QMenu::separator {
     background: palette(midlight);
     margin: 5px 12px;
 }
+QPushButton {
+    border: 1px solid transparent;
+    border-radius: 12px;
+    padding: 6px 12px;
+    background: palette(button);
+    color: palette(button-text);
+}
+QPushButton:flat { background: transparent; }
+QPushButton:hover:enabled { border-color: palette(light); }
+QPushButton:checked:enabled, QPushButton:default:enabled, QPushButton:pressed:enabled {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+QPushButton:pressed:enabled { border-radius: 8px; }
+QPushButton:focus:enabled { border-color: palette(link); }
+QPushButton:disabled { color: palette(light); }
+
 QDialogButtonBox QPushButton {
     padding: 0 16px;
     min-height: 36px;
@@ -34,7 +52,8 @@ QDialogButtonBox QPushButton:hover:enabled {
     background: palette(highlight);
     color: palette(highlighted-text);
 }
-QDialogButtonBox QPushButton:focus { border-color: palette(window-text); }
+QDialogButtonBox QPushButton:hover:enabled { border-color: palette(light); }
+QDialogButtonBox QPushButton:focus:enabled { border-color: palette(window-text); }
 QDialogButtonBox QPushButton:pressed:enabled {
     border-radius: 12px;
     background: palette(midlight);
@@ -45,15 +64,255 @@ QDialogButtonBox QPushButton:disabled {
     background: palette(window);
     border-color: palette(midlight);
 }
+/* 普通输入框不强制最小高度，避免撑开表格行内编辑器。 */
+QLineEdit[frame="true"] {
+    border: 1px solid palette(light);
+    border-radius: 10px;
+    padding: 4px 8px;
+    background: palette(base);
+    color: palette(text);
+}
+QLineEdit[frame="true"]:focus { border-color: palette(link); }
+QLineEdit[frame="true"]:disabled { color: palette(light); border-color: palette(midlight); }
+QAbstractItemView QLineEdit[frame="true"] {
+    padding: 0 2px;
+    border-radius: 0;
+}
+QDialog > QLineEdit[frame="true"][clearButtonEnabled="false"] {
+    border: 2px solid palette(light);
+    border-radius: 12px;
+    padding: 0 12px;
+    min-height: 32px;
+    background: palette(base);
+    color: palette(text);
+}
+QDialog > QLineEdit[frame="true"][clearButtonEnabled="false"]:focus:enabled {
+    border-color: palette(link);
+}
 QDialog QLineEdit[clearButtonEnabled="true"][frame="true"] {
     border: 2px solid transparent;
-    border-radius: 16px;
+    border-radius: 20px;
     padding: 0 16px;
     min-height: 36px;
     background: palette(button);
     color: palette(text);
 }
-QDialog QLineEdit[clearButtonEnabled="true"][frame="true"]:focus {
+QDialog QLineEdit[clearButtonEnabled="true"][frame="true"]:focus:enabled {
+    border-color: palette(highlighted-text);
     background: palette(highlight);
     color: palette(highlighted-text);
+}
+QDialog > QLineEdit[frame="true"]:disabled,
+QDialog QLineEdit[clearButtonEnabled="true"][frame="true"]:disabled {
+    border-color: palette(midlight);
+    background: palette(window);
+    color: palette(light);
+}
+
+QCheckBox, QRadioButton { spacing: 8px; }
+QCheckBox::indicator, QRadioButton::indicator {
+    width: 18px;
+    height: 18px;
+}
+/* 选中和半选保留 Fusion 字形。未选时为两侧描边扣除 4px，避免切换时标签偏移。 */
+QCheckBox::indicator:unchecked, QRadioButton::indicator:unchecked {
+    width: 14px;
+    height: 14px;
+    border: 2px solid palette(light);
+    background: palette(base);
+}
+QCheckBox::indicator:unchecked { border-radius: 5px; }
+QRadioButton::indicator:unchecked { border-radius: 9px; }
+QCheckBox::indicator:unchecked:hover:enabled, QRadioButton::indicator:unchecked:hover:enabled {
+    border-color: palette(link);
+}
+QCheckBox::indicator:unchecked:disabled, QRadioButton::indicator:unchecked:disabled {
+    border-color: palette(midlight);
+}
+QCheckBox:disabled, QRadioButton:disabled { color: palette(light); }
+
+/* Qt 5 和 Qt 6 分别以数值和枚举名匹配刻度属性，带刻度的滑块保留原生绘制。 */
+QSlider[tickPosition="0"], QSlider[tickPosition="NoTicks"] {
+    border: 1px solid transparent;
+    border-radius: 8px;
+}
+QSlider[tickPosition="0"]:focus, QSlider[tickPosition="NoTicks"]:focus {
+    border-color: palette(link);
+}
+QSlider[tickPosition="0"]::groove, QSlider[tickPosition="NoTicks"]::groove {
+    border: none;
+    background: palette(midlight);
+    border-radius: 2px;
+}
+QSlider[tickPosition="0"]::groove:horizontal, QSlider[tickPosition="NoTicks"]::groove:horizontal {
+    height: 4px;
+}
+QSlider[tickPosition="0"]::groove:vertical, QSlider[tickPosition="NoTicks"]::groove:vertical {
+    width: 4px;
+}
+QSlider[tickPosition="0"]::handle, QSlider[tickPosition="NoTicks"]::handle {
+    border: none;
+    border-radius: 7px;
+    background: palette(link);
+}
+QSlider[tickPosition="0"]::handle:horizontal, QSlider[tickPosition="NoTicks"]::handle:horizontal {
+    width: 14px;
+    margin: -5px 0;
+}
+QSlider[tickPosition="0"]::handle:vertical, QSlider[tickPosition="NoTicks"]::handle:vertical {
+    height: 14px;
+    margin: 0 -5px;
+}
+QSlider[tickPosition="0"]::handle:hover, QSlider[tickPosition="NoTicks"]::handle:hover,
+QSlider[tickPosition="0"]::handle:pressed, QSlider[tickPosition="NoTicks"]::handle:pressed {
+    background: palette(window-text);
+}
+QSlider[tickPosition="0"]::handle:disabled, QSlider[tickPosition="NoTicks"]::handle:disabled {
+    background: palette(light);
+}
+
+/* 轨道两端为原生箭头保留独立区域，避免滚到末端时滑块覆盖箭头。 */
+QScrollBar { border: none; background: palette(window); }
+QScrollBar:horizontal { margin: 0 14px; }
+QScrollBar:vertical { margin: 14px 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+QScrollBar::add-line, QScrollBar::sub-line { subcontrol-origin: margin; }
+QScrollBar::sub-line:horizontal { width: 14px; subcontrol-position: left; }
+QScrollBar::add-line:horizontal { width: 14px; subcontrol-position: right; }
+QScrollBar::sub-line:vertical { height: 14px; subcontrol-position: top; }
+QScrollBar::add-line:vertical { height: 14px; subcontrol-position: bottom; }
+QScrollBar::handle:horizontal {
+    min-width: 24px;
+    margin: 3px 1px;
+    border-radius: 4px;
+    background: palette(light);
+}
+QScrollBar::handle:vertical {
+    min-height: 24px;
+    margin: 1px 3px;
+    border-radius: 4px;
+    background: palette(light);
+}
+QScrollBar::handle:hover:enabled, QScrollBar::handle:pressed:enabled {
+    background: palette(link);
+}
+QScrollBar::handle:disabled { background: palette(midlight); }
+
+/* 工具栏保留拆分菜单和箭头的原生命中区域。 */
+QToolBar {
+    background: palette(window);
+    border: none;
+    spacing: 4px;
+}
+QToolBar QToolButton[popupMode="0"], QToolBar QToolButton[popupMode="DelayedPopup"] {
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 5px;
+    background: transparent;
+}
+QToolBar QToolButton[popupMode="0"]:hover:enabled,
+QToolBar QToolButton[popupMode="DelayedPopup"]:hover:enabled, QMenuBar::item:selected:enabled {
+    background: palette(button);
+    color: palette(button-text);
+}
+QToolBar QToolButton[popupMode="0"]:checked:enabled,
+QToolBar QToolButton[popupMode="0"]:pressed:enabled,
+QToolBar QToolButton[popupMode="DelayedPopup"]:checked:enabled,
+QToolBar QToolButton[popupMode="DelayedPopup"]:pressed:enabled, QMenuBar::item:pressed:enabled {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+QToolBar QToolButton[popupMode="0"]:focus,
+QToolBar QToolButton[popupMode="DelayedPopup"]:focus { border-color: palette(link); }
+QToolBar QToolButton:disabled, QMenuBar::item:disabled { color: palette(light); }
+QMenuBar::item { padding: 5px 9px; border-radius: 8px; }
+
+/* 自定义边框会接管整个复合控件，保留 Fusion 的下拉、步进和日历按钮。 */
+QComboBox[frame="true"], QAbstractSpinBox[frame="true"] {
+    padding: 3px 6px;
+    min-height: 26px;
+    selection-background-color: palette(highlight);
+    selection-color: palette(highlighted-text);
+}
+QComboBox[frame="true"]:disabled, QAbstractSpinBox[frame="true"]:disabled {
+    color: palette(light);
+}
+QPlainTextEdit[frameShape="6"], QTextEdit[frameShape="6"],
+QPlainTextEdit[frameShape="StyledPanel"], QTextEdit[frameShape="StyledPanel"] {
+    border: 1px solid palette(midlight);
+    border-radius: 10px;
+    padding: 3px;
+    selection-color: palette(highlighted-text);
+    selection-background-color: palette(highlight);
+}
+QPlainTextEdit[frameShape="6"]:focus, QTextEdit[frameShape="6"]:focus,
+QPlainTextEdit[frameShape="StyledPanel"]:focus, QTextEdit[frameShape="StyledPanel"]:focus {
+    border-color: palette(link);
+}
+
+QTabBar::tab:top, QTabBar::tab:bottom {
+    padding: 7px 14px;
+    margin: 2px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: palette(window-text);
+}
+QTabBar::tab:hover:!selected:enabled { background: palette(button); }
+QTabBar::tab:selected:enabled {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+QTabBar::tab:selected:focus { border-color: palette(link); }
+QTabBar::tab:disabled { color: palette(light); }
+
+/* 不改变行高、树枝宽度和表格编辑器的定位。 */
+QListView, QTreeView, QTableView {
+    selection-background-color: palette(highlight);
+    selection-color: palette(highlighted-text);
+    alternate-background-color: palette(window);
+}
+QListView::item:hover:!selected:enabled, QTreeView::item:hover:!selected:enabled,
+QTableView::item:hover:!selected:enabled {
+    background: palette(button);
+    color: palette(button-text);
+}
+QListView::item:selected:enabled, QTreeView::item:selected:enabled,
+QTableView::item:selected:enabled {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+QTableView { gridline-color: palette(midlight); }
+QHeaderView::section {
+    background: palette(button);
+    color: palette(button-text);
+    border: 1px solid palette(window);
+    padding: 4px 6px;
+}
+QHeaderView::section:pressed {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+QSplitter::handle { background: palette(window); }
+QSplitter::handle:hover, QSplitter::handle:pressed { background: palette(link); }
+
+QProgressBar:horizontal {
+    background: palette(button);
+    color: palette(text);
+    border: 1px solid palette(midlight);
+    border-radius: 9px;
+    text-align: center;
+}
+QProgressBar::chunk:horizontal {
+    background: palette(highlight);
+    border-radius: 8px;
+}
+QProgressBar:horizontal:disabled { color: palette(light); }
+QProgressBar::chunk:horizontal:disabled { background: palette(midlight); }
+QToolTip {
+    background: palette(window-text);
+    color: palette(window);
+    padding: 5px 9px;
+    border: 1px solid palette(midlight);
+    border-radius: 8px;
 }

@@ -3,11 +3,13 @@
 @define-color warden_group {{colors.surface_container_high.default.hex}};
 @define-color warden_selection {{colors.primary_container.default.hex}};
 @define-color warden_on_selection {{colors.on_primary_container.default.hex}};
+@define-color warden_outline {{colors.outline.default.hex}};
+@define-color warden_divider {{colors.outline_variant.default.hex}};
 
 entry.search:not(.error):not(.warning), searchentry:not(.error):not(.warning) {
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 16px;
-  border-radius: 24px;
+  border-radius: 20px;
   background: @warden_group;
   color: @window_fg_color;
   border: none;
@@ -16,11 +18,55 @@ entry.search:not(.error):not(.warning), searchentry:not(.error):not(.warning) {
 entry.search image:first-child, searchentry image:first-child { margin-right: 9px; }
 entry.search image:last-child, searchentry image:last-child { margin-left: 9px; }
 
+/* 表单控件只调整外框，保留下拉箭头、步进按钮和内联编辑器。 */
+box:not(.linked) > entry:not(.search):not(.error):not(.warning),
+spinbutton.horizontal:not(.error):not(.warning),
+combobox:not(.has-entry) > box > button.combo, dropdown > button {
+  border: 1px solid @warden_outline;
+  border-radius: 10px;
+  background: @view_bg_color;
+  color: @view_fg_color;
+  box-shadow: none;
+  min-height: 32px;
+  padding: 0 8px;
+}
+box:not(.linked) > entry:not(.search):not(.error):not(.warning):disabled,
+spinbutton:not(.error):not(.warning):disabled,
+combobox:disabled > box > button.combo, dropdown:disabled > button {
+  color: @warden_outline;
+  border-color: @warden_divider;
+}
+spinbutton.horizontal:not(.error):not(.warning) { padding: 0; }
+spinbutton.horizontal > button:not(:disabled):hover {
+  background: @warden_selection;
+  color: @warden_on_selection;
+}
+textview > text selection, entry selection, entry > text selection {
+  background-color: @warden_selection;
+  color: @warden_on_selection;
+}
+
+/* 对话框内容区为独立输入框保留更宽的内边距。 */
+.dialog-vbox > entry:not(.search):not(.error):not(.warning),
+.dialog-vbox > box.vertical:first-child > entry:not(.search):not(.error):not(.warning) {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid @warden_outline;
+  background: @view_bg_color;
+  color: @view_fg_color;
+}
+.dialog-vbox > entry:not(.search):not(.error):not(.warning):disabled,
+.dialog-vbox > box.vertical:first-child > entry:not(.search):not(.error):not(.warning):disabled {
+  opacity: 0.6;
+}
+
 .dialog-action-area { margin: 4px 14px 14px; }
 .dialog-action-area button.text-button:not(.destructive-action) {
-  min-height: 36px;
+  min-height: 38px;
+  min-width: 32px;
   padding: 0 16px;
-  border-radius: 22px;
+  border-radius: 19px;
   text-shadow: none;
   border: none;
   background: @warden_group;
@@ -31,15 +77,194 @@ entry.search image:last-child, searchentry image:last-child { margin-left: 9px; 
   background: @accent_bg_color;
   color: @accent_fg_color;
 }
-.dialog-action-area button.text-button:not(.destructive-action):hover {
+.dialog-action-area button.text-button:not(.destructive-action):not(:disabled):hover {
   background: @warden_selection;
   color: @warden_on_selection;
 }
-.dialog-action-area button.text-button:not(.destructive-action):active {
+.dialog-action-area button.text-button:not(.destructive-action):not(:disabled):active {
   border-radius: 12px;
   background: @accent_bg_color;
   color: @accent_fg_color;
 }
 .dialog-action-area button.text-button:not(.destructive-action):disabled {
   opacity: 0.6;
+}
+
+/* 保留工具包绘制的勾、半选横线和单选圆点。 */
+checkbutton > check, checkbutton > radio, radiobutton > radio {
+  min-height: 16px;
+  min-width: 16px;
+  border-radius: 50%;
+}
+checkbutton > check { border-radius: 5px; }
+checkbutton > check:not(:disabled), checkbutton > radio:not(:disabled),
+radiobutton > radio:not(:disabled) {
+  border-color: @warden_outline;
+}
+checkbutton > check:checked:not(:disabled), checkbutton > check:indeterminate:not(:disabled),
+checkbutton > radio:checked:not(:disabled), radiobutton > radio:checked:not(:disabled) {
+  background: @accent_bg_color;
+  border-color: @accent_bg_color;
+  color: @accent_fg_color;
+}
+switch:not(:disabled) {
+  background: @warden_group;
+  border-color: transparent;
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1px @warden_outline;
+}
+switch:not(:disabled) > slider {
+  background: @warden_outline;
+  border-color: transparent;
+  border-radius: 50%;
+}
+switch:checked:not(:disabled) {
+  background: @accent_bg_color;
+  box-shadow: none;
+}
+switch:checked:not(:disabled) > slider { background: @accent_fg_color; }
+switch:not(:disabled):hover > slider { box-shadow: 0 0 0 4px alpha(@window_fg_color, 0.12); }
+
+/* 颜色选择器和色温控件的轨道承载数值含义，不能覆盖其渐变。 */
+scale:not(.color):not(.temperature):not(.warmth):not(:disabled) trough,
+progressbar:not(.osd):not(:disabled) trough {
+  border-radius: 8px;
+  border-color: @warden_divider;
+  background-color: @warden_divider;
+}
+scale:not(.color):not(.temperature):not(.warmth):not(:disabled) highlight,
+progressbar:not(.osd):not(.error):not(.warning):not(.success):not(:disabled) progress {
+  border-radius: 8px;
+  border-color: @accent_bg_color;
+  background-color: @accent_bg_color;
+}
+scale:not(.color):not(:disabled) slider {
+  border-radius: 50%;
+  background: @accent_bg_color;
+  border-color: @window_bg_color;
+}
+scale:not(.color):not(:disabled) slider:hover { box-shadow: 0 0 0 5px alpha(@accent_bg_color, 0.16); }
+scale:not(.color):not(:disabled) slider:active { box-shadow: 0 0 0 6px alpha(@accent_bg_color, 0.24); }
+
+/* 保持原生滚动条的命中区域和覆盖式滚动条的收起行为。 */
+scrollbar:not(.overlay-indicator), scrollbar:not(.overlay-indicator) trough {
+  background: transparent;
+  border-color: transparent;
+}
+scrollbar:not(.overlay-indicator):not(:disabled) slider {
+  border-radius: 12px;
+  background-color: @warden_outline;
+}
+scrollbar:not(.overlay-indicator):not(:disabled) slider:hover,
+scrollbar:not(.overlay-indicator):not(:disabled) slider:active {
+  background-color: @accent_bg_color;
+}
+
+/* 不拆开 linked 按钮组，也不覆盖建议操作、危险操作和扁平按钮的语义。 */
+box:not(.linked):not(.dialog-action-area) > button.text-button:not(.flat):not(.suggested-action):not(.destructive-action) {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: @warden_group;
+  color: @window_fg_color;
+  box-shadow: none;
+  text-shadow: none;
+}
+box:not(.linked):not(.dialog-action-area) > button.text-button:not(.flat):not(.suggested-action):not(.destructive-action):disabled {
+  opacity: 0.55;
+}
+box:not(.linked):not(.dialog-action-area) > button.text-button:not(.flat):not(.suggested-action):not(.destructive-action):hover:not(:disabled) {
+  border-color: @warden_outline;
+}
+box:not(.linked):not(.dialog-action-area) > button.text-button:not(.flat):not(.suggested-action):not(.destructive-action):checked,
+box:not(.linked):not(.dialog-action-area) > button.text-button:not(.flat):not(.suggested-action):not(.destructive-action):active {
+  background: @warden_selection;
+  color: @warden_on_selection;
+}
+.toolbar, toolbar { background-color: @headerbar_bg_color; }
+box.toolbar { border-radius: 12px; }
+box:not(.linked):not(.dialog-action-area) > button.text-button:not(.flat):not(.suggested-action):not(.destructive-action):active {
+  border-radius: 8px;
+}
+.toolbar button.flat, toolbar button.flat, headerbar button.image-button.flat {
+  border-radius: 10px;
+}
+.toolbar button.flat:not(:disabled):hover, toolbar button.flat:not(:disabled):hover,
+headerbar button.image-button.flat:not(:disabled):hover {
+  background: @warden_group;
+  color: @window_fg_color;
+}
+.toolbar button.flat:not(:disabled):checked, toolbar button.flat:not(:disabled):checked {
+  background: @warden_selection;
+  color: @warden_on_selection;
+}
+
+/* 标签页只绘制选中背景，关闭按钮沿用原生布局。 */
+notebook > header {
+  background: @headerbar_bg_color;
+  border-color: @warden_divider;
+}
+notebook > header > tabs > tab {
+  margin: 2px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  box-shadow: none;
+  color: @window_fg_color;
+}
+notebook > header > tabs > tab:hover:not(:disabled) { background: @warden_group; }
+notebook > header > tabs > tab:checked {
+  background: @warden_selection;
+  color: @warden_on_selection;
+}
+notebook > header > tabs > tab:disabled { color: @warden_outline; }
+
+list > row.activatable:hover:not(:selected):not(:disabled),
+treeview.view:hover:not(:selected):not(:disabled) {
+  background-color: @warden_group;
+  color: @window_fg_color;
+}
+list > row:selected:not(:disabled), treeview.view:selected:not(:disabled) {
+  background-color: @warden_selection;
+  color: @warden_on_selection;
+}
+treeview.view > header > button, columnview > header > button {
+  background: @warden_group;
+  color: @window_fg_color;
+  border-color: @warden_divider;
+}
+treeview.view > header > button:hover:not(:disabled), columnview > header > button:hover:not(:disabled) {
+  background: @warden_selection;
+  color: @warden_on_selection;
+}
+paned > separator { background-color: @warden_divider; }
+paned > separator:hover { background-color: @accent_bg_color; }
+tooltip {
+  border-radius: 8px;
+  background: @window_fg_color;
+  color: @window_bg_color;
+}
+tooltip label { color: @window_bg_color; }
+
+/* 保留日期标记、月份导航以及折叠箭头的原生尺寸。 */
+calendar, frame > border {
+  border: 1px solid @warden_divider;
+  border-radius: 12px;
+}
+calendar {
+  background-color: @view_bg_color;
+  color: @view_fg_color;
+}
+calendar:selected {
+  background-color: @warden_selection;
+  color: @warden_on_selection;
+}
+expander > title:hover:not(:disabled) {
+  background-color: @warden_group;
+  border-radius: 8px;
+}
+box:not(.linked) > button.text-button:not(.flat):not(.suggested-action):not(.destructive-action),
+notebook > header > tabs > tab, menu menuitem, popover.menu modelbutton,
+scale:not(.color) slider {
+  transition: background-color 120ms ease-out, border-color 100ms ease-out, box-shadow 120ms ease-out;
 }

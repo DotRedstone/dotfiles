@@ -4,7 +4,7 @@
 # Scope: Home Manager
 # ---
 
-{ config, lib, pkgs, ... }:
+{ config, inputs, lib, pkgs, ... }:
 # let
 #   # 1. Fetch Mellow themes
 #   mellowThemes = pkgs.fetchFromGitHub {
@@ -24,20 +24,24 @@
 # in
 let
   # Matugen 不保证各模板的生成顺序。用一个渲染结果同步所有明暗主题。
+  rounded = mode:
+    lib.genAttrs [ "panel.svg" "selected.svg" "previous.svg" "next.svg" "check.svg" "arrow.svg" "theme.conf" ]
+      (file: builtins.replaceStrings
+        [ ".default.hex}}" "Name=MD3 Expressive" ]
+        [ ".${mode}.hex}}" "Name=fcitx5-dynamic-rounded-${mode}" ]
+        (builtins.readFile "${inputs.fcitx5-theme-md3e}/templates/${file}.tmpl"));
+  classic = source:
+    lib.genAttrs [ "panel.svg" "highlight.svg" "theme.conf" ]
+      (file: builtins.readFile (./templates + "/${source}/${file}.template"));
   themes = {
-    fcitx5-dynamic-rounded-light = "noctalia-dynamic-rounded-light";
-    fcitx5-dynamic-rounded-dark = "noctalia-dynamic-rounded-dark";
-    noctalia-mellow-sync = "noctalia-mellow-sync";
-    noctalia-mellow-dark-sync = "noctalia-mellow-dark-sync";
-    noctalia-inflex-sync = "noctalia-inflex-sync";
-    noctalia-inflex-dark-sync = "noctalia-inflex-dark-sync";
+    fcitx5-dynamic-rounded-light = rounded "light";
+    fcitx5-dynamic-rounded-dark = rounded "dark";
+    noctalia-mellow-sync = classic "noctalia-mellow-sync";
+    noctalia-mellow-dark-sync = classic "noctalia-mellow-dark-sync";
+    noctalia-inflex-sync = classic "noctalia-inflex-sync";
+    noctalia-inflex-dark-sync = classic "noctalia-inflex-dark-sync";
   };
-  template = pkgs.writeText "fcitx5-themes.json.template" (
-    builtins.toJSON (lib.mapAttrs (_: source:
-      lib.genAttrs [ "panel.svg" "highlight.svg" "theme.conf" ]
-        (file: builtins.readFile (./templates + "/${source}/${file}.template"))
-    ) themes)
-  );
+  template = pkgs.writeText "fcitx5-themes.json.template" (builtins.toJSON themes);
   syncPython = pkgs.python3.withPackages (ps: [ ps.python-xlib ]);
   sync = pkgs.writeShellScript "fcitx5-theme-sync" ''
     exec ${syncPython}/bin/python3 -IB ${./sync-theme.py} \

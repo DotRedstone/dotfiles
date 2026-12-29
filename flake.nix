@@ -17,6 +17,10 @@
     impermanence.url = "github:nix-community/impermanence";
 
     # [Desktop]
+    fcitx5-theme-md3e = {
+      url = "github:DotRedstone/fcitx5-theme-md3e/v0.1.0";
+      flake = false;
+    };
     noctalia.url = "github:noctalia-dev/noctalia-shell";
     noctalia-mihomo-control = {
       url = "github:DotRedstone/noctalia-mihomo-control";

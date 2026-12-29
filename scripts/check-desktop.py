@@ -2,6 +2,7 @@
 import configparser
 import json
 import re
+import runpy
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -105,7 +106,18 @@ def check_templates(templates):
                 if not text.strip() or "{{colors." in text or "<* if" in text:
                     sys.exit(f"{mode} / {name}: 未完成渲染")
                 suffix = Path(templates[name]["output_path"]).suffix
-                if suffix == ".json":
+                if name == "warden_fcitx5":
+                    # 复用发布前校验，覆盖由固定版本的独立主题提供的 SVG。
+                    validate = runpy.run_path(str(ROOT / "home/dot/fcitx5/sync-theme.py"))["validate"]
+                    themes = json.loads(text)
+                    names = {f"fcitx5-dynamic-rounded-{slot}" for slot in ("light", "dark")}
+                    names.update(f"noctalia-{kind}{tone}-sync"
+                                 for kind in ("mellow", "inflex") for tone in ("", "-dark"))
+                    validate(themes, names)
+                    for slot in ("light", "dark"):
+                        if "selected.svg" not in themes[f"fcitx5-dynamic-rounded-{slot}"]:
+                            sys.exit(f"{slot}: 缺少 MD3 Expressive 选中项")
+                elif suffix == ".json":
                     json.loads(text)
                 elif suffix == ".toml":
                     tomllib.loads(text)

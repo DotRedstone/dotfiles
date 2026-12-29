@@ -12,7 +12,12 @@ import tempfile
 import time
 from xml.etree import ElementTree
 
-FILES = ("panel.svg", "highlight.svg", "theme.conf")
+CLASSIC = {"InputPanel/Background": "panel.svg", "InputPanel/Highlight": "highlight.svg"}
+MD3E = {
+    "InputPanel/Background": "panel.svg", "InputPanel/Highlight": "selected.svg",
+    "InputPanel/PrevPage": "previous.svg", "InputPanel/NextPage": "next.svg",
+    "Menu/CheckBox": "check.svg", "Menu/SubMenu": "arrow.svg",
+}
 
 
 def validate(themes, names):
@@ -20,12 +25,14 @@ def validate(themes, names):
         raise ValueError("Fcitx5 theme list mismatch")
     for name in names:
         files = themes[name]
-        if set(files) != set(FILES) or any("{{" in text for text in files.values()):
+        rounded = name in ("fcitx5-dynamic-rounded-light", "fcitx5-dynamic-rounded-dark")
+        images = MD3E if rounded and "selected.svg" in files else CLASSIC
+        if set(files) != {*images.values(), "theme.conf"} or any("{{" in text for text in files.values()):
             raise ValueError(f"Incomplete Fcitx5 theme: {name}")
         config = configparser.ConfigParser(interpolation=None)
         config.read_string(files["theme.conf"])
-        for section, image in (("Background", "panel.svg"), ("Highlight", "highlight.svg")):
-            if config[f"InputPanel/{section}"]["Image"] != image:
+        for section, image in images.items():
+            if config[section]["Image"] != image:
                 raise ValueError(f"Unexpected image in {name}")
             svg = ElementTree.fromstring(files[image])
             if svg.tag != "{http://www.w3.org/2000/svg}svg" or not len(svg):
@@ -100,7 +107,7 @@ def publish(busctl, mode, names):
         for name in names:
             folder = base / name
             pending = {}
-            for filename in FILES:
+            for filename in sorted(themes[name], key=lambda path: path == "theme.conf"):
                 target = folder / filename
                 content = themes[name][filename].encode("utf-8")
                 if target.is_symlink() or not target.is_file() or target.read_bytes() != content:

@@ -82,6 +82,23 @@
         "type": "github"
       }
     },
+    "fcitx5-theme-md3e": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798548626,
+        "narHash": "sha256-O4uQHhBaCv9nRLXKqddmJwo4lojIl/uE8ZKOlBEoR8o=",
+        "owner": "DotRedstone",
+        "repo": "fcitx5-theme-md3e",
+        "rev": "61a65b94701ed15929712a8017d78ac882f52ea6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "DotRedstone",
+        "ref": "v0.1.0",
+        "repo": "fcitx5-theme-md3e",
+        "type": "github"
+      }
+    },
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": [
@@ -358,6 +375,7 @@
         "bedrock-on-linux": "bedrock-on-linux",
         "codex-desktop-linux": "codex-desktop-linux",
         "darwin": "darwin",
+        "fcitx5-theme-md3e": "fcitx5-theme-md3e",
         "home-manager": "home-manager",
         "impermanence": "impermanence",
         "niri": "niri",

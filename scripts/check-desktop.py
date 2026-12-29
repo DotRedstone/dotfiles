@@ -117,6 +117,12 @@ def check_templates(templates):
                     for slot in ("light", "dark"):
                         if "selected.svg" not in themes[f"fcitx5-dynamic-rounded-{slot}"]:
                             sys.exit(f"{slot}: 缺少 MD3 Expressive 选中项")
+                elif name in ("neovim", "warden_code"):
+                    palette = dict(re.findall(r'^\s*(\w+)\s*=\s*"(#[0-9a-fA-F]{6})"', text, re.M))
+                    if not palette.get("surface2") or not all(
+                        palette.get(key) == palette["surface2"] for key in ("base", "crust")
+                    ):
+                        sys.exit(f"{mode} / {name}: 编辑区与终端代码底色不一致")
                 elif suffix == ".json":
                     json.loads(text)
                 elif suffix == ".toml":

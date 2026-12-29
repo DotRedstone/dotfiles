@@ -44,7 +44,9 @@ local function semantic_palette(p)
   return {
     light = light, canvas = canvas, text = text, primary = primary,
     muted = p.subtext0 or blend(canvas, text, 0.73),
-    subtle = blend(canvas, text, light and 0.66 or 0.56),
+    subtle = blend(canvas, text, light and 0.75 or 0.56),
+    -- 浅色容器比白纸更暗，减少底色混入量以保留文字对比度。
+    emphasis = light and 0.07 or 0.16,
     ok = tone("#6bdbac", "#006343"),
     error = tone("#ff8396", "#aa173d", p.error),
     warn = tone("#ffca70", "#854b00"),
@@ -79,7 +81,7 @@ local function editor_highlights(c)
     ["@markup.raw"] = { fg = c.teal },
     WarningMsg = { fg = c.warn },
     ErrorMsg = { fg = c.error, bold = true },
-    Search = { fg = c.warn, bg = blend(c.canvas, c.warn, 0.16), bold = true },
+    Search = { fg = c.warn, bg = blend(c.canvas, c.warn, c.emphasis), bold = true },
     CurSearch = { fg = c.canvas, bg = c.warn, bold = true },
     IncSearch = { link = "CurSearch" },
   }

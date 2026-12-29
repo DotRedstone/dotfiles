@@ -1,8 +1,8 @@
--- DMS Generated Colors for Neovim (MD3E Final - Option A)
+-- 编辑区、只读预览和终端代码工具共用 surface2 这一层。
 return {
-  base = "{{colors.surface_container_lowest.default.hex}}",
+  base = "{{colors.surface_container_high.default.hex}}",
   mantle = "{{colors.surface_container_low.default.hex}}",
-  crust = "{{colors.surface_container_lowest.default.hex}}",
+  crust = "{{colors.surface_container_high.default.hex}}",
 
   surface0 = "{{colors.surface_container_low.default.hex}}",
   surface1 = "{{colors.surface_container.default.hex}}",

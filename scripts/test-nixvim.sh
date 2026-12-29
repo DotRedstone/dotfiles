@@ -439,10 +439,21 @@ if key == "gD" then
   local palette = fn.expand("~/.cache/nvim_colors.lua")
   fn.mkdir(fn.fnamemodify(palette, ":h"), "p")
   local old = hl("CodeDiffLineInsert").bg
-  fn.writefile({ 'base = "#fbf8ff"', 'text = "#1e1b25"', 'primary = "#5d4487"' }, palette)
+  fn.writefile({ 'base = "#e0dbe5"', 'text = "#34313a"', 'primary = "#655789"' }, palette)
   api.nvim_exec_autocmds("FocusGained", {})
   assert(vim.o.background == "light" and hl("CodeDiffLineInsert").bg ~= old)
   assert(hl("CodeDiffLineInsert").bg == hl("Md3eLineInsert").bg and hl("CodeDiffCharDelete").bold)
+  check_colors()
+  -- 编辑区与终端代码预览同底，输入框和当前行仍应有独立层次。
+  fn.writefile({ 'base = "#211e26"', 'crust = "#211e26"', 'text = "#eae3ef"', 'primary = "#cec0ec"',
+    'surface0 = "#141218"', 'surface1 = "#1b181f"', 'surface2 = "#211e26"', 'surface3 = "#27242d"' }, palette)
+  api.nvim_exec_autocmds("FocusGained", {})
+  for _, name in ipairs({ "Normal", "NormalNC", "StatusLine", "FloatBorder", "SnacksDashboardNormal", "Md3eLake00" }) do
+    assert(hl(name).bg == 0x211e26, name)
+  end
+  for _, name in ipairs({ "CursorLine", "NormalFloat", "Md3eDiffPanel", "SnacksPickerInput", "Md3eTabVisible" }) do
+    assert(hl(name).bg and hl(name).bg ~= hl("Normal").bg, name)
+  end
   check_colors()
   -- 兼容旧模板，颜色别名完全相同时功能色仍应分离。
   fn.writefile({ 'base = "#000000"', 'text = "#eae3ef"', 'primary = "#cec0ec"',

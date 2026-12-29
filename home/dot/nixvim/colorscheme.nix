@@ -19,6 +19,8 @@
         end
         applied_palette = vim.deepcopy(custom_palette)
         local ink = semantic_palette(custom_palette)
+        -- 输入框和可见标签需要与编辑区分层，不能再复用 surface2。
+        local raised = custom_palette.surface3 or blend(ink.canvas, ink.text, 0.12)
 
         require("catppuccin").setup({
           background = {
@@ -64,8 +66,7 @@
             local bg_lowest = ink.canvas
             local bg_low = p.surface0 or colors.surface0
             local bg_mid = p.surface1 or colors.surface1
-            local bg_high = p.surface2 or colors.surface2
-            local bg_highest = p.surface3 or colors.surface2
+            local bg_high = raised
             local pri = ink.primary
             local pri_c = p.primary_container or blend(bg_lowest, pri, 0.28)
             local on_pri_c = p.on_primary_container or ink.text
@@ -80,9 +81,10 @@
             local highlights = {
               -- 编辑区
               Normal = { fg = colors.text, bg = bg_lowest },
-              CursorLine = { bg = bg_low },
+              NormalNC = { link = "Normal" },
+              CursorLine = { bg = blend(bg_lowest, pri, 0.08) },
               CursorLineNr = { fg = pri, style = { "bold" } },
-              WinSeparator = { fg = bg_low },
+              WinSeparator = { fg = border },
 
               -- 独立圆角浮窗（柔和 outline_variant 边框 + tonal 底色）
               NormalFloat = { fg = colors.text, bg = bg_mid },
@@ -155,7 +157,7 @@
               RenderMarkdownH6Bg = { fg = ter, bg = bg_mid },
               RenderMarkdownCode = { bg = bg_low },
               RenderMarkdownCodeInline = { fg = ink.teal, bg = bg_mid },
-              SnacksIndent = { fg = bg_highest },
+              SnacksIndent = { fg = blend(bg_lowest, border, 0.50) },
               SnacksIndentScope = { fg = border },
 
               -- blink-cmp 补全 / 文档 / 函数签名浮窗
@@ -267,7 +269,7 @@
               highlights["DiagnosticVirtualLines" .. severity] = { link = group }
               highlights["DiagnosticUnderline" .. severity] = { sp = color, undercurl = true }
               highlights["DiagnosticVirtualText" .. severity] = {
-                fg = color, bg = blend(bg_lowest, color, 0.10), italic = true,
+                fg = color, bg = blend(bg_lowest, color, light and ink.emphasis or 0.10), italic = true,
               }
             end
             for severity, color in pairs({ Error = err, Warn = ink.warn, Info = ink.info }) do
@@ -297,7 +299,6 @@
         local p = custom_palette
         local canvas = ink.canvas
         local base = p.surface0 or blend(canvas, ink.text, 0.05)
-        local high = p.surface2 or blend(canvas, ink.text, 0.12)
         local text = ink.text
         local muted = ink.muted
         local function pill(name, bg, fg, bold)
@@ -305,12 +306,12 @@
           vim.api.nvim_set_hl(0, name .. "Cap", { bg = canvas, fg = bg })
         end
         pill("Md3eTabActive", p.primary_container or blend(canvas, ink.primary, 0.28), p.on_primary_container or text, true)
-        pill("Md3eTabVisible", high, text, true)
+        pill("Md3eTabVisible", raised, text, true)
         pill("Md3eTabInactive", base, muted)
-        pill("Md3eInsert", p.secondary_container or high, p.on_secondary_container or text, true)
-        pill("Md3eVisual", p.tertiary_container or high, p.on_tertiary_container or text, true)
-        pill("Md3eError", blend(canvas, ink.error, 0.16), ink.error, true)
-        pill("Md3eWarn", blend(canvas, ink.warn, 0.16), ink.warn, true)
+        pill("Md3eInsert", p.secondary_container or raised, p.on_secondary_container or text, true)
+        pill("Md3eVisual", p.tertiary_container or raised, p.on_tertiary_container or text, true)
+        pill("Md3eError", blend(canvas, ink.error, ink.emphasis), ink.error, true)
+        pill("Md3eWarn", blend(canvas, ink.warn, ink.emphasis), ink.warn, true)
         -- 启动页用上半块绘制两行像素。配色变化时原地更新前景和背景。
         local function tint(color, amount)
           return blend(canvas, color, amount)

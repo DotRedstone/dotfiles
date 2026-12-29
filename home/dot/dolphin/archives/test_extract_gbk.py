@@ -139,11 +139,21 @@ class ExtractionTest(unittest.TestCase):
         self.make("sample.txt")
         alias = self.base / "alias.zip"
         alias.symlink_to(self.source)
-        with self.assertRaises(OSError):
+        with self.assertRaises(gbk.Refused):
             gbk.extract(alias)
+        folder = self.base / "alias"
+        folder.symlink_to(self.base)
+        with self.assertRaises(gbk.Refused):
+            gbk.extract(folder / self.source.name)
+        with patch.object(gbk.Path, "read_bytes", return_value=b"mnt_id: 0"):
+            with self.assertRaises(gbk.Refused):
+                gbk.extract(self.source)
+        self.assertFalse(self.dest.exists())
         for arg in (
             "sftp://example.invalid/foo.zip",
             "relative.zip",
+            Path.home() / "Cloud/test.zip",
+            self.base / ".." / "test.zip",
             self.base / "foo.7z",
         ):
             with self.assertRaises(gbk.Refused):

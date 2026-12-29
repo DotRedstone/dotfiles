@@ -151,15 +151,41 @@ def extract_new(archive, parent, destination):
                 os.rmdir(stage_name, dir_fd=parent)
 
 
+def local_source(stack, source):
+    # file: 也可能指向云盘。逐级检查挂载并固定文件，再通过描述符读取。
+    with open("/proc/self/mountinfo", "rb") as mounts:
+        local = {
+            row.split()[0] for row in mounts
+            if row.split(b" - ", 1)[1].split()[0]
+            in {b"btrfs", b"ext4", b"xfs", b"f2fs", b"tmpfs", b"zfs"}
+        }
+    fd = None
+    for part in source.parts:
+        parent = fd
+        fd = os.open(part, os.O_PATH | os.O_NOFOLLOW, dir_fd=parent)
+        stack.callback(os.close, fd)
+        info = Path(f"/proc/self/fdinfo/{fd}").read_bytes().splitlines()
+        if not any(line.startswith(b"mnt_id:") and line.split()[1] in local for line in info):
+            raise Refused("不支持网络、云盘或未知挂载。请先复制到本地。")
+        if stat.S_ISLNK(os.fstat(fd).st_mode):
+            raise Refused("不支持符号链接。")
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        raise Refused("请选择普通文件。")
+    return parent, fd
+
+
 def extract(source):
     if (
-        not source.is_absolute()
+        source.anchor != "/"
+        or ".." in source.parts
+        or source.is_relative_to(Path.home() / "Cloud")
         or source.suffix.lower() != ".zip"
         or source.stem in (".", "..")
     ):
         raise Refused("请仅选择一个本地 ZIP 文件。")
 
-    with directory(source.parent) as parent:
+    with ExitStack() as stack:
+        parent, fd = local_source(stack, source)
         try:
             os.stat(source.stem, dir_fd=parent, follow_symlinks=False)
         except FileNotFoundError:
@@ -167,10 +193,7 @@ def extract(source):
         else:
             raise FileExistsError
 
-        flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
-        with os.fdopen(os.open(source.name, flags, dir_fd=parent), "rb") as handle:
-            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-                raise Refused("请选择普通文件。")
+        with open(f"/proc/self/fd/{fd}", "rb") as handle:
             with zipfile.ZipFile(handle, metadata_encoding="gbk") as archive:
                 extract_new(archive, parent, source.stem)
 

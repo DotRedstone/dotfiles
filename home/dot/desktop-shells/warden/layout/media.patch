@@ -1,0 +1,11 @@
+--- a/Modules/DBar/Widgets/Media.qml
++++ b/Modules/DBar/Widgets/Media.qml
+@@ -388,7 +388,7 @@
+                             id: mediaText
+                             width: contentRoot.measuredTextWidth
+                             height: parent.height
+-                            visible: !root.lyricActive
++                            visible: !root.lyricActive && (!Theme.warden || contentRoot.measuredTextWidth >= Math.min(contentRoot.naturalTextWidth, font.pixelSize))
+                             text: textContainer.displayText
+                             color: root.contentColor
+                             font.pixelSize: Theme.barTextSize(root.barThickness, root.barConfig?.fontScale, root.barConfig?.maximizeWidgetText)

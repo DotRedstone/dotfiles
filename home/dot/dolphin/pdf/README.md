@@ -1,6 +1,6 @@
 # Dolphin 本地 PDF 操作
 
-在 [Dolphin 入口](../default.nix) 的 `imports` 中加入 `./pdf/actions.nix`。模块通过 Home Manager 安装两个「处理文件」服务菜单，私有启动脚本引用 PyQt6、Qt Base 和 Poppler 工具，无需修改全局 PATH 或快捷键。
+[Dolphin 入口](../default.nix) 已导入 `./pdf/actions.nix`。模块通过 Home Manager 安装两个「处理文件」服务菜单，私有启动脚本引用 PyQt6、Qt Base 和 Poppler 工具，无需修改全局 PATH 或快捷键。
 
 - 选中至少两张 PNG、JPEG 图片，选择「图片生成 PDF」。每张图片按 144 dpi 单独成页，应用方向信息。
 - 选中至少两份 PDF，选择「合并 PDF」。`pdfunite` 直接合并页面，保留已有文本。加密文件不受支持，书签、表单和签名不保证保留。
@@ -23,4 +23,4 @@ mkdir -p work
 HOME="$PWD/work" TMPDIR="$PWD/work" QT_QPA_PLATFORM=offscreen python3 -B test_merge.py -v
 ```
 
-回归使用合成文件和模拟挂载类型。接线后另行构建 Home Manager，在 Dolphin 验证菜单筛选、混选 PNG 和 JPEG、键盘取消、明暗配色及输出路径。移除该导入并重新应用 Home Manager 即可撤下菜单，已生成的 PDF 保留。
+回归使用合成文件和模拟挂载类型。构建 Home Manager，在 Dolphin 验证菜单筛选、混选 PNG 和 JPEG、键盘取消、明暗配色及输出路径。移除该导入并重新应用 Home Manager 即可撤下菜单，已生成的 PDF 保留。

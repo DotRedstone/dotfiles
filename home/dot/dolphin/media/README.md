@@ -1,6 +1,6 @@
 # Dolphin 媒体转换
 
-在 [Dolphin 入口](../default.nix) 的 `imports` 中加入 `./media/media.nix`。
+[Dolphin 入口](../default.nix) 已导入 `./media/media.nix`。
 菜单沿用 Dolphin 的主题和图标，开始和完成信息通过桌面通知显示。
 输出在原目录生成，保留原件，遇到同名目标则停止。转换后文件可能更大。
 
@@ -24,6 +24,6 @@
 在本目录运行 `nix-instantiate --parse media.nix >/dev/null` 和
 `python3 -B test.py`。测试需要 PATH 中有 FFmpeg、ffprobe 和 true，
 在 `work/` 内临时生成图片和一秒纯色视频，用 true 代替通知程序，以模拟挂载 ID
-检查跨挂载拒绝。集成后运行 `home-manager build --flake .#dot@warden`，
+检查跨挂载拒绝。运行 `home-manager build --flake .#dot@warden`，
 应用后在 Dolphin 单选和多选合成文件，检查菜单、通知和同名保护。
 移除导入并重新应用 Home Manager 即可撤销菜单，已有副本保留。

@@ -63,11 +63,34 @@
         return items
       end
 
+      -- CodeDiff 自行对齐两侧窗口，版本信息只放在共享栏，避免占用单侧 winbar。
+      local review
+      local function revision(side)
+        local rev = side.revision
+        if rev == ":0" or rev == "STAGED" then return "暂存区" end
+        if not rev or rev == "WORKING" then return "工作区" end
+        if rev:match("^%x+$") and #rev >= 12 then return rev:sub(1, 7) end
+        return literal(shorten(rev, 14))
+      end
+      local function review_header(s)
+        local cols = vim.o.columns
+        local title = s.mode == "history" and "提交历史" or "代码审查"
+        local path = s.modified.path or s.original.path or ""
+        local name = literal(shorten(fn.fnamemodify(path, ":t"), math.max(1, math.min(44, cols - 62))))
+        local left = cols >= 62 and pill("TabActive", "󰊢  " .. title) or ""
+        if cols >= 68 then left = left .. "  " .. name end
+        local old, new = revision(s.original), revision(s.modified)
+        if not s.original.revision and not s.modified.revision then old, new = "原文件", "新文件" end
+        if cols < 44 then return " " .. pill("TabActive", title) .. "%=" end
+        return " " .. left .. "%= " .. pill("DiffOld", "− " .. old) .. "  󰁔  " .. pill("DiffNew", "+ " .. new) .. " "
+      end
+
       local last
       _G.md3e_switch_buf = function(id)
         if api.nvim_buf_is_valid(id) then api.nvim_set_current_buf(id) end
       end
       _G.build_md3e_tabline = function()
+        if review and review.tabpage == api.nvim_get_current_tabpage() then return review_header(review) end
         labels = labels or collect()
         local active = api.nvim_get_current_buf()
         if vim.bo.buftype == "" then last = active end
@@ -153,6 +176,16 @@
         local group = mode == "i" and "Insert" or mode == "R" and "Error"
           or mode == "n" and "TabActive" or "Visual"
         local left = pill(group, modes[mode] or "VIM")
+        if review and review.tabpage == api.nvim_get_current_tabpage() then
+          local panel = review.explorer and review.explorer.winid == api.nvim_get_current_win()
+          local layout = review.layout == "inline" and "行内对比" or "左右对比"
+          local hint = panel and "Enter 查看" or "[c  ]c 跳转    t 布局"
+          local cols = vim.o.columns
+          if cols >= 50 then left = left .. " " .. pill("TabVisible", layout) end
+          local state = panel and "" or (vim.bo.modified and " ●" or vim.bo.readonly and " 只读" or "")
+          return " " .. left .. state .. " %= " .. (cols >= 76 and hint .. "    " or "")
+            .. (cols >= 40 and "q 退出  " or "") .. pill(group, "%l:%c") .. " "
+        end
         local git = vim.b.gitsigns_status_dict
         if git and git.head and git.head ~= "" and vim.o.columns >= 90 then
           left = left .. " " .. pill("TabVisible", " " .. literal(git.head) .. " " .. literal(vim.b.gitsigns_status or ""))
@@ -179,6 +212,19 @@
       end
 
       local function sync_windows()
+        -- 会话快照包含每个改动块，避免在光标移动触发的重绘中复制。
+        local session = package.loaded["codediff.ui.lifecycle"] and require("codediff").get_session()
+        local previous = review
+        review = session and not session.result and session or nil
+        local panel = session and session.explorer and session.explorer.winid
+        if panel and api.nvim_win_is_valid(panel) then
+          vim.wo[panel][0].winhighlight = "Normal:Md3eDiffPanel,NormalNC:Md3eDiffPanel,EndOfBuffer:Md3eDiffPanel"
+        end
+        if review or previous then
+          vim.cmd.redrawtabline()
+          vim.cmd.redrawstatus()
+        end
+        if session then return end
         local code = {}
         for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do
           if api.nvim_win_get_config(win).relative == "" and vim.bo[api.nvim_win_get_buf(win)].buftype == "" then
@@ -195,11 +241,25 @@
         end
       end
       local group = api.nvim_create_augroup("warden_bars", { clear = true })
+      local pending = false
+      local function queue_sync()
+        if pending then return end
+        pending = true
+        vim.schedule(function()
+          pending = false
+          sync_windows()
+        end)
+      end
       api.nvim_create_autocmd({ "BufAdd", "BufDelete", "BufWipeout", "BufFilePost", "BufEnter", "FileType" }, {
         group = group, callback = function() labels = nil end,
       })
       api.nvim_create_autocmd({ "WinEnter", "WinClosed", "TabEnter", "BufWinEnter", "FileType" }, {
-        group = group, callback = vim.schedule_wrap(sync_windows),
+        group = group, callback = queue_sync,
+      })
+      api.nvim_create_autocmd("User", {
+        -- 两个历史版本异步加载时，Open 早于会话创建，Render 才能取到版本号。
+        group = group, pattern = { "CodeDiffOpen", "CodeDiffRender", "CodeDiffFileSelect", "CodeDiffClose" },
+        callback = queue_sync,
       })
       vim.o.statusline = "%!v:lua.md3e_status()"
       vim.o.tabline = "%!v:lua.build_md3e_tabline()"

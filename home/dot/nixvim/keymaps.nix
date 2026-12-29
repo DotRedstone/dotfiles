@@ -101,10 +101,10 @@
       end
       map("<", "<gv", "减少缩进", "x")
       map(">", ">gv", "增加缩进", "x")
-      map("<M-j>", "<cmd>move .+1<cr>==", "下移行")
-      map("<M-k>", "<cmd>move .-2<cr>==", "上移行")
-      map("<M-j>", ":move '>+1<cr>gv=gv", "下移选中行", "x")
-      map("<M-k>", ":move '<-2<cr>gv=gv", "上移选中行", "x")
+      -- MiniSurround 默认把可视模式也映射到 ys，沿用 S 和整行 yss。
+      vim.keymap.del("x", "ys")
+      map("S", ":<C-u>lua MiniSurround.add('visual')<cr>", "给选区添加包围符", "x")
+      vim.keymap.set("n", "yss", "ys_", { remap = true, desc = "给整行添加包围符" })
 
       bind("ff", pick("files"), "查找文件")
       bind("fg", pick("grep"), "搜索项目文本")
@@ -113,6 +113,19 @@
       bind("fl", pick("lines"), "搜索当前文件")
       bind("fh", pick("help"), "帮助文档")
       bind("fb", pick("buffers"), "已打开的文件")
+      bind("fu", pick("undo"), "预览撤销历史")
+      bind("f.", function() Snacks.picker.resume() end, "恢复上次选择器")
+      bind("fR", function()
+        local cwd = vim.fn.getcwd()
+        if cwd == vim.uv.os_homedir() or cwd == "/" then
+          return vim.notify("请先进入目标项目再批量替换", vim.log.levels.WARN)
+        end
+        require("grug-far").open({
+          transient = true,
+          history = { autoSave = { enabled = false } },
+          windowCreationCommand = vim.o.columns >= 120 and "vsplit" or "tab split",
+        })
+      end, "项目查找与替换")
       bind("bb", "<cmd>buffer #<cr>", "切回上次文件")
       bind("bd", close, "关闭文件")
       bind("bo", function()
@@ -157,14 +170,36 @@
 
       bind("gg", function() Snacks.lazygit() end, "Lazygit")
       bind("gb", pick("git_branches"), "Git 分支")
-      bind("gc", pick("git_log"), "Git 日志")
+      local function review(args, range)
+        local layout = vim.o.columns < 120 and " --inline" or ""
+        vim.cmd((range or "") .. "CodeDiff" .. layout .. " " .. args)
+      end
+      -- Snacks 的 git_log 默认确认会 checkout。浏览提交时仅打开该提交的差异。
+      bind("gc", pick("git_log", {
+        confirm = function(picker, item)
+          if not item or not item.commit or not item.commit:match("^%x+$") then return end
+          picker:close()
+          review("history " .. item.commit .. "^!")
+        end,
+      }), "Git 日志")
       bind("gs", pick("git_status"), "Git 状态")
       bind("gd", pick("git_diff"), "查看差异")
+      bind("gD", function() review("") end, "审查工作区改动")
+      bind("gf", function() review("history %") end, "当前文件提交历史")
+      -- CodeDiff 只在收到两个行地址时才向 git log 传递行范围。
+      bind("gl", function() review("history", ".,.") end, "当前行提交历史")
+      map("<leader>gl", function()
+        local a, b = vim.fn.line("v"), vim.fn.line(".")
+        vim.cmd("normal! " .. string.char(27))
+        review("history", ("%d,%d"):format(math.min(a, b), math.max(a, b)))
+      end, "选区提交历史", "x")
       bind("ghb", "<cmd>Gitsigns blame_line<cr>", "行提交记录")
       bind("ghp", "<cmd>Gitsigns preview_hunk<cr>", "预览改动块")
       bind("ghs", "<cmd>Gitsigns stage_hunk<cr>", "暂存或取消暂存改动块")
       bind("ghr", "<cmd>Gitsigns reset_hunk<cr>", "还原改动块")
       bind("uw", "<cmd>setlocal wrap!<cr>", "折行")
+      bind("ut", function() require("treesitter-context").toggle() end, "切换代码上下文")
+      bind("um", "<cmd>RenderMarkdown buf_toggle<cr>", "切换 Markdown 渲染")
       bind("us", "<cmd>setlocal spell!<cr>", "拼写检查")
       bind("uf", function()
         vim.b.autoformat = not vim.b.autoformat

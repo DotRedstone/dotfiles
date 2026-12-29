@@ -21,6 +21,25 @@
       };
     };
     ts-autotag.enable = true;
-    render-markdown.enable = true;
+    treesitter-context = {
+      enable = true;
+      settings = {
+        max_lines = 2;
+        multiline_threshold = 2;
+        min_window_height = 16;
+        on_attach.__raw = ''
+          function(buf)
+            return vim.bo[buf].buftype == "" and vim.bo[buf].filetype ~= "bigfile"
+          end
+        '';
+      };
+    };
+    render-markdown = {
+      enable = true;
+      settings = {
+        heading = { width = "block"; left_pad = 1; right_pad = 2; sign = false; };
+        code = { width = "block"; left_pad = 1; right_pad = 2; border = "thin"; };
+      };
+    };
   };
 }

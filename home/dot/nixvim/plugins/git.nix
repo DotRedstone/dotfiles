@@ -4,7 +4,9 @@
 # Scope: Home Manager
 # ---
 
-{ ... }: {
+{ pkgs, ... }: {
+  # nixpkgs 同时提供差异库和文件监视器，首次审查无需联网下载。
+  programs.nixvim.extraPlugins = [ pkgs.vimPlugins.codediff-nvim ];
   programs.nixvim.plugins = {
     gitsigns = {
       enable = true;

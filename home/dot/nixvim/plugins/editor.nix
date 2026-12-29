@@ -4,7 +4,8 @@
 # Scope: Home Manager
 # ---
 
-{ ... }: {
+{ pkgs, ... }: {
+  programs.nixvim.extraPlugins = [ pkgs.vimPlugins.grug-far-nvim ];
   programs.nixvim.plugins = {
     snacks = {
       enable = true;
@@ -16,6 +17,7 @@
           setup.__raw = ''
             function(ctx)
               vim.b[ctx.buf].completion = false
+              vim.b[ctx.buf].minihipatterns_disable = true
               vim.bo[ctx.buf].syntax = ""
               vim.wo.foldmethod = "manual"
               vim.wo.wrap = false
@@ -55,7 +57,7 @@
               local names = { files = "文件", explorer = "目录", grep = "项目搜索", grep_word = "当前词",
                 buffers = "已打开", recent = "最近文件", projects = "项目", lines = "当前文件",
                 diagnostics = "诊断", diagnostics_buffer = "文件诊断", keymaps = "快捷键",
-                lsp_symbols = "文件大纲", lsp_workspace_symbols = "工作区符号" }
+                lsp_symbols = "文件大纲", lsp_workspace_symbols = "工作区符号", undo = "撤销历史" }
               opts.title = opts.title or names[opts.source]
               if opts.source == "files" or opts.source == "grep" or opts.source == "grep_word" then
                 local home = (opts.cwd or vim.fn.getcwd()) == vim.uv.os_homedir()
@@ -103,9 +105,31 @@
     };
     mini = {
       enable = true;
-      modules = { ai = { }; pairs = { }; };
+      modules = {
+        ai = { };
+        pairs = { };
+        move.mappings = {
+          left = ""; right = ""; line_left = ""; line_right = "";
+        };
+        align.mappings = { start = ""; start_with_preview = "<leader>c="; };
+        splitjoin.mappings.toggle = "<leader>cj";
+        # 不使用默认 s 前缀，以便 Flash 在操作符等待和可视模式中也能工作。
+        surround = {
+          search_method = "cover_or_next";
+          mappings = {
+            add = "ys"; delete = "ds"; replace = "cs";
+            find = ""; find_left = ""; highlight = "";
+            suffix_last = ""; suffix_next = "";
+          };
+        };
+        hipatterns.highlighters = {
+          hex.__raw = ''require("mini.hipatterns").gen_highlighter.hex_color({ max_number = 512 })'';
+          todo = { pattern = "%f[%w]TODO%f[%W]"; group = "MiniHipatternsTodo"; };
+          fixme = { pattern = "%f[%w]FIXME%f[%W]"; group = "MiniHipatternsFixme"; };
+          hack = { pattern = "%f[%w]HACK%f[%W]"; group = "MiniHipatternsHack"; };
+        };
+      };
     };
-    nvim-surround.enable = true;
     persistence.enable = true;
   };
 }

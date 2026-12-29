@@ -178,6 +178,153 @@ print("NixVim smoke PASS")
 LUA
 nvim --headless -i NONE -n -c 'lua local ok, err = xpcall(function() dofile("/tmp/check.lua") end, debug.traceback); if not ok then print(err); vim.cmd.cquit() end' -c 'qa!' project/a/default.nix </dev/null
 
+# 不使用个人 Git 配置，所有改动均位于沙箱的临时项目。
+cat >features.lua <<'LUA'
+local api, fn = vim.api, vim.fn
+local function keys(seq)
+  api.nvim_feedkeys(api.nvim_replace_termcodes(seq, true, false, true), "xt", false)
+end
+local function wait_for(condition)
+  assert(vim.wait(5000, condition), vim.v.errmsg)
+end
+assert(not package.loaded["schemastore.catalog"] and not package.loaded["grug-far"])
+local lib = require("lazydev.config").words["vim%.uv"][1]
+assert(fn.isdirectory(lib) == 1, lib)
+vim.cmd.enew()
+api.nvim_set_current_line("hello world")
+keys('ysiw"')
+assert(api.nvim_get_current_line() == '"hello" world')
+keys('cs"\'')
+assert(api.nvim_get_current_line() == "'hello' world")
+keys("ds'yss]")
+assert(api.nvim_get_current_line() == "[hello world]")
+keys("ds]0viwS}")
+assert(api.nvim_get_current_line() == "{hello} world")
+assert(fn.maparg("s", "n", false, true).desc == "快速跳转")
+api.nvim_buf_set_lines(0, 0, -1, false, { "one", "two", "three" })
+keys("gg<M-j>")
+assert(fn.getline(2) == "one")
+api.nvim_buf_set_lines(0, 0, -1, false, { "a=1", "bar=3" })
+keys("ggVj c==<cr>")
+assert(fn.getline(1):find("=") == fn.getline(2):find("="))
+api.nvim_buf_set_lines(0, 0, -1, false, { "a = {1, 2, 3}" })
+keys("gg0f{ cj")
+assert(fn.line("$") == 5)
+keys("gg0f{ cj")
+assert(fn.getline(1) == "a = {1, 2, 3}")
+api.nvim_buf_set_lines(0, 0, -1, false, { "TODO FIXME HACK #abcdef" })
+wait_for(function() return #MiniHipatterns.get_matches() == 4 end)
+local context = require("treesitter-context")
+keys(" ut")
+assert(not context.enabled())
+keys(" ut")
+assert(context.enabled())
+vim.cmd.enew({ bang = true })
+for _, spec in ipairs({ { "json", "jsonls" }, { "yaml", "yamlls" } }) do
+  local ft, server = unpack(spec)
+  local path = "sample." .. ft
+  fn.writefile({ "{}" }, path)
+  vim.cmd.edit(path)
+  wait_for(function()
+    local client = vim.lsp.get_clients({ bufnr = 0, name = server })[1]
+    return client and client.initialized and not vim.tbl_isempty(client.settings[ft].schemas or {})
+  end)
+end
+fn.writefile({ "#!/usr/bin/env bash", "unused=world", "echo $1", "cd /tmp" }, "probe.sh")
+vim.lsp.enable("bashls", false)
+vim.cmd.edit("probe.sh")
+vim.cmd.write()
+local ns = require("lint").get_namespace("shellcheck")
+wait_for(function() return #vim.diagnostic.get(0, { namespace = ns }) == 3 end)
+vim.lsp.enable("bashls")
+vim.cmd("doautocmd FileType sh")
+wait_for(function() return #vim.lsp.get_clients({ bufnr = 0, name = "bashls" }) > 0 end)
+assert(#vim.diagnostic.get(0, { namespace = ns }) == 0)
+vim.cmd.write()
+wait_for(function() return #vim.diagnostic.get(0) >= 3 end)
+vim.wait(250)
+local counts = {}
+for _, diag in ipairs(vim.diagnostic.get(0)) do
+  local code = tostring(diag.code):gsub("^SC", "")
+  counts[code] = (counts[code] or 0) + 1
+end
+for _, code in ipairs({ "2034", "2086", "2164" }) do assert(counts[code] == 1, vim.inspect(counts)) end
+-- 替换预览不能改动磁盘，执行后才应同时更新两个文件。
+fn.writefile({ "probe_token" }, "one.txt")
+fn.writefile({ "probe_token" }, "two.txt")
+keys(" fR")
+wait_for(function() return require("grug-far").is_instance_open(0) end)
+local replace = require("grug-far").get_instance(0)
+replace:when_ready(function()
+  replace:update_input_values({ search = "probe_token", replacement = "changed_token" })
+  replace:search()
+end)
+wait_for(function()
+  local info = replace:get_status_info()
+  return info.status == "success" and info.stats.files == 2
+end)
+assert(fn.readfile("one.txt")[1] == "probe_token" and fn.readfile("two.txt")[1] == "probe_token")
+replace:replace()
+wait_for(function()
+  return fn.readfile("one.txt")[1] == "changed_token" and fn.readfile("two.txt")[1] == "changed_token"
+end)
+wait_for(function() return replace:get_status_info().status == "success" end)
+replace:close()
+assert(vim.v.errmsg == "", vim.v.errmsg)
+print("editor tools PASS")
+LUA
+nvim --headless -i NONE -n -c 'lua local ok, err = xpcall(function() dofile("/tmp/features.lua") end, debug.traceback); if not ok then print(err); vim.cmd.cquit() end' -c 'qa!' project/a/default.nix </dev/null
+
+cat >review.lua <<'LUA'
+-- 行历史必须过滤未改动光标所在行的提交，打开审查不能切换版本。
+local api, fn = vim.api, vim.fn
+local key = vim.env.REVIEW_KEY
+local before = fn.system({ "git", "rev-parse", "HEAD" })
+api.nvim_feedkeys(" " .. key, "xt", false)
+if key == "gc" then
+  local picker
+  assert(vim.wait(4000, function()
+    picker = Snacks.picker.get()[1]
+    return picker and not picker:is_active() and picker:current()
+  end))
+  picker:action("confirm")
+end
+local mode = key == "gD" and "explorer" or "history"
+local label = ({ gD = "Changes (1)", gf = "default.nix (3)", gl = "default.nix (2)", gc = "^! (1)" })[key]
+assert(vim.wait(5000, function()
+  local session = require("codediff.api").get_session()
+  if not session or session.mode ~= mode then return false end
+  for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do
+    local buf = api.nvim_win_get_buf(win)
+    local header = table.concat(api.nvim_buf_get_lines(buf, 0, 3, false), " ")
+    if header:find(label, 1, true) then return true end
+  end
+end), key .. " " .. vim.v.errmsg)
+assert(fn.system({ "git", "rev-parse", "HEAD" }) == before)
+assert(fn.system({ "git", "status", "--short" }) == " M a/default.nix\n")
+assert(fn.readfile("a/default.nix")[1] == "{ value=6; }")
+assert(vim.v.errmsg == "", vim.v.errmsg)
+print("CodeDiff " .. key .. " PASS")
+LUA
+(
+  cd /tmp/project
+  git init -q
+  git config user.name "Example"
+  git config user.email "test@example.invalid"
+  git add .
+  git commit -qm initial
+  echo '{ value=5; }' >a/default.nix
+  git add a/default.nix
+  git commit -qm second
+  echo '# third' >>a/default.nix
+  git add a/default.nix
+  git commit -qm third
+  printf '%s\n' '{ value=6; }' '# third' >a/default.nix
+  for key in gD gf gl gc; do
+    REVIEW_KEY="$key" nvim --headless -i NONE -n -c 'lua local ok, err = xpcall(function() dofile("/tmp/review.lua") end, debug.traceback); if not ok then print(err); vim.cmd.cquit() end' -c 'qa!' a/default.nix </dev/null
+  done
+)
+
 # 在内置终端里操作真实的 nview，按界面状态同步按键。
 cat >preview.lua <<'LUA'
 local api, fn = vim.api, vim.fn

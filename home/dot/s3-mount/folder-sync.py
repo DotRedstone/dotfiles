@@ -135,7 +135,7 @@ def sync(name, rules, config, state):
     try:
         publish(phase)
         if (folder.is_symlink() or not folder.is_dir() or
-                (name in ("Documents", "Pictures") and
+                (name == "Documents" and
                  subprocess.run(["mountpoint", "-q", str(folder)]).returncode)):
             raise ValueError("missing local directory or mount")
         if name == "Backups":
@@ -168,7 +168,7 @@ def sync(name, rules, config, state):
 def main():
     os.umask(0o077)
     name, rules, source = sys.argv[1:]
-    if name not in ("Documents", "Pictures", "Videos", "Music", "Archive", "Backups"):
+    if name not in ("Documents", "Backups"):
         raise ValueError("unexpected directory")
     state = Path.home() / ".local/state/warden-sync" / name
     state.mkdir(parents=True, exist_ok=True)

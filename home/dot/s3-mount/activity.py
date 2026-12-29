@@ -11,7 +11,7 @@ import sqlite3
 import time
 
 
-FOLDERS = ("Documents", "Pictures", "Videos", "Music", "Archive", "Backups")
+FOLDERS = ("Documents", "Backups")
 
 
 def stamp(value):
@@ -146,56 +146,113 @@ class Ledger:
                     recent=history(False), failures=history(True))
 
 
-def share_live(stats, queue):
+def mount_live(folder, stats, queue):
     live = []
     active = set()
     for row in stats.get("transferring") or []:
         kind = direction(row)
         if kind == "upload":
             active.add(row["name"])
-        live.append(dict(folder="Share", name=Path(row["name"]).name, kind=kind,
+        live.append(dict(folder=folder, name=Path(row["name"]).name, kind=kind,
                          bytes=row.get("bytes"), size=row.get("size"), speed=row.get("speedAvg") or row.get("speed")))
     for row in queue.get("queue") or []:
         if row["name"] not in active:
-            live.append(dict(folder="Share", name=Path(row["name"]).name, kind="upload", size=row.get("size"),
+            live.append(dict(folder=folder, name=Path(row["name"]).name, kind="upload", size=row.get("size"),
                              waiting=not row.get("uploading"), eta=row.get("expiry")))
     return live
 
 
+def folder_status(base, now):
+    name = base.name
+    result = {"name": name, "mode": "backup" if name == "Backups" else "sync"}
+    try:
+        data = json.loads((base / "status.json").read_text())
+        data.pop("live", None)
+        if data["stage"] not in ("error", "ok", "deferred") and now - data["at"] > 180:
+            data["stage"] = "unknown"
+        if data["stage"] in ("ok", "deferred") and now - data["at"] > 3600:
+            data["stage"] = "unknown"
+        return {**result, **data}
+    except (OSError, ValueError, KeyError, TypeError):
+        return dict(result, stage="pending")
+
+
+# Share 的实时队列由顶栏插件读取，其余四个入口在这里补齐。
+MOUNTS = ("Share", "Pictures", "Music", "Videos", "Archive")
+PRIMARY = MOUNTS[0]
+ERRORS = (OSError, http.client.HTTPException, ValueError, KeyError, TypeError)
+
+
+def publish(path, data):
+    tmp = path.with_suffix(".warden.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False))
+    tmp.replace(path)
+
+
 def collect(ledger, runtime, root):
-    live, missing = [], []
+    now = time.time()
+    live, missing, folders, primary_queue = [], [], [], []
     with ledger.db:
         for name in FOLDERS:
             try:
-                live.extend(ledger.folder(root / name, time.time()))
-            except (OSError, ValueError, KeyError, TypeError):
+                folders.append(folder_status(root / name, now))
+                live.extend(ledger.folder(root / name, now))
+            except ERRORS:
                 missing.append(name)
-        for name, directory in (("Cloud", "rclone-monitor"), ("Share", "warden-share")):
-            path = runtime / directory / "rc.sock"
+        for name in MOUNTS:
+            sock = runtime / ("warden-" + name.lower()) / "rc.sock"
+            status = dict(name=name, mode="mount", stage="unknown")
+            folders.append(status)
             try:
-                ledger.mounted(name, rc(path, "core/transferred"))
-                # 主挂载实时队列已经由插件直接读取。
-                if name == "Share":
-                    live.extend(share_live(rc(path, "core/stats"), rc(path, "vfs/queue")))
-            except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
+                if not (Path.home() / name).is_mount():
+                    raise OSError("missing mount")
+                cache = rc(sock, "vfs/stats")["diskCache"]
+                queue = rc(sock, "vfs/queue")
+                ledger.mounted(name, rc(sock, "core/transferred"))
+                if name == PRIMARY:
+                    primary_queue = queue.get("queue") or []
+                else:
+                    live.extend(mount_live(name, rc(sock, "core/stats"), queue))
+                pending = cache["uploadsQueued"] + cache["uploadsInProgress"]
+                status.update(stage="error" if cache["erroredFiles"] else ("writing" if pending else "mounted"),
+                              waiting=pending)
+            except ERRORS:
                 missing.append(name)
-        result = ledger.snapshot(time.time())
-    result.update(mount=str(Path.home() / "Cloud"), live=live, missing=missing)
-    return result
+        activity = ledger.snapshot(now)
+    mount = str(Path.home() / PRIMARY)
+    activity.update(mount=mount, live=live, missing=missing)
+    # 历史账本保持完整，顶栏只展示当前入口的事件。
+    for key in ("recent", "failures"):
+        activity[key] = [r for r in activity[key] if r["folder"] in MOUNTS + FOLDERS]
+    status = dict(at=int(now), direct=True, provider="google-drive", mount=mount,
+                  available=PRIMARY not in missing, folders=folders,
+                  active=sum(bool(q.get("uploading")) for q in primary_queue),
+                  waiting=sum(not q.get("uploading") for q in primary_queue),
+                  alarm="retry" if any(q.get("tries", 0) >= 3 for q in primary_queue) else "")
+    return activity, status
+
+
+def link_monitor(runtime):
+    # DMS 自动连接模式约定此私有套接字；Share 重启后仍指向同一路径。
+    link = runtime / "rclone-monitor/rc.sock"
+    target = f"../warden-{PRIMARY.lower()}/rc.sock"
+    if not link.is_symlink():
+        link.symlink_to(target)
+    if os.readlink(link) != target:
+        raise RuntimeError("monitor endpoint in use")
 
 
 def main():
     os.umask(0o077)
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     root = Path.home() / ".local/state/warden-sync"
     root.mkdir(parents=True, exist_ok=True)
-    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    link_monitor(runtime)
     ledger = Ledger(root / "activity.sqlite")
-    target = runtime / "rclone-activity.json"
     while True:
-        result = collect(ledger, runtime, root)
-        temp = target.with_suffix(".tmp")
-        temp.write_text(json.dumps(result, ensure_ascii=False))
-        temp.replace(target)
+        activity, status = collect(ledger, runtime, root)
+        publish(runtime / "rclone-activity.json", activity)
+        publish(runtime / "rclone-monitor.json", status)
         time.sleep(2)
 
 

@@ -42,26 +42,35 @@ for mode in dark light; do
   bat --list-themes >themes
   grep -qx Warden themes
   bat --paging=never --color=always --style=plain example.lua >code
-  warden-delta <change.diff >diff
-  NO_COLOR=1 warden-delta <change.diff | cmp - change.diff
+  warden-delta <change.diff >rendered.diff
+  NO_COLOR=1 warden-delta <change.diff >plain.diff
+  cmp plain.diff change.diff
   rg --color=always --with-filename scale example.lua >match
   rg --color=never scale example.lua | cmp - <(head -1 example.lua)
   printf 'scale\nother\n' | fzf --filter=scale | grep -qx scale
   python3 - <<'PY'
-import json, pathlib, plistlib
+import configparser, pathlib, plistlib
 cache = pathlib.Path(".cache/warden-code")
-colors = json.loads((cache / "warden.json").read_text())["theme"]
+assert {f.name for f in cache.iterdir()} == {"Warden.tmTheme", "delta.gitconfig", "fzf", "ripgreprc"}
 rules = plistlib.loads((cache / "Warden.tmTheme").read_bytes())["settings"]
-assert len({colors[k] for k in ("success","warning","error","info")}) == 4
-for name in ("syntaxFunction","syntaxString","syntaxKeyword","syntaxNumber","syntaxType"):
-    assert colors[name] in {r["settings"]["foreground"] for r in rules}
-def ansi(key):
-    return ";".join(str(n) for n in bytes.fromhex(colors[key][1:]))
-for key in ("syntaxFunction", "syntaxKeyword", "syntaxNumber"):
-    assert ansi(key) in pathlib.Path("code").read_text(), key
-for key in ("diffAddedBg","diffRemovedBg","diffAddedHighlight","diffRemovedHighlight"):
-    assert ansi(key) in pathlib.Path("diff").read_text(), key
-assert ansi("warning") in pathlib.Path("match").read_text()
+colors = {scope: rule["settings"]["foreground"] for rule in rules
+          for scope in rule.get("scope", "").split(", ")}
+assert len({colors[key] for key in ("string", "markup.changed", "markup.deleted", "entity.name.function")}) == 4
+assert len({colors[key] for key in ("entity.name.function", "string", "keyword", "constant.numeric", "entity.name.type")}) == 5
+
+def ansi(hex_color):
+    return ";".join(str(n) for n in bytes.fromhex(hex_color[1:]))
+
+for key in ("entity.name.function", "keyword", "constant.numeric"):
+    assert ansi(colors[key]) in pathlib.Path("code").read_text(), key
+delta = configparser.ConfigParser()
+delta.read(cache / "delta.gitconfig")
+backgrounds = {delta["delta"][key].strip('"').split()[-1]
+               for key in ("plus-style", "minus-style", "plus-emph-style", "minus-emph-style")}
+assert len(backgrounds) == 4
+for color in backgrounds:
+    assert ansi(color) in pathlib.Path("rendered.diff").read_text(), color
+assert ansi(colors["markup.changed"]) in pathlib.Path("match").read_text()
 PY
   echo "PASS $mode"
 done

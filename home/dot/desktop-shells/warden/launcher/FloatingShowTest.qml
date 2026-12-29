@@ -48,6 +48,22 @@ ShellRoot {
             console.warn("FAIL", label)
         }
     }
+    // 沿实际内容树观察浮层，避免只核对时长常量却漏掉仍在运行的动画。
+    function spotlightSurface() {
+        for (let node = app.spotlightContent; node; node = node.parent)
+            if (node.slideOffset !== undefined)
+                return node
+        return null
+    }
+    function expectSnap(label) {
+        const surface = spotlightSurface()
+        check(app.floatingMotionVisible && surface?.opacity === 1 && surface?.slideOffset === 0, label + "-ready")
+        app.hide()
+        check(surface?.opacity === 0 && surface?.slideOffset === -app._animHeadroom, label + "-exit")
+        app.show()
+        check(surface?.opacity === 1 && surface?.slideOffset === 0 && app.keyboardActive, label + "-reverse")
+        app.hide()
+    }
     function flip() {
         const next = Quickshell.screens.find(s => s !== app.effectiveScreen)
         NiriService.currentOutput = next.name
@@ -74,6 +90,10 @@ ShellRoot {
                 ShellLayout.realScreens = Array.from(Quickshell.screens)
                 check(Quickshell.screens.length === 2, "screens")
                 CompositorService.isNiri = true
+                SettingsData.wardenUiEnabled = true
+                SettingsData.motionEffect = SettingsData.AnimationEffect.Standard
+                SettingsData.syncComponentAnimationSpeeds = false
+                SettingsData.modalAnimationDuration = 250
                 SettingsData.reduceMotion = reduced
                 SettingsData.rememberLastQuery = false
                 SettingsData.rememberLastMode = false
@@ -145,10 +165,41 @@ ShellRoot {
                 break
             case 11:
                 check(app.spotlightOpen && app.keyboardActive && controller?.searchMode === "apps", "reopen")
-                app.hide()
+                if (app.spotlight && reduced)
+                    expectSnap("reduced")
+                else
+                    app.hide()
                 break
             case 12:
                 check(closed(), "cleanup")
+                if (app.spotlight) {
+                    interval = 500
+                    SettingsData.reduceMotion = false
+                    SettingsData.modalAnimationDuration = 0
+                    flip()
+                    app.show()
+                    break
+                }
+                console.warn("DONE", host.errors)
+                Qt.quit()
+                break
+            case 13:
+                expectSnap("zero")
+                break
+            case 14:
+                check(closed(), "reverse-cleanup")
+                SettingsData.wardenUiEnabled = false
+                SettingsData.reduceMotion = true
+                app.show()
+                break
+            case 15:
+                const surface = spotlightSurface()
+                check(!Theme.warden && surface?.opacity === 1, "upstream-ready")
+                app.hide()
+                check(surface?.opacity === 1 && surface?.slideOffset === 0, "upstream-exit")
+                break
+            case 16:
+                check(closed(), "upstream-cleanup")
                 console.warn("DONE", host.errors)
                 Qt.quit()
             }

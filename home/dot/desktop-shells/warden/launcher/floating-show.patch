@@ -1,6 +1,21 @@
 --- a/Modals/DLauncherV2/DLauncherV2ModalHost.qml
 +++ b/Modals/DLauncherV2/DLauncherV2ModalHost.qml
-@@ -551,17 +551,33 @@
+@@ -247,9 +247,11 @@
+     readonly property real _ccX: _connectedChromeX
+     readonly property real _ccY: _connectedChromeY
+
+-    readonly property int _openDuration: 50
+-    readonly property int _closeDuration: 40
+-    readonly property int _motionDuration: 60
++    // Spotlight 的平移和淡入淡出独立于弹簧，需同时遵循减弱动效与模态时长。
++    readonly property bool _snapSpotlight: spotlight && !!Theme.warden && (SettingsData.reduceMotion || launcherAnimationDuration <= 0)
++    readonly property int _openDuration: _snapSpotlight ? 0 : 50
++    readonly property int _closeDuration: _snapSpotlight ? 0 : 40
++    readonly property int _motionDuration: _snapSpotlight ? 0 : 60
+
+     signal dialogClosed
+
+@@ -551,17 +553,33 @@
          });
      }
 
@@ -38,7 +53,7 @@
      }
 
      function _finishShow(query, mode) {
-@@ -592,6 +608,11 @@
+@@ -592,6 +610,11 @@
      }
 
      function hide() {
@@ -50,7 +65,7 @@
          if (!spotlightOpen)
              return;
          spotlightContent?.closeTransientUi?.();
-@@ -614,7 +635,7 @@
+@@ -614,7 +637,7 @@
      }
 
      function toggle() {
@@ -59,7 +74,7 @@
      }
 
      function showWithMode(mode) {
-@@ -622,7 +643,7 @@
+@@ -622,7 +645,7 @@
      }
 
      function toggleWithMode(mode) {
@@ -68,7 +83,7 @@
              hide();
          } else {
              showWithMode(mode);
-@@ -630,7 +651,7 @@
+@@ -630,7 +653,7 @@
      }
 
      function toggleWithQuery(query) {
@@ -77,7 +92,7 @@
              hide();
          } else {
              showWithQuery(query);
-@@ -721,7 +742,7 @@
+@@ -721,7 +744,7 @@
      Connections {
          target: ModalManager
          function onCloseAllModalsExcept(excludedModal) {

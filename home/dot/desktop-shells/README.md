@@ -96,6 +96,7 @@ R4 的 `SHA256SUMS` 摘要和安装目录标识见下方。升级图标包时同
   DMS 的 [MonetCraft 图标索引](./warden/icon-index.patch)在应用列表变化后检查继承目录顺序、链接目标、可写目录内的图标和散落图标。输入未变时复用当前进程的映射，不写磁盘缓存。仅 Warden 构建的只读回退集使用 Nix 路径判断变化。扫描失败或超时不会保存可复用的缓存键。
   [回退索引](../theme/icon-fallback.py) 在构建时按 Papirus、Breeze 的继承顺序为每个名称保留一个可缩放 SVG，生成明暗两套 GTK 缓存，最后回退到 hicolor。
   DMS 使用随回退集生成的 `dms-index-v1.tsv`，按名称首尾字符分组。每组保存名称到相对目录的 JSON 映射，首次查询时解析并沿用上游评分。[扫描脚本](./warden/icon-index.sh)对缺少索引的旧版回退集只跟随根目录链接，对用户自建的同名主题仍跟随全部链接。
+  [DMS 启动器](./dms-package.nix)通过专用的 `libexec` 目录运行 Quickshell，避免重复添加应用目录导致 `DesktopEntries` 监听整个 `/nix/store`。升级 Quickshell 后应核对 Qt 插件、QML 导入、Home Manager 提供的 `org.quickshell.desktop` 和 DMS IPC。若上游调整包装器，可移除该目录及对应的 PATH 替换，单独恢复标准启动方式。
   保持系统级同名主题仅含继承索引，避免 GTK 再次枚举整套 Papirus。升级后执行 `kdeglobals-injector` 更新当前变体，另一个变体在切换明暗时重新生成。
   缺少本地资源时使用 Papirus。核对 `~/.config/kdeglobals` 中的 `[Icons]` 和 `gsettings get org.gnome.desktop.interface icon-theme`。
 - [Yazi 模板转换](../yazi/monetcraft.py) 在服务启动前处理社区模板。安装时校验可选的 `Fonts/yazi.tsv` 并将其纳入版本摘要。文件名和扩展名分别匹配，优先复用专属字形，再按原图标和 MIME 类型回退。未命中的规则保留原图，缺少码位表时跳过转换。

@@ -1,0 +1,53 @@
+--- a/Modals/DLauncherV2/Controller.qml
++++ b/Modals/DLauncherV2/Controller.qml
+@@ -1112,4 +1112,11 @@
+     }
+
++    QuickCalc {
++        id: quickCalc
++        query: root.active && root.searchMode === "all" && root.searchQuery.startsWith("=")
++               && !root.detectTrigger(root.searchQuery).pluginId ? root.searchQuery : ""
++        onRefreshed: root.performSearch()
++    }
++
+     function performSearch() {
+         queryChanged(searchQuery);
+@@ -1234,4 +1241,18 @@
+         clearActivePluginViewPreference();
+
++        if (quickCalc.query) {
++            const rows = [{
++                id: "wardenQuick", title: "计算与换算", icon: "calculate",
++                items: [quickCalc.row()], collapsed: false
++            }];
++            flatModel = Scorer.flattenSections(rows);
++            sections = rows;
++            selectedFlatIndex = rows[0].flatStartIndex;
++            updateSelectedItem();
++            isSearching = false;
++            searchCompleted();
++            return;
++        }
++
+         if (searchMode === "dmenu") {
+             var dmenuGroups = [
+@@ -1689,4 +1710,6 @@
+
+     function performFileSearch() {
++        if (quickCalc.query)
++            return;
+         if (!active || !DSearchService.dsearchAvailable)
+             return;
+@@ -2676,4 +2699,12 @@
+             return;
+
++        if (item.type === "wardenQuick") {
++            if (quickCalc.accept(item, value => { Quickshell.clipboardText = value; }))
++                itemExecuted();
++            return;
++        }
++        if (quickCalc.query)
++            return;
++
+         if (searchMode !== "dmenu" || !dmenuDisableHistory)
+             SessionData.addLauncherHistory(searchQuery, explicitQuerySession);

@@ -46,7 +46,7 @@
     };
 
     font = {
-      name = "Maple Mono NF";
+      name = "Inter";
       size = 11;
     };
   };
@@ -56,7 +56,7 @@
   # gtk-theme 和 color-scheme 由 DMS 在运行时管理。
   dconf.settings = {
     "org/gnome/desktop/interface" = {
-      font-name = "Maple Mono NF 11";
+      font-name = "Inter 11";
       document-font-name = "Maple Mono NF 11";
       monospace-font-name = "Maple Mono NF 11";
       font-antialiasing = "rgba";

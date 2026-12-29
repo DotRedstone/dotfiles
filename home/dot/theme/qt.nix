@@ -46,7 +46,7 @@ let
 
     [Fonts]
     fixed="Maple Mono NF,11,-1,5,50,0,0,0,0,0"
-    general="Maple Mono NF,11,-1,5,50,0,0,0,0,0"
+    general="Inter,11,-1,5,50,0,0,0,0,0"
 
     [Interface]
     activate_item_on_single_click=1

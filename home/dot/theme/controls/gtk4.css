@@ -24,6 +24,7 @@ searchentry:not(.error):not(.warning):focus-within {
   box:not(.linked):not(.dialog-action-area):not(.response-area) > button.text-button.destructive-action:not(.flat):not(:disabled):active {
     box-shadow: inset 0 0 0 100px alpha(currentColor, 0.12);
   }
+  .dialog-action-area > button.text-button.destructive-action:not(.flat):not(:disabled):focus-visible,
   box:not(.linked):not(.dialog-action-area):not(.response-area) > button.text-button.destructive-action:not(.flat):not(:disabled):focus-visible {
     outline: 2px solid currentColor;
     outline-offset: -3px;

@@ -13,6 +13,18 @@ from pathlib import Path
 CONTROLS = Path(__file__).resolve().parents[1] / "home/dot/theme/controls"
 
 
+def contrast_ratio(first, second):
+    def luminance(rgb):
+        def linear(v):
+            return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+        r, g, b = map(linear, rgb[:3])
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    a, b = sorted((luminance(first), luminance(second)))
+    return (b + 0.05) / (a + 0.05)
+
+
 def gtk_stylesheet(version):
     # 增强对比时只挂载显式设置偏好的 provider，避免 GTK 自动加载普通版叠在下面。
     if version == 4 and os.environ.get("WARDEN_HIGH_CONTRAST") == "1":
@@ -47,7 +59,7 @@ def prepare(root, controls, qt_template, mode, env):
         (folder / gtk_stylesheet(version)).write_text('@import url("noctalia.css");\n')
         font_size = 16 if env.get("WARDEN_TEST_LARGE") == "1" else 11
         (folder / "settings.ini").write_text(
-            f"[Settings]\ngtk-enable-animations=0\ngtk-font-name=Sans {font_size}\n"
+            f"[Settings]\ngtk-enable-animations=0\ngtk-font-name=Inter {font_size}\n"
         )
 
     palette = root / "palette.conf"
@@ -59,6 +71,7 @@ def prepare(root, controls, qt_template, mode, env):
         folder.mkdir()
         (folder / f"{name}.conf").write_text(
             f"[Appearance]\nstyle={style}\ncustom_palette=true\ncolor_scheme_path={palette}\n"
+            '[Fonts]\ngeneral="Inter,11,-1,5,50,0,0,0,0,0"\n'
             f"[Interface]\nstylesheets={qss}\n"
         )
     path = root / "matugen.toml"
@@ -272,6 +285,39 @@ def gtk(version, output, width):
         assert added < after.width * scale, ("高对比焦点环被强调色覆盖", added)
     else:
         assert added > 2 * after.width * scale, ("滑块焦点环不清晰", added)
+
+    # 复用确认框操作区的节点结构，单独检查危险按钮的焦点和圆角。
+    responses = add(page, Gtk.Box(spacing=10))
+    style(responses, "dialog-action-area")
+    cancel = add(responses, Gtk.Button(label="取消 Cancel"))
+    delete = add(responses, Gtk.Button(label="删除 Delete"))
+    style(delete, "destructive-action")
+    if version == 3:
+        responses.show_all()
+    cancel.grab_focus()
+    flush()
+    bounds = (0, 0, *(side * scale for side in size(window)))
+    before = ImageGrab.grab(bbox=bounds, xdisplay=os.environ["DISPLAY"])
+    assert window.child_focus(Gtk.DirectionType.TAB_FORWARD)
+    flush()
+    assert window.get_focus() == delete
+    after = ImageGrab.grab(bbox=bounds, xdisplay=os.environ["DISPLAY"])
+    after.save(output.with_name(output.stem + "-confirm.png"))
+    if version == 3:
+        left, top = delete.translate_coordinates(window, 0, 0)
+    else:
+        ok, rect = delete.compute_bounds(window)
+        assert ok
+        left, top = rect.get_x(), rect.get_y()
+    x, y = round(left * scale), round(top * scale)
+    corner = (x, y, x + 4 * scale, y + 4 * scale)
+    assert before.crop(corner) == after.crop(corner), "焦点环溢出确认按钮圆角"
+
+    def sample(offset):
+        return tuple(v / 255 for v in after.getpixel((x + 26 * scale, y + offset * scale)))
+
+    ratio = contrast_ratio(sample(1), sample(5))
+    assert ratio >= 3, ("危险操作焦点过淡", ratio)
     window.destroy()
 
 
@@ -423,13 +469,6 @@ def qt(version, output, controls, width):
     cc, sc = widgets.QStyle.ComplexControl, widgets.QStyle.SubControl
     if style == "Warden":
         # 在整窗采样，单独抓取指示器会漏掉 Breeze 叠加的焦点色。
-        def luminance(color):
-            def linear(v):
-                return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
-
-            r, g, b, _ = color.getRgbF()
-            return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
-
         spin.setFocus()
         se = widgets.QStyle.SubElement
         for choice in (check, partial, radio):
@@ -445,9 +484,10 @@ def qt(version, output, controls, width):
             scale = image.devicePixelRatio()
             x = int((point.x() + 1) * scale)
             y = int((point.y() + rect.height() / 2) * scale)
-            edge = luminance(image.pixelColor(x, y))
-            bg = luminance(image.pixelColor(int((point.x() + rect.width() + 1) * scale), y))
-            ratio = (max(edge, bg) + 0.05) / (min(edge, bg) + 0.05)
+            bg_x = int((point.x() + rect.width() + 1) * scale)
+            ratio = contrast_ratio(
+                image.pixelColor(x, y).getRgbF(), image.pixelColor(bg_x, y).getRgbF()
+            )
             assert ratio >= 3, ("选择控件键盘焦点过淡", choice.text(), ratio)
         assert not check.isChecked() and radio.isChecked()
         assert partial.checkState() == core.Qt.CheckState.PartiallyChecked

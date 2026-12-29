@@ -32,6 +32,13 @@ box:not(.linked):not(.dialog-action-area):not(.response-area) > button.text-butt
 .dialog-action-area button.text-button:not(.destructive-action):focus:active {
   -gtk-outline-radius: 12px;
 }
+/* 对话框的危险按钮保留主题焦点线，只让轮廓跟随按钮形状。 */
+.dialog-action-area > button.text-button.destructive-action:not(.flat):not(:disabled):focus {
+  -gtk-outline-radius: 19px;
+}
+.dialog-action-area > button.text-button.destructive-action:not(.flat):not(:disabled):focus:active {
+  -gtk-outline-radius: 12px;
+}
 menu, popover.menu {
   padding: 6px;
   border: 1px solid @warden_divider;

@@ -13,6 +13,20 @@ python3 -I home/dot/ssh/test-terminal.py
 测试只解析合成主机的客户端选项，模拟直接启动和 Zellij 窗格中的环境，不加载个人 SSH 配置或 Fish 历史，也不发起连接。
 `-T` 下仍可能看到 `setenv TERM=…`，此时没有请求 PTY。仅凭 `ssh -G` 无法确认远端收到的值。
 
+## 隔离回环 PTY 验收
+
+在 Warden 上以普通用户运行[回环测试](./test-pty.sh)。需要允许非特权用户命名空间，且 `PATH` 中有 `sway-unwrapped` 提供的 `sway`。将 `./result` 指向当前源码对应的 Home Manager 构建产物，或直接传入该世代的 store 路径，无需激活。
+
+```sh
+home/dot/ssh/test-pty.sh ./result
+```
+
+脚本只从构建产物的 SSH 配置提取并核对 `Match exec` 和 `SetEnv`。独立命名空间内的 OpenSSH 客户端与服务端通过回环连接，使用临时 HOME、临时密钥和固定的测试主机公钥。隔离失败即退出，不读取个人 SSH 配置、不使用代理。
+
+无头 Sway 下的 `wtype` 向 Ghostty 发送按键。四个入口分别是 Fish、Zellij 锁定窗格中的 Fish、DMS 直连和带端口选项的已保存条目。后两项由 Quickshell 执行[启动器补丁](../desktop-shells/warden/ssh/launcher.patch)中的启动逻辑，使用合成条目，跳过插件界面和历史。中文直接输入 Unicode 字符，不覆盖输入法选词。
+
+四条路径均应从本地 `xterm-ghostty` 回退到远端 PTY 的 `xterm-256color`。测试核对下述退格与 Delete 字节、UTF-8 原始输入，并用 Bash 行编辑将「中x文」改成「中国」。最后一次强制保留 `xterm-ghostty`，此时远端缺少对应 terminfo，预期显示 `xterm-ghostty missing`，随后输出 `PASS`。
+
 ## 排查退格与单次覆盖
 
 在出现问题的本地窗格中执行以下只读检查，分别对照 Ghostty 和 Zellij。

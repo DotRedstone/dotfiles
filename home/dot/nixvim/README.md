@@ -10,7 +10,8 @@
 | 独立只读预览与桌面入口 | `preview.nix` |
 | 快捷键、项目目录与布局 | `keymaps.nix`、`workspace.nix` |
 | 配色、标签栏与状态栏 | `colorscheme.nix`、`colors.lua.template`、`bars.nix` |
-| 启动页、选择器与浮窗装饰 | `plugins/editor.nix`、`plugins/ui.nix` |
+| 启动页与山景像素色阶索引 | `plugins/dashboard.nix`、`plugins/lake.txt`（88 × 32） |
+| 选择器与浮窗装饰 | `plugins/editor.nix`、`plugins/ui.nix` |
 | 插件分类 | `plugins/default.nix` 与 `plugins/*.nix` |
 
 插件新增或调整要放进现有最贴近的分类；只有新类别确实独立时才新建一个

@@ -41,6 +41,18 @@ ANSI 1 至 15 按 4.5∶1 的文字对比度目标校正。自选终端色板沿
 顶栏与控制中心复用电池详情中的[临时充满开关](../../../docs/maintenance.md#warden-电池养护)。
 布局只声明组件位置，社区插件另行安装。试用插件的布局和快捷键只在本机配置。
 
+Home Manager 激活时对独立检出的 `githubHeatmapRevive` 2.1.0 应用[热力图补丁](./warden/githubHeatmapRevive-2.1.0.patch)。
+同账号、同周起始日的顶栏实例共享在途请求，日历数据不变时保留已有缓存。用 `python3 scripts/test-dms-heatmap.py` 在 Wayland 会话中执行合成双屏测试。
+插件目录独立于 Home Manager generation。升级前如需撤销本地修改，在仓库根目录执行以下命令。保留[激活步骤](./dms-plugin-patches.nix)时，下次 `hms` 会为匹配的版本重新应用补丁。
+
+```bash
+plugin="$HOME/.config/dms/plugins/githubHeatmapRevive"
+patch="$PWD/home/dot/desktop-shells/warden/githubHeatmapRevive-2.1.0.patch"
+git -C "$plugin" apply -R --check "$patch" &&
+  git -C "$plugin" apply -R "$patch" &&
+  dms ipc call plugins reload githubHeatmapRevive
+```
+
 回退时使用上一个 Home Manager generation 的 `activate`。若曾用 systemd 覆盖文件试用其他外壳，
 一并核对 `DropInPaths` 和实际进程的 QML 路径。布局单独备份，恢复前先比较后续变动。
 

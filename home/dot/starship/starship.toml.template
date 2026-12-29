@@ -127,8 +127,8 @@ disabled = false
 
 [custom.status_dot]
 when = 'test -z "$VIRTUAL_ENV" && test -z "$DIRENV_DIR" && test ! -f package.json && test ! -f Cargo.toml && test ! -f go.mod'
-command = 'echo ""'
-format = "[$output ](bold primary)"
+shell = ["/run/current-system/sw/bin/sh"]
+format = "[ ](bold primary)"
 
 [character]
 success_symbol = "[](bold primary)"

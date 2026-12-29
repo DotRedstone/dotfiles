@@ -10,6 +10,12 @@ searchentry:not(.error):not(.warning):focus-within {
   outline: 2px solid @warden_on_selection;
   outline-offset: -2px;
 }
+@media not (prefers-contrast: more) {
+  box:not(.linked):not(.dialog-action-area):not(.response-area) > button.text-button.destructive-action:not(.flat):not(:disabled):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+  }
+}
 .dialog-action-area button.text-button:not(.destructive-action):focus-visible {
   outline: 2px solid currentColor;
   outline-offset: -3px;

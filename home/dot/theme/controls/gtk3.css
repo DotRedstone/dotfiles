@@ -16,6 +16,14 @@ box:not(.linked):not(.dialog-action-area) > button.text-button:not(.flat):not(.s
 box:not(.linked):not(.dialog-action-area) > button.text-button:not(.flat):not(.suggested-action):not(.destructive-action):not(:disabled):focus:active {
   -gtk-outline-radius: 8px;
 }
+box:not(.linked):not(.dialog-action-area):not(.response-area) > button.text-button.destructive-action:not(.flat):not(:disabled):focus {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+  -gtk-outline-radius: 12px;
+}
+box:not(.linked):not(.dialog-action-area):not(.response-area) > button.text-button.destructive-action:not(.flat):not(:disabled):focus:active {
+  -gtk-outline-radius: 8px;
+}
 .dialog-action-area button.text-button:not(.destructive-action):focus {
   outline: 2px solid currentColor;
   outline-offset: -3px;

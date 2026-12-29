@@ -1,54 +1,45 @@
-# 编辑器 (NixVim)
+# 编辑器（NixVim）
 
-本系统通过 [NixVim](https://github.com/nix-community/nixvim) 声明式配置 Neovim。插件、快捷键和配色分别由 `home/dot/nixvim/` 中的模块维护。
+## 按任务打开
 
-## 核心快捷键 (Leader = Space)
+| 命令 | 行为 |
+| --- | --- |
+| `nview 文件` | 只读预览单个文本文件。用 `/` 搜索，`n` / `N` 遍历结果，`w` 切换折行，`q` 退出，`e` 从当前位置切入完整编辑器。 |
+| `nvim 文件` | 直接编辑。优先定位 Git 根目录，其次查找语言项目标记，最后使用文件所在目录。 |
+| `nvim 目录` | 以指定目录为搜索范围并打开文件树。 |
+| `nvim` | 启动页提供找文件、搜文本、浏览目录、恢复布局和最近文件。 |
 
-### 文件与系统
-| 按键 | 功能 |
-| :--- | :--- |
-| `<leader>e` | 切换 Snacks 文件树 |
-| `<leader>ff` / `<leader>fg` | 用 Snacks 查找文件 / 搜索文本 |
-| `<leader>fF` / `<leader>sG` | 用 Telescope 查找文件 / 搜索文本 |
-| `H` / `L` | 切换到上一个 / 下一个缓冲区 |
-| `<leader>fr` | 查看最近打开的文件 |
-| `<leader>w` | 保存文件 |
-| `<leader>q` | 退出 |
+`nview` 可从文件管理器的“打开方式”中选择。预览不启动插件、LSP 或 AI，不读取 modeline，不写交换文件、撤销文件或 ShaDa。超过 1 MiB 或平均每行超过 1000 字节时关闭高亮和折行。文件仍会整体读入内存，超大日志建议用 `less`。按 `e` 会重新从磁盘读取文件。
 
-### 代码与 LSP
-| 按键 | 功能 |
-| :--- | :--- |
-| `gd` | 跳转至定义 (Goto Definition) |
-| `gr` | 查看引用 (References) |
-| `K` | 悬浮显示文档 (Hover) |
-| `<leader>ca` | 执行代码操作 (Code Action) |
-| `<leader>cf` | 格式化当前文件 |
-| `<leader>rn` | 变量重命名 |
-| `s` | 启动 Flash 快速跳转 |
+## 编辑与导航
 
-### Git 协作
-| 按键 | 功能 |
-| :--- | :--- |
-| `<leader>gg` | 启动 Lazygit |
-| `<leader>ghs` | 暂存当前 Hunk |
-| `<leader>ghr` | 重置当前 Hunk |
+前缀键为空格。按下后稍等可查看分组提示，`空格 ?` 可搜索快捷键。表中连写的字母按顺序输入。
 
-## 核心插件
+| 按键 | 操作 |
+| --- | --- |
+| `空格 空格` / `空格 /` / `空格 ,` | 找文件、搜索项目文本、切换文件。Snacks 统一提供选择器和预览。 |
+| `空格 e` / `空格 fr` / `空格 fl` | 文件树、最近文件、搜索当前文件中的行 |
+| `空格 w` / `空格 q` | 保存、关闭当前文件。新文件提示输入路径，有修改时可保存、放弃或取消。退出整个编辑器用 `:qa`。 |
+| `H` / `L` / `空格 bb` | 上一个、下一个、上次访问的文件 |
+| `空格 bp` / `空格 bo` | 切换固定、关闭其他已保存且未固定的普通文件 |
+| `空格 -` / `空格 竖线` / `Ctrl-h/j/k/l` | 水平分屏、垂直分屏、切换窗口 |
+| `空格 pc` / `空格 pp` / `空格 pt` | 定位当前文件的项目、选择项目、打开终端 |
+| `空格 ps` / `空格 pr` | 按目录和分支手动保存、恢复布局。退出时不自动覆盖，存在未保存修改时阻止恢复。 |
+| `空格 uw` / `空格 us` / `空格 uh` | 切换折行、拼写检查、行内类型提示 |
+| `空格 gg` / `空格 gd` / `空格 ghp` | Lazygit、Git 差异、当前改动块预览 |
+| `空格 ghs` / `空格 ghr` | 暂存改动块、还原改动块。还原会丢弃该块的修改。 |
 
-- **界面**由 MD3E 标签栏、Lualine 状态栏、Noice 命令行和 Which-key 按键提示组成。
-- **导航与会话**使用 Snacks 文件树、选择器和通知，另有 Telescope 搜索、Flash 跳转和 Persistence 会话恢复。
-- **编码**: `treesitter` (高亮), `lsp` (LSP 支持), `conform-nvim` (格式化), `lint` (诊断), `blink-cmp` (补全)。
-- **AI**: `copilot-lua` & `blink-copilot`。
+## 代码、补全和保存
 
-## 配色方案
+- `gd` 转到定义，`K` 查看文档，`grr` 查引用，`grn` 重命名，`gra` 执行代码操作。用 `空格 cs` 打开文件大纲，`空格 xx` 查看诊断，`[d` / `]d` 跳转，`空格 xd` 查看详情。
+- Blink 整合 LSP、路径、原生片段和缓冲区文本。候选默认不预选。用 `Tab` / `Shift-Tab` 或 `Ctrl-n` / `Ctrl-p` 选择，回车或 `Ctrl-y` 接受，`Ctrl-e` 取消。没有选中候选时回车换行。
+- 保存默认不触发 Conform 格式化。`空格 cf` 手动格式化，`空格 uf` 仅切换当前缓冲区的保存时格式化。Python 由 Pyright 和 Ruff 提供语言支持，`空格 ci` 另行执行 Ruff 修复、整理导入和格式化，可能删除未使用的导入。
+- `空格 aa` 为当前文件切换 Copilot 行内建议，`Alt-l` 接受，`Alt-w` 接受一个词，`Alt-e` 取消。`空格 ac` 打开或关闭 CopilotChat。两者按需加载。AI 功能可能向外部服务发送内容，文件名过滤无法识别所有敏感信息。
 
-MD3E 标签栏可点击切换缓冲区。当前标签页有两个及以上普通编辑窗口时，各窗口上方显示父目录和文件名。标签栏和分屏标题由 [colorscheme.nix](../home/dot/nixvim/colorscheme.nix) 绘制，Bufferline 专用的固定和批量关闭快捷键已移除。
+## MD3E 与维护
 
-DMS 通过 Matugen 渲染 NixVim 的配色模板。切换 Home Manager 后，若调色板仍为旧版，可在 DMS 中重新应用配色，再切回 Neovim。
-- [DMS 模板入口](../home/dot/desktop-shells/user-templates.toml)读取 `~/.dotfiles/home/dot/nixvim/colors.lua.template`，独立工作区中的模板需合入该目录后才会参与渲染。
-- 渲染路径: `~/.cache/nvim_colors.lua`
-- 启动、重新获得焦点或在编辑器内保存调色板时，按 `base` 的亮度选择 Latte 或 Mocha。调色板未变化时跳过重载。
+[标签栏与状态栏](../home/dot/nixvim/bars.nix)使用 Neovim 原生接口。可点击标签切换文件，同名文件附带目录，窄窗口优先保留当前文件。多个普通编辑窗口并排时显示各自的路径。
 
-相关链接：
-- [DMS 视觉系统](./dms.md)
-- [终端 (Ghostty)](./terminal-ghostty.md)
+[DMS 模板入口](../home/dot/desktop-shells/user-templates.toml)读取 `~/.dotfiles/home/dot/nixvim/colors.lua.template`，由 Matugen 渲染到 `~/.cache/nvim_colors.lua`。完整编辑器在启动、重新获得焦点和保存调色板时检查色值，按背景亮度选择 Latte 或 Mocha。只读预览在启动时取色。调色板未更新时可在 DMS 中重新应用配色。
+
+模块边界和验证方法见 [NixVim 模块说明](../home/dot/nixvim/README.md)。另见 [DMS 视觉系统](./dms.md) 和 [Ghostty](./terminal-ghostty.md)。

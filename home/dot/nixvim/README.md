@@ -7,12 +7,18 @@
 | --- | --- |
 | 启用、编辑器别名与基础依赖 | `core.nix`、`packages.nix` |
 | 通用行为 | `options.nix`、`autocmds.nix`、`diagnostics.nix` |
-| 快捷键 | `keymaps.nix` |
-| 配色 | `colorscheme.nix`、`colors.lua.template` |
+| 独立只读预览与桌面入口 | `preview.nix` |
+| 快捷键、项目目录与布局 | `keymaps.nix`、`workspace.nix` |
+| 配色、标签栏与状态栏 | `colorscheme.nix`、`colors.lua.template`、`bars.nix` |
 | 插件分类 | `plugins/default.nix` 与 `plugins/*.nix` |
 
 插件新增或调整要放进现有最贴近的分类；只有新类别确实独立时才新建一个
 `plugins/<category>.nix` 并在 `plugins/default.nix` 导入。键位优先归属
 `keymaps.nix`，不要将无关键位塞进插件文件。
 
-验证：`home-manager build --flake .#dot@warden`。
+在仓库根目录执行 `home-manager build --flake .#dot@warden`。构建完成后用
+`nix shell nixpkgs#bubblewrap -c scripts/test-nixvim.sh ./result` 在隔离目录中检查
+项目定位、LSP、保存、布局、标签和大文件行为。省略 `./result` 时检查当前 Home Manager 世代。
+
+交互回归时用 `nview README.md` 测试搜索、退出以及按 `e` 进入编辑后的光标位置。
+日常操作见 [编辑器指南](../../../docs/editor-nixvim.md)。

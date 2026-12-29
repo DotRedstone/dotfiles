@@ -31,18 +31,29 @@ Fish 的 `nrs`、`nrb`、`hms` 通过 `warden-build` 在独立的用户 scope �
 
 默认使用 [Drive 分目录挂载](../home/dot/s3-mount/README.md)。DMS 主入口为 `~/Share`，`~/Cloud` 只保留兼容链接。OAuth 配置由 [SOPS](secrets-sops.md) 渲染，运行期副本和套接字位于各服务的私有运行目录。
 
+从六盘直挂切换后端或回退世代前，暂停写入并关闭待写回文件。当前只有 Backups 归档计时器。先暂停该计时器，确认旧的 `warden-sync-Documents.timer` 已停用，等待两项任务结束。以下只读检查逐盘验证可见挂载及独立的 VFS 写回状态，Share 的统计只代表自身。
+
 ```bash
-systemctl --user status warden-drive-activity
-systemctl --user list-timers 'warden-sync-*'
-for name in Share Pictures Music Videos Archive; do
-  findmnt --mountpoint "$HOME/$name"
-  rclone rc --unix-socket "$XDG_RUNTIME_DIR/warden-${name,,}/rc.sock" vfs/stats
-done
+(
+  set -euo pipefail
+  systemctl --user list-units --all --plain --no-legend warden-sync-{Documents,Backups}.{timer,service} |
+    awk '$3 != "inactive" { print $1, $3; busy=1 } END { exit busy }'
+  for name in Share Pictures Music Videos Archive Documents; do
+    printf '检查 %s\n' "$name"
+    findmnt -rn -M "$HOME/$name" -t fuse.rclone >/dev/null
+    [[ $(stat -f -c %T "$HOME/$name") == fuse ]]
+    timeout 10s rclone rc --unix-socket "${XDG_RUNTIME_DIR:?}/warden-${name,,}/rc.sock" vfs/stats |
+      jq -es 'length == 1 and (.[0].diskCache | [.uploadsQueued, .uploadsInProgress, .erroredFiles] == [0, 0, 0])' >/dev/null
+  done
+  echo '六个挂载的 VFS 写回检查通过'
+)
 ```
 
-切换前暂停写入，逐一确认 `uploadsQueued`、`uploadsInProgress` 和 `erroredFiles` 均为零，并另行校验重要文件。保留旧缓存，勿清理可能含待写回文件的目录。后端由 [云盘模块](../home/dot/s3-mount/default.nix) 的 `warden.cloud.backend` 选择。
+未通过就停止切换。挂载或套接字不可达、统计缺失、仍在排队或上传、有失败文件时，保留缓存，排查后重查六盘。通过后仍须另行核对重要文件的云端内容。Documents 和 Pictures 下层的 Btrfs 绑定挂载应保留。
 
-回退到 `"s3"` 时先核实同步任务已结束，构建通过后停止当前挂载，保留并移走本地 Cloud 兼容目录，确认挂载点为空后再激活 Home Manager。将 DMS 连接切到 `~/Cloud`。仅 S3 模式使用本机上传通知和 `warden-cloud-status.timer` 检查网关。S3 本机队列清空只代表网关已接收。切回 `"drive"` 前核对网关和云端状态，卸载 S3 后再恢复兼容目录。两个后端不共用缓存，切换不会迁移待写回文件。
+首次从旧版 Documents 双向同步迁移时，先停用旧计时器并等任务结束，按[迁移与恢复步骤](../home/dot/s3-mount/README.md#直挂目录)保留原件和基线，直挂后再验六盘。回退到旧同步版本前，先防止旧计时器随激活自动启动。卸载直挂、恢复本地副本并核对两端与基线前，禁止在空目录或直挂目录上运行旧同步。
+
+后端由 [云盘模块](../home/dot/s3-mount/default.nix) 的 `warden.cloud.backend` 选择。回退到 `"s3"` 时，构建和写回检查通过后停止当前直挂，保留并移走本地 Cloud 兼容目录，确认挂载点为空后再[持锁激活 Home Manager](./desktop-integration.md#部署与回退)。将 DMS 连接切到 `~/Cloud`。仅 S3 模式使用本机上传通知和 `warden-cloud-status.timer` 检查网关。S3 本机队列清空只代表网关已接收。切回 `"drive"` 前核对网关和云端状态，卸载 S3 后再恢复兼容目录。两个后端不共用缓存，切换不会迁移待写回文件。
 
 ## AI 工具用量
 

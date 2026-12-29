@@ -38,6 +38,30 @@ assert(not require("persistence").active())
 assert(not package.loaded.copilot and not package.loaded.CopilotChat)
 assert(fn.maparg("grr", "n") ~= "" and fn.maparg("gr", "n") == "")
 wait_for("nil_ls")
+local picker = require("snacks.picker.config")
+local function layout(cols, rows)
+  vim.o.columns, vim.o.lines = cols, rows
+  return picker.layout(picker.get({ source = "files" }))
+end
+local cols, rows = vim.o.columns, vim.o.lines
+local wide = layout(135, 32)
+assert(wide.layout[1].win == "input" and wide.layout[2].box == "horizontal")
+assert(layout(76, 34).layout[2].box == "vertical")
+assert(vim.tbl_contains(layout(60, 20).hidden, "preview"))
+vim.o.columns, vim.o.lines = cols, rows
+for _, source in ipairs({ "files", "grep", "grep_word" }) do
+  local home = picker.get({ source = source, cwd = vim.env.HOME })
+  local project = picker.get({ source = source, cwd = fn.getcwd() })
+  assert(not home.hidden and vim.tbl_contains(home.exclude, "node_modules"))
+  assert(vim.fn.count(home.args, "--max-depth") == 1)
+  assert(project.hidden and not vim.tbl_contains(project.args or {}, "--max-depth"))
+end
+for cap, body in pairs({ Md3eListCap = "SnacksPickerListCursorLine", Md3eMenuCap = "BlinkCmpMenuSelection",
+  Md3eInputCap = "SnacksPickerInput" }) do
+  local edge = api.nvim_get_hl(0, { name = cap, link = false })
+  local fill = api.nvim_get_hl(0, { name = body, link = false })
+  assert(edge.fg and edge.fg == fill.bg, cap)
+end
 vim.cmd.vsplit("b/default.nix")
 assert(vim.wait(1000, function() return vim.wo.winbar ~= "" end))
 assert(tabs():find("a/default.nix", 1, true) and tabs():find("b/default.nix", 1, true), tabs())

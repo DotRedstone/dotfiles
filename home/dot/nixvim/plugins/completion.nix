@@ -23,7 +23,11 @@
           "<CR>" = [ "accept" "fallback" ];
         };
         completion = {
-          menu = { auto_show = true; border = "rounded"; };
+          menu = {
+            auto_show = true;
+            border = "rounded";
+            draw = { padding = 2; gap = 2; };
+          };
           list.selection = { preselect = false; auto_insert = false; };
           documentation = {
             auto_show = true;

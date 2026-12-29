@@ -17,7 +17,14 @@ let
     vim.o.ignorecase = true
     vim.o.smartcase = true
     vim.o.mouse = "a"
-    vim.o.statusline = "  只读   %<%t  %=  / 搜索   w 折行   e 编辑   q 退出    %l:%c  %p%%  "
+    local function status()
+      local keys = vim.o.columns >= 72 and "/ 搜索   w 折行   " or ""
+      local pos = vim.o.columns >= 52 and "   %l:%c  %p%%  " or " "
+      vim.o.statusline = " %#NviewCap#%#NviewChip# 只读 %#NviewCap#%#StatusLine# %<%t %= "
+        .. keys .. "%#NviewCap#%#NviewChip# e 编辑   q 退出 %#NviewCap#%#StatusLine#" .. pos
+    end
+    status()
+    vim.api.nvim_create_autocmd("VimResized", { callback = status })
 
     -- 只解析模板产生的色值，不执行用户目录中的 Lua。
     local path = vim.fn.expand("~/.cache/nvim_colors.lua")
@@ -32,13 +39,18 @@ let
       local set = vim.api.nvim_set_hl
       set(0, "Normal", { fg = p.text, bg = p.base })
       set(0, "LineNr", { fg = p.subtext0, bg = p.base })
-      set(0, "StatusLine", { fg = p.on_primary_container or p.text, bg = p.primary_container, bold = true })
+      set(0, "StatusLine", { fg = p.subtext0 or p.text, bg = p.base })
+      set(0, "NviewCap", { fg = p.primary_container or p.primary, bg = p.base })
+      set(0, "NviewChip", { fg = p.on_primary_container or p.base, bg = p.primary_container or p.primary, bold = true })
       set(0, "Search", { fg = p.on_primary, bg = p.primary })
       set(0, "Visual", { fg = p.on_primary_container, bg = p.primary_container })
       for group, color in pairs({ Statement = p.primary, PreProc = p.primary, Type = p.secondary,
         Identifier = p.secondary, Constant = p.tertiary, Comment = p.subtext0, Special = p.tertiary }) do
         set(0, group, { fg = color })
       end
+    else
+      vim.api.nvim_set_hl(0, "NviewChip", { link = "Visual" })
+      vim.api.nvim_set_hl(0, "NviewCap", { link = "StatusLine" })
     end
     vim.api.nvim_create_autocmd("BufReadPost", {
       callback = function(ev)

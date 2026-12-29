@@ -117,6 +117,13 @@
       local modes = { n = "NORMAL", i = "INSERT", v = "VISUAL", V = "LINES",
         ["\22"] = "BLOCK", c = "COMMAND", R = "REPLACE", t = "TERM" }
       _G.md3e_status = function()
+        local ft = vim.bo.filetype
+        if ft == "snacks_picker_input" or ft == "snacks_picker_list" then
+          local hint = vim.o.columns >= 86 and "↑↓ 选择    Alt-P 预览    " or ""
+          return " " .. pill("TabActive", ft == "snacks_picker_input" and "  搜索" or "󰙅  浏览")
+            .. " %<" .. literal(fn.fnamemodify(fn.getcwd(), ":~")) .. " %= " .. hint
+            .. pill("TabVisible", "Enter 打开") .. " " .. pill("TabVisible", "Esc 返回") .. " "
+        end
         local mode = fn.mode():sub(1, 1)
         local group = mode == "i" and "Insert" or mode == "R" and "Error"
           or mode == "n" and "TabActive" or "Visual"

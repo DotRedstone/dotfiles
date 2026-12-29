@@ -143,8 +143,8 @@ Blueman 托盘按 `blueman-tray`、`blueman-active` 和 `blueman-disabled` 选�
 - [Orca IDE](../harness/orca.nix) 使用纯数据主题。Matugen 生成 `~/.local/share/warden-orca`，首次生成后执行 `orca-ide plugin validate ~/.local/share/warden-orca` 和 `orca-ide plugin dev load ~/.local/share/warden-orca`。在 Orca 的外观设置中选「系统」，分别指定 Warden MD3E Light 和 Warden MD3E Dark。使用开发目录保留主题文件的更新能力。若客户端未检测到变动，执行 `orca-ide plugin dev reload ~/.local/share/warden-orca`。回退时选回原主题，再执行 `orca-ide plugin dev unload ~/.local/share/warden-orca`。
 
 - [公共控件样式](../theme/controls/) 由 GTK 3、GTK 4 和 Qt Widgets 分别加载。GTK 在 Matugen 模板末尾追加样式，个人 `gtk.css` 保留对同目录 `noctalia.css` 的导入。Qt Quick、libadwaita 和自绘控件需单独核对。KDE 文件窗口继续用 WardenFiles。
-  - [Qt 模块](../theme/qt.nix) 为 Qt 5 和 Qt 6 分别构建 [Warden 样式插件](../theme/controls/warden.cpp)。qt5ct 与 qt6ct 选择 Warden 并提供动态调色板。原生模式不设置全局 `QT_STYLE_OVERRIDE`，清空 `Interface/stylesheets`。Warden 以 Breeze 为基础，定制普通按钮、输入框、下拉框、步进器、标签页、表头、分组框、停靠标题、列表焦点和进度条着色。菜单、工具栏、勾选标记、滑块、滚动条和复杂布局沿用基类。缺少 Breeze 或 Qt 5 进程没有程序名时，插件改用 Fusion 作为基类。
-  - 搜索框、普通输入框和对话框操作按钮的目标高度分别为 40、36 和 38 逻辑像素，字体或应用布局可增大实际高度。Qt 对话框内带边框和清除按钮的输入框使用搜索框样式，表格行内编辑器保留原生布局。GTK 保留组合按钮和错误、警告状态，建议与危险操作保留原生语义配色，独立危险按钮使用前景色焦点环。
+  - [Qt 模块](../theme/qt.nix) 为 Qt 5 和 Qt 6 分别构建 [Warden 样式插件](../theme/controls/warden.cpp)。qt5ct 与 qt6ct 选择 Warden 并提供动态调色板。原生模式不设置全局 `QT_STYLE_OVERRIDE`，清空 `Interface/stylesheets`。Warden 以 Breeze 为基础，定制普通按钮、输入框、下拉框、步进器、标签页、表头、分组框、停靠标题、列表焦点和进度条着色。菜单、工具栏、勾选标记、滚动条和复杂布局沿用基类。普通无刻度滑块仅在启用时为圆形手柄补上强调色描边，增强对比时使用文字色。轨道和命中区域由基类决定。缺少 Breeze 或 Qt 5 进程没有程序名时，插件改用 Fusion 作为基类。
+  - 搜索框、普通输入框和对话框操作按钮的目标高度分别为 40、36 和 38 逻辑像素，字体或应用布局可增大实际高度。Qt 对话框内带边框和清除按钮的输入框使用搜索框样式，表格行内编辑器保留原生布局。GTK 保留组合按钮和错误、警告状态，GTK 4 普通表单的独立危险按钮使用 `error_container` 和 `on_error_container`，增强对比时沿用原生配色。确认框的操作区保留原有危险色。
   - 明暗模式下分别用 Tab 检查焦点轮廓、按压圆角和禁用菜单项，确认复选框切换时标签不偏移。检查 GTK 开关和进度条、横纵滑块与滚动条两端，以及 Qt 拆分菜单、下拉箭头与步进按钮。GTK 覆盖式滚动条沿用原生收起行为。
   - GTK 4 跟随增强对比和减少动效偏好。Qt 6.10 起读取增强对比偏好，Qt 6.12 起读取减少动效偏好。Qt 5/6 也可按进程设置 `WARDEN_HIGH_CONTRAST=1` 或 `WARDEN_REDUCED_MOTION=1`。减少动效时关闭 Warden 按钮过渡，原生忙碌指示器保留进度反馈。
   - 切换后检查 `systemctl --user show-environment` 中的 Qt 路径和 qtct 平台主题。已启动的桌面进程可能仍向子程序传递旧的 Fusion 覆盖值。重新登录后检查 qt5ct 和 qt6ct 的风格选择以及菜单、输入框和弹窗。
@@ -156,13 +156,13 @@ Blueman 托盘按 `blueman-tray`、`blueman-active` 和 `blueman-disabled` 选�
 
 ### 公共控件回归测试
 
-[测试脚本](../../../scripts/test-toolkit.py) 需要 Python 3.11+、PyGObject、GTK 3/4 类型库、adw-gtk3、支持 XCB 的 Pillow、PyQt5/6、qt5ct/qt6ct 插件、Xvfb 和 Matugen。默认测试 Warden，使用当前会话的插件路径和 `~/.config/matugen/config.toml`。可用 `--controls` 指定另一版样式目录。构建后可在子 Shell 中对照三种样式，避免更改当前会话。
+[测试脚本](../../../scripts/test-toolkit.py) 需要 Python 3.11+、PyGObject、GTK 3/4 类型库、adw-gtk3、支持 XCB 的 Pillow、PyQt5/6、qt5ct/qt6ct 插件、Xvfb 和 Matugen。默认测试 Warden，使用当前会话的插件路径和 `~/.config/matugen/config.toml`。可用 `--controls` 指定另一版样式目录。构建后可在子 Shell 中对照三种样式。指定 `WARDEN_TEST_PROFILE` 时，测试会优先使用候选配置中的工具和插件，核对进程实际加载的 Warden 库，避免 Qt 5 通过 PATH 误加载已安装版。
 
 ```bash
 (
   out=$(mktemp -d)
   echo "$out"
-  export QT_PLUGIN_PATH="$(printf '%s:' "$PWD"/result/home-path/lib/qt-*/plugins)${QT_PLUGIN_PATH:-}"
+  export WARDEN_TEST_PROFILE="$PWD/result/home-path"
   config=result/home-files/.config/matugen/config.toml
   python3 scripts/test-toolkit.py --config "$config" "$out/normal"
   GDK_SCALE=2 QT_SCALE_FACTOR=1.5 python3 scripts/test-toolkit.py --config "$config" --width 380 "$out/scaled"

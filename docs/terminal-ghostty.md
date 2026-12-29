@@ -162,6 +162,23 @@ Shell 启动和输错命令时均不会触发建库。
 已确认远端有对应 terminfo 时，可用 `ssh -o "SetEnv=TERM=$TERM" host` 单次保留原类型。
 远端的 Shell、快捷键和提示符由远端配置决定。
 
+## 远程文件传输
+
+在本地 Fish 使用 [远程文件命令](../home/dot/fish/transfer.nix)。按 `Alt+A` 搜索“远程”，也可在命令后按 Tab 补全主机。下表的 `sample` 代表 SSH 别名。
+
+| 命令 | 操作 |
+| --- | --- |
+| `yr` | 选择主机，Esc 取消。Yazi 的 `1` 是本地，`2` 是远程。在来源按 `y`，切换标签后按 `p` 复制 |
+| `yr sample /srv/data` | 直接打开指定的远程目录，省略目录时从远程家目录开始 |
+| `yr --gui` | 选择主机，用 Dolphin 双栏浏览本地目录和 SFTP 地址 |
+| `send ./report.pdf` | 选择主机，上传到远程家目录 |
+| `send sample ./results incoming` | 上传整个目录到远端的 `incoming/`。将源改成 `./results/` 则只传目录内容 |
+| `pull sample results/report.pdf` | 下载到本地当前目录，可在末尾追加本地目标目录。只给源路径时选择主机 |
+
+`send` 和 `pull` 需要两端都有支持 `-s` 的 rsync。默认跳过同名文件，不删除目标端多余文件。将 `--dry-run` 放在主机名前可预览，`--replace` 允许更新同名文件。中断后重跑同一命令可复用目标端 `.rsync-partial/` 中的数据。相对远程路径从家目录开始，含空格的路径加引号。
+
+`yr` 用 OpenSSH 和 [临时 SSHFS 目录](../pkgs/warden-remote/browse.sh) 访问远端，SSH 标签内的编辑、移动和删除直接作用于远程文件。待复制完成后退出 Yazi，程序会卸载并清理临时目录。若提示目录占用，关闭占用程序后按提示卸载。当前会话不支持 FUSE 时可用 `yr --gui` 或 `sftp sample`。Dolphin 使用 KIO，遇到无法解析的 SSH 别名时可用 `Ctrl+L` 输入 `sftp://用户@主机:端口/`。
+
 ## 旧缩写迁移
 
 | 原缩写 | 新缩写 | 作用 |

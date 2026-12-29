@@ -34,7 +34,7 @@ let
 
           /* 限定在正文内的普通文字链接，跳过按钮和图标。 */
           & :is(p, li, article) a:any-link:not([class], [role], [style], :has(*)) {
-            color: var(--wd-reader-accent) !important;
+            color: var(--wd-reader-accent);
           }
         }
       }
@@ -121,7 +121,7 @@ in
 
   programs.zen-browser.profiles.dot = {
     userChrome = ''
-      @import url("file://${config.home.homeDirectory}/.cache/noctalia/zen-browser/zen-userChrome.css");
+      @import url("file://${config.home.homeDirectory}/.cache/noctalia/zen-browser/zen-userChrome.css") (forced-colors: none) and (not (prefers-contrast: more));
 
       /* 动态主题通过 Gecko 提供颜色。停用扩展后继续使用启动时的 Matugen 色板。 */
       :root[style*="--lwt-tab-line-color:"][style*="--toolbar-field-border-color:"] {
@@ -140,6 +140,8 @@ in
         font-family: "Maple Mono NF", "FZYJHK B", sans-serif !important;
       }
 
+      /* 强制色和增强对比度下保留原生选中态及轮廓。 */
+      @media (forced-colors: none) and (not (prefers-contrast: more)) {
       /* 浮动面板可能继承系统明暗，底色与文字均取自同一套 Zen 色板。 */
       :root {
         --wd-panel: color-mix(in srgb, var(--wd-surface, Canvas) 91%, var(--wd-accent, AccentColor)) !important;
@@ -229,6 +231,11 @@ in
         }
         #urlbar[focused]:not([open]) .urlbar-background {
           background: var(--wd-active) !important;
+        }
+        #urlbar[focused="true"]:not([suppress-focus-border]) > .urlbar-background {
+          outline: var(--focus-outline, 2px solid CanvasText) !important;
+          outline-color: var(--wd-fg, CanvasText) !important;
+          outline-offset: -2px !important;
         }
         #navigator-toolbox :is(toolbarbutton, .tabbrowser-tab):focus-visible {
           outline: 2px solid var(--wd-muted, CanvasText) !important;
@@ -397,8 +404,10 @@ in
 
       @media (prefers-reduced-motion: no-preference) {
         .tabbrowser-tab .tab-background, #urlbar .urlbar-background, #tabs-newtab-button {
-          transition: background-color 150ms ease-out, border-radius 210ms cubic-bezier(.2, 0, 0, 1) !important;
+          /* 换色时背景和前景同帧更新。 */
+          transition: border-radius 210ms cubic-bezier(.2, 0, 0, 1) !important;
         }
+      }
       }
     '';
   };

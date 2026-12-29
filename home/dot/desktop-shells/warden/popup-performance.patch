@@ -1,0 +1,115 @@
+--- a/Modules/Notifications/Popup/NotificationPopupManager.qml
++++ b/Modules/Notifications/Popup/NotificationPopupManager.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+
+ import QtQuick
++import Quickshell.Services.Notifications
+ import qs.Common
+ import qs.Modules.Notifications
+ import qs.Services
+@@ -156,7 +157,27 @@
+         return popupWindows.filter(p => _isValidWindow(p) && p.visible && p.presenting);
+     }
+
+-    function _sync(newWrappers) {
++    // 只对同时投递到焦点屏的普通通知错开窗口创建。到时重新读取队列，
++    // 避免给已撤回或已被挤出的通知创建窗口，也不延迟现有窗口的退出。
++    property Timer mirrorTimer: Timer {
++        interval: Math.min(100, manager.motionStagger)
++        onTriggered: manager._sync(NotificationService.visibleNotifications, true)
++    }
++
++    function _deferMirror(wrapper) {
++        if (!motionStagger || SettingsData.notificationFocusedMonitor || ShellLayout.realScreens.length < 2)
++            return false;
++        const timeout = wrapper.timer?.interval ?? 0;
++        if (wrapper.urgency === NotificationUrgency.Critical || (timeout > 0 && timeout <= mirrorTimer.interval + Theme.notificationEnterDuration))
++            return false;
++        const focused = CompositorService.getFocusedScreen();
++        if (!focused || focused.name === modelData?.name)
++            return false;
++        return SettingsData.getFilteredScreens("notifications").includes(focused)
++            && !(SettingsData.dankIslandEnabled && SettingsData.dankIslandHandlesNotifications(focused));
++    }
++
++    function _sync(newWrappers, flushMirror = false) {
+         _syncingVisibleNotifications = true;
+         for (const p of popupWindows.slice()) {
+             if (!_isValidWindow(p) || p.exiting)
+@@ -167,7 +188,15 @@
+             }
+         }
+         for (const w of newWrappers) {
+-            if (w && !_hasWindowFor(w) && NotificationService.isFocusedScreen(manager.modelData))
++            if (!w || _hasWindowFor(w) || !NotificationService.isFocusedScreen(manager.modelData))
++                continue;
++            if (!flushMirror && _deferMirror(w)) {
++                if (!mirrorTimer.running)
++                    mirrorTimer.start();
++                continue;
++            }
++            // processQueue 先发布列表，再设置 popup，只有延后执行时才能检查该标志。
++            if (!flushMirror || w.popup)
+                 _insertAtTop(w);
+         }
+         _syncingVisibleNotifications = false;
+@@ -533,6 +562,7 @@
+     }
+
+     function cleanupAllWindows() {
++        mirrorTimer.stop();
+         sweeper.stop();
+         destroyTimer.stop();
+         motionTimer.stop();
+--- a/Modules/WorkspaceOverlays/NiriOverviewOverlay.qml
++++ b/Modules/WorkspaceOverlays/NiriOverviewOverlay.qml
+@@ -136,7 +136,9 @@
+                 }
+
+                 screen: modelData
+-                visible: overlayVisible
++                // 非焦点屏无需全屏透明窗口。搜索退出期间保留原屏直到动效结束。
++                visible: overlayVisible && (isActiveScreen || isSpotlightScreen)
++                property bool launcherRequested: false
+                 color: "transparent"
+
+                 WlrLayershell.namespace: "dms:niri-overview-spotlight"
+@@ -246,13 +248,18 @@
+
+                         if (event.isAutoRepeat || !event.text)
+                             return;
++                        // 首次文本输入同步创建搜索框，方向键和退出键不加载启动器。
++                        overlayWindow.launcherRequested = true;
+                         if (!overlayWindow.launcherContent?.searchField)
+                             return;
+                         const trimmedText = event.text.trim();
+                         overlayWindow.launcherContent.searchField.text = trimmedText;
+                         overlayWindow.launcherContent.controller.setSearchQuery(trimmedText);
+                         niriOverviewScope.showSpotlight(overlayWindow.screen.name);
+-                        Qt.callLater(() => overlayWindow.launcherContent.searchField.forceActiveFocus());
++                        Qt.callLater(() => {
++                            if (overlayWindow.shouldShowSpotlight)
++                                overlayWindow.launcherContent?.searchField?.forceActiveFocus();
++                        });
+                         event.accepted = true;
+                     }
+                 }
+@@ -380,7 +387,7 @@
+                         Loader {
+                             id: fullLauncherLoader
+                             anchors.fill: parent
+-                            active: !overlayWindow.useSpotlightStyle
++                            active: overlayWindow.launcherRequested && !overlayWindow.useSpotlightStyle
+                             sourceComponent: LauncherContent {
+                                 parentModal: overlayWindow.fakeParentModal
+                             }
+@@ -389,7 +396,7 @@
+                         Loader {
+                             id: spotlightLauncherLoader
+                             anchors.fill: parent
+-                            active: overlayWindow.useSpotlightStyle
++                            active: overlayWindow.launcherRequested && overlayWindow.useSpotlightStyle
+                             sourceComponent: SpotlightLauncherContent {
+                                 parentModal: overlayWindow.fakeParentModal
+                             }

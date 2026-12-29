@@ -1,4 +1,4 @@
-"""同步 Codex Desktop 的两套原生色板和默认字体，保留客户端管理的其他设置。"""
+"""仅更新 Codex Desktop 已选自定义色板中的受管颜色。"""
 
 import json
 import os
@@ -24,19 +24,18 @@ def sync(home):
     if palettes.keys() != keys:
         raise ValueError("Codex 色板不完整")
     for key, palette in palettes.items():
-        colors = [palette[k] for k in ("accent", "ink", "surface")]
-        colors.extend(palette["semanticColors"].values())
-        if not all(re.fullmatch("#[0-9a-fA-F]{6}", c) for c in colors):
+        colors = {k: palette[k] for k in ("accent", "ink", "surface")}
+        semantic = {k: palette["semanticColors"][k] for k in ("diffAdded", "diffRemoved", "skill")}
+        if not all(re.fullmatch("#[0-9a-fA-F]{6}", c) for c in (*colors.values(), *semantic.values())):
             raise ValueError("Codex 色板中有未渲染的颜色")
-        current = desktop.setdefault(key, {})
-        # 仅迁移旧版默认字体，保留在客户端自行选择的其他字体。
-        fonts = current.setdefault("fonts", {})
-        fonts.setdefault("code", "Maple Mono NF")
-        if fonts.get("ui") in (None, "Inter"):
-            fonts["ui"] = "Maple Mono NF"
-        for name, value in palette.items():
-            if current.get(name) != value:
-                current[name] = value
+        # 与窗口监听使用相同的选择条件，不创建主题或替换整个语义色表。
+        current = desktop.get(key)
+        if not isinstance(current, dict) or current.get("accentSource") != "custom":
+            continue
+        for target, values in ((current, colors), (current.setdefault("semanticColors", {}), semantic)):
+            for name, value in values.items():
+                if target.get(name) != value:
+                    target[name] = value
 
     # 保留注释、项目和工具配置。若客户端同时保存，等下一次取色再同步。
     updated = tomlkit.dumps(document).encode()

@@ -40,7 +40,13 @@ let
     exec niri msg action focus-window --id "$id"
   '';
   dolphin = pkgs.kdePackages.dolphin.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ./context-menu.patch ];
+    patches = (old.patches or [ ]) ++ [ ./context-menu.patch ]
+      # KDE !1650 已合入 master。升级时复核稳定版是否已过滤退格等控制字符。
+      ++ lib.optional (old.version == "26.12.0") (pkgs.fetchpatch {
+        name = "dolphin-type-ahead-control-characters.patch";
+        url = "https://invent.kde.org/system/dolphin/-/commit/83e316fe46193f275267da3c51cb1c5b8530aea0.patch";
+        hash = "sha256-6Dly5Ekf1u78b3lQ7lgwBNPiYOaMheET4G6VzDzlpL4=";
+      });
     postPatch = (old.postPatch or "") + ''
       cp ${./standby.h} src/warden-standby.h
       substituteInPlace src/main.cpp \

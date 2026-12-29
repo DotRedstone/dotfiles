@@ -1,0 +1,8 @@
+--- a/Modules/ControlCenter/Components/CcTileGrid.qml
++++ b/Modules/ControlCenter/Components/CcTileGrid.qml
+@@ -65,4 +65,5 @@
+     // Whole pixels keep the rows crisp while they ride the band's animation.
+     slotLayout: GridUtils.insertBand(baseLayout, expandedIndex, Math.round(bandHeight))
++    animationsEnabled: CcMetrics.animationsEnabled
+     holdLayout: bandMoving
+     gravity: true

@@ -1,0 +1,61 @@
+--- a/src/configs/cmd_duration.rs
++++ b/src/configs/cmd_duration.rs
+@@ -12,2 +12,4 @@
+     pub format: &'a str,
++    #[serde(borrow, skip_serializing_if = "Vec::is_empty")]
++    pub display: Vec<DurationDisplay<'a>>,
+     pub style: &'a str,
+@@ -28,2 +30,3 @@
+             show_milliseconds: false,
++            display: Vec::new(),
+             style: "yellow bold",
+@@ -36 +39,8 @@
+ }
++
++#[derive(Clone, Deserialize, Serialize)]
++#[cfg_attr(feature = "config-schema", derive(schemars::JsonSchema))]
++pub struct DurationDisplay<'a> {
++    pub min_time: u64,
++    pub format: &'a str,
++}
+--- a/src/modules/cmd_duration.rs
++++ b/src/modules/cmd_duration.rs
+@@ -30,2 +30,8 @@
+-    let parsed = StringFormatter::new(config.format).and_then(|formatter| {
++    let format = config
++        .display
++        .iter()
++        .filter(|entry| u128::from(entry.min_time) <= elapsed)
++        .max_by_key(|entry| entry.min_time)
++        .map_or(config.format, |entry| entry.format);
++    let parsed = StringFormatter::new(format).and_then(|formatter| {
+         formatter
+@@ -120,2 +126,28 @@
+     #[test]
++    fn duration_display_boundaries() {
++        for (millis, label) in [
++            (9999, "short"),
++            (10000, "medium"),
++            (59999, "medium"),
++            (60000, "long"),
++        ] {
++            let actual = ModuleRenderer::new("cmd_duration")
++                .config(toml::toml! {
++                    [cmd_duration]
++                    min_time = 0
++                    format = "short"
++                    [[cmd_duration.display]]
++                    min_time = 60000
++                    format = "long"
++                    [[cmd_duration.display]]
++                    min_time = 10000
++                    format = "medium"
++                })
++                .cmd_duration(millis)
++                .collect();
++            assert_eq!(actual.as_deref(), Some(label));
++        }
++    }
++
++    #[test]
+     fn config_blank_duration_1s() {

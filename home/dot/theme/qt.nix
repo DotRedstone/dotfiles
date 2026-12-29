@@ -1,12 +1,38 @@
 # ---
 # Module: QT Configuration
-# Description: 为 qt5ct 和 qt6ct 配置动态色板、字体及原生对话框样式
+# Description: 为 Qt Widgets 接入 Warden 原生样式与 qtct 动态调色板
 # Scope: Home Manager
 # ---
 
-{ config, pkgs, ... }:
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
 
 let
+  # qtct、会话变量和样式包必须一起切换，避免 QSS 再次接管原生绘制。
+  native = true;
+  styleName = if native then "Warden" else "Fusion";
+  stylePlugin =
+    major: qtbase: moc:
+    pkgs.runCommandCC "warden-qt${major}-style"
+      {
+        nativeBuildInputs = [ pkgs.pkg-config ];
+        buildInputs = [ qtbase ];
+        dontWrapQtApps = true;
+      }
+      ''
+        cp ${./controls/warden.cpp} warden.cpp
+        cp ${./controls/warden.json} warden.json
+        ${moc} warden.cpp -o warden.moc
+        dest="$out/${qtbase.qtPluginPrefix}/styles"
+        mkdir -p "$dest"
+        c++ -std=c++17 -shared -fPIC -Wall -Wextra -Wl,-z,defs warden.cpp \
+          -o "$dest/libwarden.so" $(pkg-config --cflags --libs Qt${major}Widgets)
+      '';
+
   qt5PluginPath = "${config.home.profileDirectory}/${pkgs.qt5.qtbase.qtPluginPrefix}";
   qt6PluginPath = "${config.home.profileDirectory}/${pkgs.qt6.qtbase.qtPluginPrefix}";
 
@@ -16,7 +42,7 @@ let
     custom_palette=true
     icon_theme=MonetCraft-Warden
     standard_dialogs=default
-    style=Fusion
+    style=${styleName}
 
     [Fonts]
     fixed="Maple Mono NF,11,-1,5,50,0,0,0,0,0"
@@ -32,7 +58,7 @@ let
     keyboard_scheme=2
     menus_have_icons=true
     show_shortcuts_in_context_menus=true
-    stylesheets=${./controls/qt.qss}
+    stylesheets=${lib.optionalString (!native) "${./controls/qt.qss}"}
     toolbutton_style=4
     underline_shortcut=1
     wheel_scroll_lines=3
@@ -42,7 +68,14 @@ in
   qt = {
     enable = true;
     platformTheme.name = "qt5ct";
-    style.name = "Fusion";
+    # 原生模式由 qtct 选择插件，显式覆盖会绕过其运行中样式管理。
+    style.name = lib.mkIf (!native) "Fusion";
+    style.package = lib.mkIf native [
+      pkgs.kdePackages.breeze.qt5
+      pkgs.kdePackages.breeze
+      (stylePlugin "5" pkgs.qt5.qtbase "${pkgs.qt5.qtbase.dev}/bin/moc")
+      (stylePlugin "6" pkgs.qt6.qtbase "${pkgs.qt6.qtbase}/libexec/moc")
+    ];
   };
 
   xdg.configFile."qt5ct/qt5ct.conf".text =
@@ -54,7 +87,7 @@ in
   xdg.configFile."environment.d/10-qt-theme.conf".text = ''
     QT_QPA_PLATFORM=wayland;xcb
     QT_QPA_PLATFORMTHEME=qt5ct
-    QT_STYLE_OVERRIDE=Fusion
+    ${lib.optionalString (!native) "QT_STYLE_OVERRIDE=Fusion"}
     QT_WAYLAND_DISABLE_WINDOWDECORATION=1
     QT_PLUGIN_PATH=${qt5PluginPath}:${qt6PluginPath}
   '';

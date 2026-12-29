@@ -6,7 +6,7 @@ gui:
   {{mode}}Theme:
     activeBorderColor: ["{{colors.primary.default.hex}}", bold]
     inactiveBorderColor: ["{{colors.outline.default.hex}}"]
-    searchingActiveBorderColor: ["{{colors.tertiary.default.hex}}", bold]
+    searchingActiveBorderColor: ["yellow", bold]
     optionsTextColor: ["{{colors.primary.default.hex}}"]
     defaultFgColor: ["{{colors.on_surface.default.hex}}"]
     selectedLineBgColor: ["{{colors.primary_container.default.hex}}"]
@@ -17,3 +17,9 @@ gui:
     markedBaseCommitBgColor: ["{{colors.secondary_container.default.hex}}"]
     markedBaseCommitFgColor: ["{{colors.on_secondary_container.default.hex}}"]
     unstagedChangesColor: ["{{colors.error.default.hex}}"]
+git:
+  diffRenderers:
+    - name: Warden
+      command: warden-delta
+      colorArg: never
+    - type: rawGit

@@ -1,26 +1,126 @@
+.dialog-vbox > entry:not(.search):not(.error):not(.warning):focus-within,
+.dialog-vbox > box.vertical:first-child > entry:not(.search):not(.error):not(.warning):focus-within {
+  outline: 2px solid @accent_bg_color;
+  outline-offset: -2px;
+}
 entry.search:not(.error):not(.warning):focus-within,
 searchentry:not(.error):not(.warning):focus-within {
   background: @warden_selection;
   color: @warden_on_selection;
-  outline: none;
+  outline: 2px solid @warden_on_selection;
+  outline-offset: -2px;
+}
+.dialog-action-area button.text-button:not(.destructive-action):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
 }
 popover.menu > contents {
   padding: 6px;
+  border: 1px solid @warden_divider;
   border-radius: 18px;
   background: @popover_bg_color;
   color: @popover_fg_color;
+}
+popover.menu separator {
+  min-height: 1px;
+  margin: 5px 12px;
+  background: @warden_divider;
 }
 popover.menu modelbutton {
   min-height: 30px;
   padding: 3px 12px;
   border-radius: 12px;
 }
-popover.menu modelbutton:hover, popover.menu modelbutton:focus {
+popover.menu modelbutton:not(:disabled):hover,
+popover.menu modelbutton:not(:disabled):focus {
   background: @warden_selection;
   color: @warden_on_selection;
 }
+popover.menu modelbutton:focus-visible {
+  outline: 2px solid @warden_on_selection;
+  outline-offset: -2px;
+}
+popover.menu modelbutton:disabled:hover { background: transparent; }
 window.dialog:not(.csd) {
   background: @dialog_bg_color;
   color: @dialog_fg_color;
 }
 .dialog-action-area button.text-button { margin: 0 3px; }
+
+/* 默认主题的滑块使用负外边距，内缩后保留开关轨道。 */
+switch > slider {
+  margin: 2px;
+  min-width: 20px;
+  min-height: 20px;
+}
+button.text-button:not(.destructive-action):not(.suggested-action):focus-visible,
+.toolbar button.flat:focus-visible, switch:focus-visible, scale:focus-visible,
+checkbutton:focus-visible, list > row:focus-visible, listview > row:focus-visible {
+  outline-color: @accent_bg_color;
+}
+
+box:not(.linked) > entry:not(.search):not(.error):not(.warning):focus-within,
+spinbutton:not(.error):not(.warning):focus-within, dropdown > button:focus-visible,
+notebook > header > tabs > tab:focus-visible {
+  outline: 2px solid @accent_bg_color;
+  outline-offset: -2px;
+}
+listview > row.activatable:hover:not(:selected):not(:disabled) {
+  background-color: @warden_group;
+  color: @window_fg_color;
+}
+listview > row:selected:not(:disabled) {
+  background-color: @warden_selection;
+  color: @warden_on_selection;
+}
+
+frame { border-radius: 12px; border-color: @warden_divider; }
+calendar > header { background-color: @headerbar_bg_color; }
+calendar label.day-number { border-radius: 8px; }
+calendar label.day-number.today { box-shadow: inset 0 0 0 1px @accent_bg_color; }
+calendar label.day-number:selected {
+  background: @warden_selection;
+  color: @warden_on_selection;
+}
+calendar:focus-visible, expander > title:focus-visible, columnview > header > button:focus-visible {
+  outline: 2px solid @accent_bg_color;
+  outline-offset: -2px;
+}
+
+@media (prefers-contrast: more) {
+  button:focus-visible, entry:focus-within, spinbutton:focus-within, calendar:focus-visible,
+  notebook > header > tabs > tab:focus-visible, listview > row:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: -3px;
+  }
+  listview > row:selected:not(:disabled), list > row:selected:not(:disabled),
+  notebook > header > tabs > tab:checked, calendar label.day-number:selected {
+    background-color: @window_fg_color;
+    color: @window_bg_color;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  box:not(.linked) > button.text-button:not(.flat):not(.suggested-action):not(.destructive-action),
+  notebook > header > tabs > tab, popover.menu modelbutton, scale:not(.color) slider {
+    transition: none;
+  }
+}
+
+/* 默认主题为禁用和半选状态单独指定背景，避免遗留默认蓝色。 */
+checkbutton > radio:indeterminate:not(:disabled),
+treeview.view > check:checked:not(:disabled), treeview.view > radio:checked:not(:disabled) {
+  background: @accent_bg_color;
+  border-color: @accent_bg_color;
+  color: @accent_fg_color;
+}
+checkbutton:disabled > check:checked, checkbutton:disabled > check:indeterminate,
+checkbutton:disabled > radio:checked, checkbutton:disabled > radio:indeterminate,
+progressbar:disabled progress {
+  background: @warden_divider;
+  border-color: @warden_outline;
+  color: @window_fg_color;
+}
+combobox > box.linked > entry:focus-within {
+  outline: 2px solid @accent_bg_color;
+  outline-offset: -2px;
+}

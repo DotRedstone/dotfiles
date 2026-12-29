@@ -130,6 +130,8 @@ let
     cp -r ${./warden/ui}/. "$ui/"
     apply_ui_patch ${./warden/common.patch}
     apply_ui_patch ${./warden/shell.patch}
+    apply_ui_patch ${./warden/controls/tile.patch}
+    apply_ui_patch ${./warden/controls/motion.patch}
     python3 ${./warden/settings.py} "$ui"
 
     cp ${./warden/monetcraft}/*.qml "$ui/DCommon/Widgets/"
@@ -143,6 +145,8 @@ let
     apply_ui_patch ${./warden/charge.patch}
     apply_ui_patch ${./warden/layout/dock.patch}
     apply_ui_patch ${./warden/lock/lock.patch}
+    apply_ui_patch ${./warden/osd/level.patch}
+    apply_ui_patch ${./warden/keys/search.patch}
     ${lib.optionalString enableLake ''
       cp ${./warden/wallpaper/guard.js} "$ui/Services/WardenLake.js"
       apply_ui_patch ${./warden/wallpaper/guard.patch}

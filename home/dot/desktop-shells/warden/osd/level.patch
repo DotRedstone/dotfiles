@@ -1,0 +1,20 @@
+--- a/Modules/OSD/OsdLevelRow.qml
++++ b/Modules/OSD/OsdLevelRow.qml
+@@ -42,3 +42,6 @@
+     readonly property real itemSpacing: vertical && showEndIcon ? Theme.spacingM : Theme.spacingS
+-    readonly property real valueExtent: showEndIcon ? iconExtent + itemSpacing : showValueColumn ? (vertical ? valueLabel.implicitHeight : valueLabel.reservedWidth) + itemSpacing : 0
++    // 常显数值与设备图标共用尾槽。横向按最大值预留，纵向只借用两侧留白。
++    readonly property bool fitValue: !!Theme.warden && showEndIcon && showValueColumn
++    readonly property real endWidth: fitValue ? Math.max(iconExtent, vertical ? width - Theme.spacingS : valueLabel.reservedWidth) : iconExtent
++    readonly property real valueExtent: showEndIcon ? (vertical ? iconExtent : endWidth) + itemSpacing : showValueColumn ? (vertical ? valueLabel.implicitHeight : valueLabel.reservedWidth) + itemSpacing : 0
+
+@@ -112,3 +115,3 @@
+         y: root.vertical ? parent.height - height - root.endPadding : (parent.height - height) / 2
+-        width: root.showEndIcon ? root.iconExtent : root.vertical ? parent.width - root.effectiveHorizontalPadding * 2 : valueLabel.reservedWidth
++        width: root.showEndIcon ? root.endWidth : root.vertical ? parent.width - root.effectiveHorizontalPadding * 2 : valueLabel.reservedWidth
+         height: root.showEndIcon ? root.iconExtent : valueLabel.implicitHeight
+@@ -125,2 +128,4 @@
+             font.weight: Theme.fontWeightMedium
++            font.features: root.fitValue ? { "tnum": 1 } : {}
++            fontSizeMode: root.fitValue && root.vertical ? Text.HorizontalFit : Text.FixedSize
+             horizontalAlignment: root.vertical || root.showEndIcon ? Text.AlignHCenter : Text.AlignRight

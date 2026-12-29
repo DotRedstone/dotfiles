@@ -1,6 +1,6 @@
 -- 由 Nix 嵌入完整编辑器和 nview。只解析 DMS 模板色值，不执行缓存里的 Lua。
-local function read_dms_palette()
-  local palette_path = vim.fn.expand("~/.cache/nvim_colors.lua")
+local function read_dms_palette(path)
+  local palette_path = path or vim.fn.expand("~/.cache/nvim_colors.lua")
   local palette = {}
   if vim.fn.filereadable(palette_path) == 1 then
     for _, line in ipairs(vim.fn.readfile(palette_path, "", 80)) do

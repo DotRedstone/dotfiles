@@ -1,0 +1,31 @@
+--- a/Modals/KeybindsContent.qml
++++ b/Modals/KeybindsContent.qml
+@@ -404,9 +404,17 @@
+         return result;
+     }
+
++    // 允许混合输入修饰键名与键帽符号（如 Mod+/），仅补充完整组合匹配。
++    function displayedChord(combo) {
++        const tokens = KeyUtils.formatKeyTokens(combo, KeybindsService.modKey, KeybindsService.modSymbol);
++        return tokens.length > 1 ? tokens.join("+").toLowerCase() : "";
++    }
++
+     function generateCategories(query) {
+         const lowerQuery = query ? query.toLowerCase().trim() : "";
+         const lowerQueryWords = lowerQuery ? lowerQuery.split(/\s+/) : [];
++        const keyQueries = lowerQueryWords.map(word => KeyUtils.normalizeKeyCombo(word, KeybindsService.modKey, KeybindsService.modSymbol));
++        const displayedQueries = keyQueries.map(combo => Theme.warden && combo.includes("+") ? displayedChord(combo) : "");
+         const processed = {};
+         let totalCount = 0;
+
+@@ -437,7 +445,9 @@
+                     const word = lowerQueryWords[j];
+                     if (!word)
+                         continue;
+-                    if (!keyLower.includes(word) && !keyCombo.includes(KeyUtils.normalizeKeyCombo(word, KeybindsService.modKey, KeybindsService.modSymbol)) && !labelLower.includes(word) && !descLower.includes(word) && !catLower.includes(word) && !actionLower.includes(word) && !tokenSig.toLowerCase().includes(word)) {
++                    if (!keyLower.includes(word) && !keyCombo.includes(keyQueries[j]) && !labelLower.includes(word) && !descLower.includes(word) && !catLower.includes(word) && !actionLower.includes(word) && !tokenSig.toLowerCase().includes(word)) {
++                        if (displayedQueries[j] && displayedQueries[j] === displayedChord(keyCombo))
++                            continue;
+                         matched = false;
+                         break;
+                     }

@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { preview } from "./preview.mjs";
+import { checkPositioned, checkSix } from "./six.mjs";
 
 const here = import.meta.dirname;
 const ui = process.argv[2];
@@ -21,13 +22,16 @@ const tmp = mkdtempSync(join(out, "check-"));
 
 const dock = { id: "dock", enabled: true, groupByApp: true, separatePinnedAndRunningApps: true, showTrash: false };
 const flags = ["--bar", "default", "--center", "--dock", "dock"];
-function migration() {
-  const file = join(tmp, "sample.json");
-  const call = (extra = [], ok = true) => {
+function runner(file) {
+  return (extra = [], ok = true) => {
     const p = spawnSync("python3", [join(here, "migrate.py"), file, ...extra], { encoding: "utf8" });
     assert.equal(p.status === 0, ok, p.stderr || p.stdout);
     return p.stdout;
   };
+}
+function migration() {
+  const file = join(tmp, "sample.json");
+  const call = runner(file);
   const sample = {
     ...old,
     dockConfigs: [dock, { ...dock, id: "off", enabled: false }],
@@ -159,9 +163,13 @@ function dockCheck(options) {
   assert.equal(apps.overflow(current, 1, 1).count, 1);
   return [previous, current];
 }
-let docks;
+let docks, six, refined, positioned, moved, changes;
 try {
   docks = dockCheck(migration());
+  const file = join(tmp, "six.json");
+  [six, refined] = checkSix(file, runner(file));
+  const pinned = join(tmp, "positioned.json");
+  [positioned, moved, changes] = checkPositioned(pinned, runner(pinned), refined);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
@@ -171,17 +179,29 @@ const barLib = (file) => "Modules/DBar/" + file + ".js";
 const model = library(barLib("WidgetModel"));
 const overflow = library(barLib("OverflowLayout"), { CenterLayout: library(barLib("CenterLayout")) });
 const grid = library("Common/GridLayout.js");
+const metrics = source("Modules/ControlCenter/CcMetrics.qml");
+const gridStep = Number(metrics.match(/readonly property real gridStep: ([\d.]+)/)[1]);
+assert.equal(gridStep, 0.5);
 const shape = library("DCommon/Common/Shape.js");
 const corners = source("Modules/ControlCenter/Widgets/CcTile.qml")
   .split("readonly property real restRadius:")[1]
   .split("property bool acceptsInput")[0];
+const scale = shape.scaleForStrength(preset.radiusStrength);
+const Theme = {
+  warden: { corner: (dp) => Math.round(dp * scale) },
+  pillControls: preset.interfaceStyle !== "classic",
+  fullRadius: (width, height) => shape.fullRadius(width, height, scale, preset.fixedRadius ?? -1),
+};
+const pillRadius = metrics.match(/function pillRadius\(width, height\) \{[\s\S]*?\n    \}/)[0];
+const CcMetrics = runInNewContext("({" + pillRadius.slice("function ".length) + "})", { Theme });
 for (const showsActive of [true, false]) {
   const radius = runInNewContext("(()=>" + corners + ")()", {
     showsActive,
     wardenTile: true,
     width: 280,
     bodyHeight: 64,
-    Theme: { warden: { corner: (dp) => Math.round(dp * shape.scaleForStrength(preset.radiusStrength)) } },
+    Theme,
+    CcMetrics,
   });
   assert.equal(radius, showsActive ? 18 : 32);
 }
@@ -204,6 +224,7 @@ function bar(data, screen, busy, hidden = [], previous = {}, wideTray = false) {
     orcaStatus: busy ? 130 : 58,
     clock: 180,
     dankKDEConnect: 84,
+    dmsScreenshot: 44,
     clipboard: 44,
     rclone: busy ? 110 : 46,
     easytier: 64,
@@ -258,7 +279,7 @@ function bar(data, screen, busy, hidden = [], previous = {}, wideTray = false) {
     assert.ok(plan.hidden[name].length * (thickness + 8) + 8 < height - 32);
   }
   for (const id of hidden) assert.ok(!more.includes(id) && !visible.some((v) => v.id === id));
-  if (data === preset) {
+  if (data === preset || data === refined) {
     for (const id of [
       "clock",
       "rclone",
@@ -268,6 +289,7 @@ function bar(data, screen, busy, hidden = [], previous = {}, wideTray = false) {
       "battery",
       "controlCenterButton",
       "focusedWindow",
+      ...(data === refined ? ["dmsScreenshot"] : []),
     ])
       assert.ok(hidden.includes(id) || visible.some((v) => v.id === id), id);
     const clock = visible.find((v) => v.id === "clock");
@@ -277,7 +299,7 @@ function bar(data, screen, busy, hidden = [], previous = {}, wideTray = false) {
   return { visible, more, hidden: plan.hidden };
 }
 
-function center(data, busy, available = true) {
+function center(data, busy, available = true, editMode = false) {
   const Services = {
     BatteryService: { batteryAvailable: available },
     PowerProfileWatcher: { available: false },
@@ -286,38 +308,58 @@ function center(data, busy, available = true) {
   const widgets = library("Modules/ControlCenter/utils/widgets.js", {
     Services,
     GridLayout: grid,
-    ControlCenter: { CcMetrics: { gridStep: 0.5 } },
+    ControlCenter: { CcMetrics: { gridStep } },
   });
   const all = data.controlCenterWidgets;
+  const columns = data.controlCenterColumns;
+  const width = columns * 64 + (columns - 1) * 8;
   const groups = widgets.groupIds(all);
-  const sizeFn = source("Modules/ControlCenter/Components/CcTileGrid.qml")
-    .split("function sizeWithHiddenTwin(index)")[1]
-    .split("function groupAt")[0];
+  const qml = source("Modules/ControlCenter/Components/CcTileGrid.qml");
+  const sizeFn = qml.split("function sizeWithHiddenTwin(index)")[1].split("function groupAt")[0];
   const size = runInNewContext("(index=>" + sizeFn + ")", { WidgetUtils: widgets, savedWidgets: all });
-  const tiles = all.flatMap((t, i) =>
-    widgets.inGroup(t, groups) || !widgets.isShown(t)
-      ? []
-      : [{ ...t, ...size(i), h: !busy && t.id === "wardenMedia" ? 1 : t.h }],
-  );
+  const clampFn = qml.split("function clamped(items)")[1].split("function sizeWithHiddenTwin")[0];
+  const clamp = runInNewContext("(items=>" + clampFn + ")", {
+    WidgetUtils: widgets, columns, maximumRows: 13, Theme: { warden: true },
+    root: { editMode }, MprisController: { activePlayer: busy },
+  });
+  const shownIndices = all.flatMap((t, i) => widgets.inGroup(t, groups) || !widgets.isShown(t) ? [] : [i]);
+  const shown = shownIndices.map((i) => ({ ...all[i], ...size(i) }));
+  const tiles = clamp(shown);
+  if (columns === 6) {
+    const brightness = (items) => items.find((t) => t.id === "brightnessSlider");
+    assert.equal(brightness(shown).w, 6.5);
+    assert.equal(brightness(tiles).w, 6);
+  }
   const layout = grid.shrinkRows(
     grid.packCards(
       tiles,
       tiles.map((_, i) => i),
-      8,
-      568,
+      columns,
+      width,
       8,
       64,
       false,
       null,
-      0.5,
+      gridStep,
       true,
     ),
     tiles.map((t) => widgets.isSmall(t, t.h)),
     48,
   );
   const slots = Array.from(layout.slots, (s, i) => ({ ...s, id: tiles[i].id }));
+  if (editMode) {
+    // 编辑器从未限宽的 layoutItems 回填实际格位，再合回未显示的快捷组成员。
+    const committed = source("Widgets/DEditableGrid.qml").split("function committedItems()")[1].split("function syncTiles")[0];
+    const withHidden = qml.split("function withHidden(items)")[1].split("Repeater {")[0];
+    const saved = runInNewContext("(items=>" + withHidden + ")((()=>" + committed + ")())", {
+      GridUtils: grid, layoutItems: shown, slotLayout: layout, savedWidgets: all, shownIndices,
+    });
+    assert.deepEqual(JSON.parse(JSON.stringify(saved)), all);
+  }
   for (const [i, s] of slots.entries()) {
-    assert.ok(s.x >= 0 && s.x + s.w <= 568 && s.y + s.h <= layout.totalHeight);
+    if (data === moved || (data === positioned && (busy || editMode)))
+      assert.deepEqual([s.row, s.col], [shown[i].row, shown[i].col], s.id);
+    assert.ok(s.x >= 0 && s.x + s.w <= width && s.y + s.h <= layout.totalHeight);
     assert.ok(!slots.slice(0, i).some((t) => s.x < t.x + t.w && t.x < s.x + s.w && s.y < t.y + t.h && t.y < s.y + s.h));
     if (s.id === "quickTiles") {
       const members = widgets.groupMembers(all, groups[0]);
@@ -332,15 +374,25 @@ function center(data, busy, available = true) {
     tiles.findIndex((t) => t.id === "brightnessSlider"),
     472,
   );
-  return { slots, height: layout.totalHeight + 32, expanded: expanded.totalHeight + 32 };
+  return { slots, width: width + 32, height: layout.totalHeight + 32, expanded: expanded.totalHeight + 32 };
 }
 for (const screen of screens) {
   bar(preset, screen, true, [], {}, true);
+  bar(refined, screen, true, [], {}, true);
+  const quiet = bar(refined, screen, false, ["cpuUsage", "memUsage"]);
+  assert.ok(!quiet.visible.some((v) => v.id === "more"));
   const noMore = bar(preset, screen, false, ["githubHeatmapRevive", "clipboard", "cpuUsage", "memUsage"]);
   assert.ok(!noMore.visible.some((v) => v.id === "more"));
-  for (const data of [old, preset]) {
+  for (const data of [old, preset, six, refined]) {
     const busy = bar(data, screen, true);
     const idle = bar(data, screen, false, [], busy.hidden);
+    if (data === refined) {
+      assert.deepEqual(idle.more, ["cpuUsage", "memUsage"]);
+      const expected = screen[0] === 1755 ? ["music", "dankKDEConnect", "githubHeatmapRevive"] : [];
+      assert.deepEqual(busy.more, [...expected, "cpuUsage", "memUsage"]);
+      const geometric = { ...data, centeringMode: "geometric" };
+      assert.deepEqual(bar(geometric, screen, true).visible, busy.visible);
+    }
     bar(data, screen, true, ["rclone", "music", "cpuUsage", "systemTray", "battery", "dankKDEConnect"]);
     for (const active of [false, true]) {
       const result = active ? busy : idle;
@@ -349,7 +401,7 @@ for (const screen of screens) {
       assert.ok(center(data, active, false).height <= screen[1] - 100);
       console.log(
         screen[0],
-        data === old ? "原" : "新",
+        data.controlCenterColumns, data === old || data === six ? "原" : "新",
         active ? "忙" : "闲",
         "收纳",
         result.more.join(",") || "无",
@@ -363,5 +415,22 @@ for (const screen of screens) {
   }
 }
 assert.deepEqual(center(preset, true).slots.slice(0, -1), center(preset, false).slots.slice(0, -1));
+const playing = center(refined, true).slots;
+const idle = center(refined, false).slots;
+assert.deepEqual(playing.slice(0, -1), idle.slice(0, -1));
+assert.equal(playing.at(-1).id, "wardenMedia");
+assert.equal(playing.at(-1).rows, 3);
+assert.equal(idle.at(-1).rows, 1);
+assert.deepEqual(playing.filter((s) => s.row === 5).map((s) => s.id), ["audioOutput", "audioInput"]);
+for (const available of [false, true]) {
+  assert.deepEqual(center(positioned, false, available, true), center(positioned, true, available));
+  assert.deepEqual(center(moved, false, available, true), center(moved, true, available));
+  for (const busy of [false, true])
+    assert.deepEqual(center(moved, busy, available), center(refined, busy, available));
+}
+console.log("原版固定坐标匹配、拒绝异常、逐字节回退、六列排版与编辑器坐标回写通过");
 
 writeFileSync(join(out, "preview.svg"), preview({ screens, old, preset, bar, center, docks }));
+writeFileSync(join(out, "six.svg"), preview({ screens, old: six, preset: refined, bar, center }));
+writeFileSync(join(out, "six-positioned.svg"), preview({ screens, old: positioned, preset: moved, bar, center }));
+writeFileSync(join(out, "six-positioned.txt"), changes);

@@ -1,0 +1,11 @@
+--- a/Modules/ControlCenter/Widgets/CcTile.qml
++++ b/Modules/ControlCenter/Widgets/CcTile.qml
+@@ -82,7 +82,7 @@
+     readonly property bool wardenTile: widgetData?.wardenTile === true && !compact && !small && !bare && !tall
+     readonly property real restRadius: {
+         if (wardenTile && Theme.warden)
+-            return Math.min(width / 2, bodyHeight / 2, showsActive ? Theme.warden.corner(18) : bodyHeight / 2);
++            return showsActive ? Math.min(width / 2, bodyHeight / 2, Theme.warden.corner(18)) : CcMetrics.pillRadius(width, bodyHeight);
+         if (wardenTile)
+             return Math.min(width / 2, bodyHeight / 2, showsActive ? bodyHeight / 2 : Theme.cornerRadiusL);
+         if (showsActive && Theme.shapeMorph)

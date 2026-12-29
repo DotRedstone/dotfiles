@@ -68,8 +68,8 @@ class Activity(unittest.TestCase):
         with patch("activity.rc", side_effect=sample), patch.object(Path, "is_mount", return_value=True), \
                 patch.object(db, "folder", return_value=[]) as folder:
             result, summary = collect(db, Path("runtime"), Path("state"))
-        self.assertEqual({call.args[0].name for call in folder.call_args_list}, {"Documents", "Backups"})
-        self.assertEqual({row["folder"] for row in result["live"]}, {"Videos", "Music", "Archive", "Pictures"})
+        self.assertEqual({call.args[0].name for call in folder.call_args_list}, {"Backups"})
+        self.assertEqual({row["folder"] for row in result["live"]}, {"Videos", "Music", "Archive", "Pictures", "Documents"})
         self.assertFalse(result["missing"])
         self.assertEqual(result["mount"], str(Path.home() / "Share"))
         self.assertEqual(summary["mount"], result["mount"])

@@ -85,16 +85,16 @@
     "fcitx5-theme-md3e": {
       "flake": false,
       "locked": {
-        "lastModified": 1798548626,
-        "narHash": "sha256-O4uQHhBaCv9nRLXKqddmJwo4lojIl/uE8ZKOlBEoR8o=",
+        "lastModified": 1798552002,
+        "narHash": "sha256-jcBNklk/ftEhxkjD38h4u5aEZOrOu6bC0fZSQz7vLE8=",
         "owner": "DotRedstone",
         "repo": "fcitx5-theme-md3e",
-        "rev": "61a65b94701ed15929712a8017d78ac882f52ea6",
+        "rev": "811fd6a9ed06e4e2ecada3963d1f2b1954790fd9",
         "type": "github"
       },
       "original": {
         "owner": "DotRedstone",
-        "ref": "v0.1.0",
+        "ref": "v0.2.0",
         "repo": "fcitx5-theme-md3e",
         "type": "github"
       }

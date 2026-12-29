@@ -18,7 +18,7 @@
 
     # [Desktop]
     fcitx5-theme-md3e = {
-      url = "github:DotRedstone/fcitx5-theme-md3e/v0.1.0";
+      url = "github:DotRedstone/fcitx5-theme-md3e/v0.2.0";
       flake = false;
     };
     noctalia.url = "github:noctalia-dev/noctalia-shell";

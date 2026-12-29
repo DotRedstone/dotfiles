@@ -1,5 +1,6 @@
 // 合成色与文字标记只用于展示布局，位置来自 DMS 的 overflow 和 grid 结果。
 export function preview({ screens, old, preset, bar, center, docks }) {
+  const six = preset.controlCenterColumns === 6;
   const ink = "#20222e",
     muted = "#56596c",
     primary = "#5056a1",
@@ -24,6 +25,8 @@ export function preview({ screens, old, preset, bar, center, docks }) {
     orcaStatus: "Orca",
     clock: "周三  09:41",
     dankKDEConnect: "互联",
+    dmsScreenshot: "截图",
+    plugin_dmsScreenshot: "截图",
     clipboard: "剪贴",
     rclone: "云盘",
     easytier: "组网",
@@ -56,7 +59,7 @@ export function preview({ screens, old, preset, bar, center, docks }) {
     wardenMedia: "媒体播放",
   };
   box(0, 0, 1875, 1820, 0, surface);
-  text(60, 66, "Warden   /   双屏布局对照", 38);
+  text(60, 66, "Warden   /   双屏布局对照" + (six ? "    ·    六列" : ""), 38);
   text(1815, 62, "DMS 2    ·    合成宽度与色板    ·    文字代替图标    ·    非桌面截图", 20, muted, "end");
   screens.forEach((screen, i) => {
     const [width, height, dpr] = screen;
@@ -83,7 +86,7 @@ export function preview({ screens, old, preset, bar, center, docks }) {
     }
   });
   [old, preset].forEach((data, i) => {
-    const x = 60 + i * 628;
+    const x = 60 + i * (six ? 540 : 628);
     const cc = center(data, true);
     text(x, 919, i ? "新   /   控制中心" : "原   /   控制中心", 25, primary);
     text(
@@ -93,7 +96,7 @@ export function preview({ screens, old, preset, bar, center, docks }) {
       18,
       muted,
     );
-    box(x, 980, 600, cc.height, 30, on);
+    box(x, 980, cc.width, cc.height, 30, on);
     for (const s of cc.slots) {
       const tile = data.controlCenterWidgets.find((t) => t.id === s.id);
       const active = ["wifi", "nightMode"].includes(s.id);
@@ -103,8 +106,9 @@ export function preview({ screens, old, preset, bar, center, docks }) {
         top = 996 + s.y;
       box(left, top + pad, s.w, s.h - 2 * pad, radius, active ? primary : s.id === "wardenMedia" ? accent : chip);
       if (s.id.endsWith("Slider")) {
-        box(left + 100, top + 19, 435, 10, 5, on);
-        box(left + 100, top + 19, s.id === "volumeSlider" ? 298 : 175, 10, 5, primary);
+        const track = s.w - 133;
+        box(left + 100, top + 19, track, 10, 5, on);
+        box(left + 100, top + 19, track * (s.id === "volumeSlider" ? 0.685 : 0.402), 10, 5, primary);
       }
       text(
         left + (s.id.endsWith("Slider") ? 50 : s.w / 2),
@@ -116,6 +120,23 @@ export function preview({ screens, old, preset, bar, center, docks }) {
       );
     }
   });
+  if (six) {
+    text(1140, 919, "顶栏   /   双屏共用一条全宽栏", 25, primary);
+    [
+      "时钟独自居中，输入状态与标题相邻，截图保留直达入口。",
+      "标题上限从 456 降至 288 px，CPU 和内存放入左侧更多。",
+      "空间不足时先压缩标题和媒体，再按碰撞区域收纳组件。",
+      "托盘过宽时可移入更多。停用栏和 Dock 固定项分离保持原样。",
+    ].forEach((line, i) => text(1140, 980 + i * 46, line, 20, muted));
+    text(1140, 1240, "控制中心   /   六列", 25, primary);
+    [
+      "亮度保留 6.5 列的保存值，六列网格显示为整行。",
+      "音频输出与麦克风紧随音量，磁盘与应用保留在同一快捷组。",
+      "截图、锁定和编辑同排，媒体置底，空闲时仅占一行。",
+      "列宽 64 px，间距 8 px。展开亮度详情时内屏需滚动，外屏可容纳。",
+    ].forEach((line, i) => text(1140, 1300 + i * 46, line, 20, muted));
+    return svg + "</svg>";
+  }
   text(1320, 919, "Dock   /   固定与运行", 25, primary);
   text(1320, 957, "按应用分组开启，两个固定项、四个窗口", 18, muted);
   docks.forEach((items, i) => {

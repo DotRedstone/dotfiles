@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { preview } from "./preview.mjs";
+import { checkSix } from "./six.mjs";
 
 const here = import.meta.dirname;
 const ui = process.argv[2];
@@ -21,13 +22,16 @@ const tmp = mkdtempSync(join(out, "check-"));
 
 const dock = { id: "dock", enabled: true, groupByApp: true, separatePinnedAndRunningApps: true, showTrash: false };
 const flags = ["--bar", "default", "--center", "--dock", "dock"];
-function migration() {
-  const file = join(tmp, "sample.json");
-  const call = (extra = [], ok = true) => {
+function runner(file) {
+  return (extra = [], ok = true) => {
     const p = spawnSync("python3", [join(here, "migrate.py"), file, ...extra], { encoding: "utf8" });
     assert.equal(p.status === 0, ok, p.stderr || p.stdout);
     return p.stdout;
   };
+}
+function migration() {
+  const file = join(tmp, "sample.json");
+  const call = runner(file);
   const sample = {
     ...old,
     dockConfigs: [dock, { ...dock, id: "off", enabled: false }],
@@ -159,9 +163,11 @@ function dockCheck(options) {
   assert.equal(apps.overflow(current, 1, 1).count, 1);
   return [previous, current];
 }
-let docks;
+let docks, six, refined;
 try {
   docks = dockCheck(migration());
+  const file = join(tmp, "six.json");
+  [six, refined] = checkSix(file, runner(file));
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
@@ -171,6 +177,9 @@ const barLib = (file) => "Modules/DBar/" + file + ".js";
 const model = library(barLib("WidgetModel"));
 const overflow = library(barLib("OverflowLayout"), { CenterLayout: library(barLib("CenterLayout")) });
 const grid = library("Common/GridLayout.js");
+const metrics = source("Modules/ControlCenter/CcMetrics.qml");
+const gridStep = Number(metrics.match(/readonly property real gridStep: ([\d.]+)/)[1]);
+assert.equal(gridStep, 0.5);
 const shape = library("DCommon/Common/Shape.js");
 const corners = source("Modules/ControlCenter/Widgets/CcTile.qml")
   .split("readonly property real restRadius:")[1]
@@ -204,6 +213,7 @@ function bar(data, screen, busy, hidden = [], previous = {}, wideTray = false) {
     orcaStatus: busy ? 130 : 58,
     clock: 180,
     dankKDEConnect: 84,
+    dmsScreenshot: 44,
     clipboard: 44,
     rclone: busy ? 110 : 46,
     easytier: 64,
@@ -258,7 +268,7 @@ function bar(data, screen, busy, hidden = [], previous = {}, wideTray = false) {
     assert.ok(plan.hidden[name].length * (thickness + 8) + 8 < height - 32);
   }
   for (const id of hidden) assert.ok(!more.includes(id) && !visible.some((v) => v.id === id));
-  if (data === preset) {
+  if (data === preset || data === refined) {
     for (const id of [
       "clock",
       "rclone",
@@ -268,6 +278,7 @@ function bar(data, screen, busy, hidden = [], previous = {}, wideTray = false) {
       "battery",
       "controlCenterButton",
       "focusedWindow",
+      ...(data === refined ? ["dmsScreenshot"] : []),
     ])
       assert.ok(hidden.includes(id) || visible.some((v) => v.id === id), id);
     const clock = visible.find((v) => v.id === "clock");
@@ -286,30 +297,42 @@ function center(data, busy, available = true) {
   const widgets = library("Modules/ControlCenter/utils/widgets.js", {
     Services,
     GridLayout: grid,
-    ControlCenter: { CcMetrics: { gridStep: 0.5 } },
+    ControlCenter: { CcMetrics: { gridStep } },
   });
   const all = data.controlCenterWidgets;
+  const columns = data.controlCenterColumns;
+  const width = columns * 64 + (columns - 1) * 8;
   const groups = widgets.groupIds(all);
-  const sizeFn = source("Modules/ControlCenter/Components/CcTileGrid.qml")
-    .split("function sizeWithHiddenTwin(index)")[1]
-    .split("function groupAt")[0];
+  const qml = source("Modules/ControlCenter/Components/CcTileGrid.qml");
+  const sizeFn = qml.split("function sizeWithHiddenTwin(index)")[1].split("function groupAt")[0];
   const size = runInNewContext("(index=>" + sizeFn + ")", { WidgetUtils: widgets, savedWidgets: all });
-  const tiles = all.flatMap((t, i) =>
+  const clampFn = qml.split("function clamped(items)")[1].split("function sizeWithHiddenTwin")[0];
+  const clamp = runInNewContext("(items=>" + clampFn + ")", {
+    WidgetUtils: widgets, columns, maximumRows: 13, Theme: { warden: true },
+    root: { editMode: false }, MprisController: { activePlayer: busy },
+  });
+  const shown = all.flatMap((t, i) =>
     widgets.inGroup(t, groups) || !widgets.isShown(t)
       ? []
-      : [{ ...t, ...size(i), h: !busy && t.id === "wardenMedia" ? 1 : t.h }],
+      : [{ ...t, ...size(i) }],
   );
+  const tiles = clamp(shown);
+  if (columns === 6) {
+    const brightness = (items) => items.find((t) => t.id === "brightnessSlider");
+    assert.equal(brightness(shown).w, 6.5);
+    assert.equal(brightness(tiles).w, 6);
+  }
   const layout = grid.shrinkRows(
     grid.packCards(
       tiles,
       tiles.map((_, i) => i),
-      8,
-      568,
+      columns,
+      width,
       8,
       64,
       false,
       null,
-      0.5,
+      gridStep,
       true,
     ),
     tiles.map((t) => widgets.isSmall(t, t.h)),
@@ -317,7 +340,7 @@ function center(data, busy, available = true) {
   );
   const slots = Array.from(layout.slots, (s, i) => ({ ...s, id: tiles[i].id }));
   for (const [i, s] of slots.entries()) {
-    assert.ok(s.x >= 0 && s.x + s.w <= 568 && s.y + s.h <= layout.totalHeight);
+    assert.ok(s.x >= 0 && s.x + s.w <= width && s.y + s.h <= layout.totalHeight);
     assert.ok(!slots.slice(0, i).some((t) => s.x < t.x + t.w && t.x < s.x + s.w && s.y < t.y + t.h && t.y < s.y + s.h));
     if (s.id === "quickTiles") {
       const members = widgets.groupMembers(all, groups[0]);
@@ -332,15 +355,25 @@ function center(data, busy, available = true) {
     tiles.findIndex((t) => t.id === "brightnessSlider"),
     472,
   );
-  return { slots, height: layout.totalHeight + 32, expanded: expanded.totalHeight + 32 };
+  return { slots, width: width + 32, height: layout.totalHeight + 32, expanded: expanded.totalHeight + 32 };
 }
 for (const screen of screens) {
   bar(preset, screen, true, [], {}, true);
+  bar(refined, screen, true, [], {}, true);
+  const quiet = bar(refined, screen, false, ["cpuUsage", "memUsage"]);
+  assert.ok(!quiet.visible.some((v) => v.id === "more"));
   const noMore = bar(preset, screen, false, ["githubHeatmapRevive", "clipboard", "cpuUsage", "memUsage"]);
   assert.ok(!noMore.visible.some((v) => v.id === "more"));
-  for (const data of [old, preset]) {
+  for (const data of [old, preset, six, refined]) {
     const busy = bar(data, screen, true);
     const idle = bar(data, screen, false, [], busy.hidden);
+    if (data === refined) {
+      assert.deepEqual(idle.more, ["cpuUsage", "memUsage"]);
+      const expected = screen[0] === 1755 ? ["music", "dankKDEConnect", "githubHeatmapRevive"] : [];
+      assert.deepEqual(busy.more, [...expected, "cpuUsage", "memUsage"]);
+      const geometric = { ...data, centeringMode: "geometric" };
+      assert.deepEqual(bar(geometric, screen, true).visible, busy.visible);
+    }
     bar(data, screen, true, ["rclone", "music", "cpuUsage", "systemTray", "battery", "dankKDEConnect"]);
     for (const active of [false, true]) {
       const result = active ? busy : idle;
@@ -349,7 +382,7 @@ for (const screen of screens) {
       assert.ok(center(data, active, false).height <= screen[1] - 100);
       console.log(
         screen[0],
-        data === old ? "原" : "新",
+        data.controlCenterColumns, data === old || data === six ? "原" : "新",
         active ? "忙" : "闲",
         "收纳",
         result.more.join(",") || "无",
@@ -363,5 +396,13 @@ for (const screen of screens) {
   }
 }
 assert.deepEqual(center(preset, true).slots.slice(0, -1), center(preset, false).slots.slice(0, -1));
+const playing = center(refined, true).slots;
+const idle = center(refined, false).slots;
+assert.deepEqual(playing.slice(0, -1), idle.slice(0, -1));
+assert.equal(playing.at(-1).id, "wardenMedia");
+assert.equal(playing.at(-1).rows, 3);
+assert.equal(idle.at(-1).rows, 1);
+assert.deepEqual(playing.filter((s) => s.row === 5).map((s) => s.id), ["audioOutput", "audioInput"]);
 
 writeFileSync(join(out, "preview.svg"), preview({ screens, old, preset, bar, center, docks }));
+writeFileSync(join(out, "six.svg"), preview({ screens, old: six, preset: refined, bar, center }));

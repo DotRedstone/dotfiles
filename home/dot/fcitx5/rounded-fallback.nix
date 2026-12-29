@@ -6,7 +6,7 @@
 
 { lib, pkgs, ... }:
 let
-  # 仅在用户目录还没有动态主题时使用。形状与边距沿用动态模板。
+  # 首次取色前使用本地三文件模板，避免依赖用户目录中尚未生成的图片。
   palettes = {
     light = {
       surface_container_high = "#ece6f0";

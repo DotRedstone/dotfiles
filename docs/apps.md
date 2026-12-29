@@ -35,6 +35,7 @@
 
 - **Remmina** 的[启动入口](../home/dot/remmina/default.nix)默认使用 `GTK_IM_MODULE=fcitx`，避免连接表单重复提交中文和拼音。Home Manager 用 `remmina-applet.desktop` 的 `Hidden=true` 关闭登录自启，手动启动仍可使用托盘。专用 [GTK 3 模块](../home/dot/remmina/theme.c)跟踪 Matugen 配色文件。验收时在空白配置中启动托盘，切换明暗后打开退出确认框并取消。升级后可在没有活动连接时完全退出托盘，用 `GTK_IM_MODULE=wayland remmina` 对照测试。依次填写名称、分组、标签、服务器和用户名，检查空格选词和回车提交拼音是否各写入一次。
 - **Dolphin** 和 KDE 文件选择器共用 [控件样式](../home/dot/dolphin/theme/files.qss)及 Matugen 色板。侧栏书签只在缺失时初始化。[Qt 样式插件](../home/dot/dolphin/theme/warden.cpp)负责菜单、位置栏内距、文件类型下拉框和 F7 目录树。未选中设备的容量条使用主题主色，沿用 KIO 的高占用警告。升级 Qt 或 KIO 后检查二级菜单、清除按钮、展开箭头和设备弹出按钮。
+  [KDE 配色同步](../home/dot/dolphin/theme.nix)将界面字体设为 Inter，等宽字体保留 Maple Mono NF。仅 Dolphin 普通对比模式使用菜单分隔线和键盘焦点内框。增强对比模式沿用原有菜单绘制和间距，支持 Qt 的增强对比偏好及进程环境变量 `WARDEN_HIGH_CONTRAST=1`。
   [右键菜单](../home/dot/dolphin/context-menu.patch)在本地目录复用 Ghostty，支持复制 Shell 转义路径，默认显示“复制到”和“移动到”。[管理员操作](../home/dot/dolphin/admin-actions.nix)仅用于本地路径，空白处不提供管理员删除。升级 Dolphin 后应分别检查文件、文件夹和空白菜单，并用带引号的目录验证终端工作目录。
   登录预热由[应用清单](../home/dot/app-prewarm/apps.nix)统一调度。`warden-dolphin-prewarm.timer` 触发一次低优先级的 KDE 应用和服务索引检查。预热程序与 Dolphin 共用 Qt 包装环境和数据目录，由 KSycoca 按需更新索引。检查结果见 `journalctl --user -b -u warden-dolphin-prewarm.service`。服务退出后无需常驻，预热失败时 Dolphin 仍可自行更新索引。
   `warden-dolphin-standby.timer` 另行准备一个隐藏的 Dolphin 主窗口。`Super+E` 和 Niri 下无参数的 `dolphin` 通过[待命接口](../home/dot/dolphin/standby.h)显示窗口。服务通过 `ExecReload` 异步补充空位，连续启动时保留正在准备的窗口。指定路径、`--select`、`--new-window` 和 `--daemon` 保持原有行为。待命窗口尚未就绪或接口超时时，启动器直接新开窗口。

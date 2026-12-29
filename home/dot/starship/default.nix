@@ -34,8 +34,18 @@ in
     output_path = "${timedConfig}"
   '';
 
+  # 首次启动时 config.fish 会先加载 HM 会话变量，需提前保留调用方的路径。
+  xdg.configFile."fish/conf.d/warden-starship.fish".text = ''
+    if status is-interactive; and set -q STARSHIP_CONFIG
+        set -g __warden_starship_inherited "$STARSHIP_CONFIG"
+    end
+  '';
+
   programs.fish.interactiveShellInit = lib.mkBefore ''
-    # Home Manager 在 Fish 初始化前就会导出基础模板路径。
+    if set -q __warden_starship_inherited; and test -n "$__warden_starship_inherited"
+        set -gx STARSHIP_CONFIG "$__warden_starship_inherited"
+    end
+    set -e __warden_starship_inherited
     if contains -- "$STARSHIP_CONFIG" "" "${config.xdg.configHome}/starship.toml"; and test -r "${timedConfig}"
         set -gx STARSHIP_CONFIG "${timedConfig}"
     end

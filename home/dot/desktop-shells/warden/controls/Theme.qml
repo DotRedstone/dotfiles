@@ -9,6 +9,9 @@ QtObject {
     property QtObject preferences: QtObject {
         property real fixedRadius: root.fixedRadius
         property real radiusStrength: root.radiusStrength
+        property color focusRingColor: root.primary
+        property real focusRingWidth: 1.5
+        property real focusRingOffset: 3
     }
     property bool wardenEnabled: true
     property real fixedRadius: -1

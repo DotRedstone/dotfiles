@@ -184,7 +184,8 @@ in {
       nrss        = "deploy-server";
 
       # --- Home Manager (nh/hms) ---
-      hms = "warden-build nh home switch ~/.dotfiles";
+      # 与人工和代理部署共用锁，避免后台服务继承锁描述符。
+      hms = ''warden-build flock --nonblock --close "$XDG_RUNTIME_DIR/warden-desktop-deploy.lock" nh home switch ~/.dotfiles'';
       hml = "home-manager generations";
       hm-expire-old = "home-manager expire-generations \"-0 days\"";
 

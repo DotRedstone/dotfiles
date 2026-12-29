@@ -2,7 +2,8 @@
 
 Warden 仅启动 DMS 2。[用户服务](./dms.nix)负责运行依赖、首次布局与[默认快捷键](./dms-binds.kdl)。
 [构建定义](./dms-package.nix)锁定 Dux Shell 与公共组件源码，[应用模板](./dms-templates.nix)生成 Matugen 配置。
-`dms-color-scheme.nix` 同步编辑器明暗主题，`dms-plugin-patches.nix` 维护 ScreenshotPlus 的 PNG 复制和手机互联图标补丁。
+`dms-color-scheme.nix` 同步编辑器明暗主题，[插件激活步骤](./dms-plugin-patches.nix)维护 ScreenshotPlus 的 PNG 复制、手机互联图标、热力图和 [SSH Connections](./warden/ssh/README.md)。
+跨模块改动先看[桌面集成与验收](../../../docs/desktop-integration.md)，用 `python3 -IB scripts/audit-dms-patches.py` 在仓库根目录核对接入顺序。
 
 ## 主题来源
 
@@ -38,7 +39,11 @@ Warden 以原生 Android 的 Material 3 Expressive 为视觉参照。控件按�
 `ui/` 只保存新增组件，`common.patch` 调整公共控件与插件设置，`shell.patch` 调整顶栏、控制中心、启动器和通知等界面。
 `settings.py` 登记设置搜索入口和 Warden 专属文案。所有界面补丁都要求零模糊匹配。
 
-首次启动前若用户没有 DMS 设置或现有布局，服务从 [layout.json](./warden/layout.json) 初始化
+[弹窗性能补丁](./warden/popup-performance.patch)将概览搜索延迟到首次输入。普通通知在焦点屏立即创建，其他屏幕的创建定时器最多等待 100 毫秒。紧急通知、短超时通知和减弱动效模式跳过等待。
+正常退出后，每屏最多保留一个已隐藏并清空数据的通知窗口，空闲 20 秒后销毁。带图、带动作、展开过或发生交互的窗口不进入复用队列。
+使用 `sway-unwrapped`、`wtype` 和 `qs` 运行 [双屏回归](../../../scripts/test-dms-popups.py)。测试在独立的无头合成器中使用合成通知。回退窗口复用时保留原有的错峰和概览补丁，重新构建后核对运行中的 Quickshell 路径。
+
+首次启动前若 DMS 设置、已有布局和布局的 `.disabled` 标记均不存在，服务从 [layout.json](./warden/layout.json) 初始化
 `~/.config/dms/config.d/90-warden-md3.json`。已有桌面由用户维护此文件，更新包不会替换它。
 已有布局可用[迁移工具](./warden/layout/README.md)单独预览顶栏、控制中心和 Dock 的改动。
 [锁屏视觉](./warden/lock/README.md)沿用当前控件与隐私设置。[山湖壁纸调度](./warden/wallpaper/README.md)默认关闭。
@@ -57,7 +62,7 @@ git -C "$plugin" apply -R --check "$patch" &&
   dms ipc call plugins reload githubHeatmapRevive
 ```
 
-回退时使用上一个 Home Manager generation 的 `activate`。若曾用 systemd 覆盖文件试用其他外壳，
+按[部署与回退](../../../docs/desktop-integration.md#部署与回退)核对世代并持锁回退。若曾用 systemd 覆盖文件试用其他外壳，
 一并核对 `DropInPaths` 和实际进程的 QML 路径。布局单独备份，恢复前先比较后续变动。
 
 ### 界面字体
@@ -138,26 +143,26 @@ Blueman 托盘按 `blueman-tray`、`blueman-active` 和 `blueman-disabled` 选�
 - [Orca IDE](../harness/orca.nix) 使用纯数据主题。Matugen 生成 `~/.local/share/warden-orca`，首次生成后执行 `orca-ide plugin validate ~/.local/share/warden-orca` 和 `orca-ide plugin dev load ~/.local/share/warden-orca`。在 Orca 的外观设置中选「系统」，分别指定 Warden MD3E Light 和 Warden MD3E Dark。使用开发目录保留主题文件的更新能力。若客户端未检测到变动，执行 `orca-ide plugin dev reload ~/.local/share/warden-orca`。回退时选回原主题，再执行 `orca-ide plugin dev unload ~/.local/share/warden-orca`。
 
 - [公共控件样式](../theme/controls/) 由 GTK 3、GTK 4 和 Qt Widgets 分别加载。GTK 在 Matugen 模板末尾追加样式，个人 `gtk.css` 保留对同目录 `noctalia.css` 的导入。Qt Quick、libadwaita 和自绘控件需单独核对。KDE 文件窗口继续用 WardenFiles。
-  - [Qt 模块](../theme/qt.nix) 为 Qt 5 和 Qt 6 分别构建 [Warden 样式插件](../theme/controls/warden.cpp)。qt5ct 与 qt6ct 选择 Warden 并提供动态调色板。原生模式不设置全局 `QT_STYLE_OVERRIDE`，清空 `Interface/stylesheets`。Warden 以 Breeze 为基础，定制普通按钮、输入框、下拉框、步进器、标签页、表头、分组框、停靠标题、列表焦点和进度条着色。菜单、工具栏、勾选标记、滑块、滚动条和复杂布局沿用基类。缺少 Breeze 或 Qt 5 进程没有程序名时，插件改用 Fusion 作为基类。
-  - 搜索框、普通输入框和对话框操作按钮的目标高度分别为 40、36 和 38 逻辑像素，字体或应用布局可增大实际高度。Qt 对话框内带边框和清除按钮的输入框使用搜索框样式，表格行内编辑器保留原生布局。GTK 保留组合按钮、错误、警告和危险操作样式。
+  - [Qt 模块](../theme/qt.nix) 为 Qt 5 和 Qt 6 分别构建 [Warden 样式插件](../theme/controls/warden.cpp)。qt5ct 与 qt6ct 选择 Warden 并提供动态调色板。原生模式不设置全局 `QT_STYLE_OVERRIDE`，清空 `Interface/stylesheets`。Warden 以 Breeze 为基础，定制普通按钮、输入框、下拉框、步进器、标签页、表头、分组框、停靠标题、列表焦点和进度条着色。菜单、工具栏、勾选标记、滚动条和复杂布局沿用基类。普通无刻度滑块仅在启用时为圆形手柄补上强调色描边，增强对比时使用文字色。轨道和命中区域由基类决定。缺少 Breeze 或 Qt 5 进程没有程序名时，插件改用 Fusion 作为基类。
+  - 搜索框、普通输入框和对话框操作按钮的目标高度分别为 40、36 和 38 逻辑像素，字体或应用布局可增大实际高度。Qt 对话框内带边框和清除按钮的输入框使用搜索框样式，表格行内编辑器保留原生布局。GTK 保留组合按钮和错误、警告状态，GTK 4 普通表单的独立危险按钮使用 `error_container` 和 `on_error_container`，增强对比时沿用原生配色。确认框的操作区保留原有危险色。
   - 明暗模式下分别用 Tab 检查焦点轮廓、按压圆角和禁用菜单项，确认复选框切换时标签不偏移。检查 GTK 开关和进度条、横纵滑块与滚动条两端，以及 Qt 拆分菜单、下拉箭头与步进按钮。GTK 覆盖式滚动条沿用原生收起行为。
   - GTK 4 跟随增强对比和减少动效偏好。Qt 6.10 起读取增强对比偏好，Qt 6.12 起读取减少动效偏好。Qt 5/6 也可按进程设置 `WARDEN_HIGH_CONTRAST=1` 或 `WARDEN_REDUCED_MOTION=1`。减少动效时关闭 Warden 按钮过渡，原生忙碌指示器保留进度反馈。
   - 切换后检查 `systemctl --user show-environment` 中的 Qt 路径和 qtct 平台主题。已启动的桌面进程可能仍向子程序传递旧的 Fusion 覆盖值。重新登录后检查 qt5ct 和 qt6ct 的风格选择以及菜单、输入框和弹窗。
   - 单进程对照可指定 `QT_STYLE_OVERRIDE=Breeze`。完整回退时将 [qt.nix](../theme/qt.nix) 中的 `native` 设为 `false`，切换 Home Manager 后重新登录，恢复 Fusion 和 [公共 QSS](../theme/controls/qt.qss)。
 - **GTK 3** 由 DMS 配合 Matugen 切换主题。浅色使用 `adw-gtk3`，深色使用 `adw-gtk3-dark`。执行 `hms` 后对照 `dms ipc call theme getMode` 与 `gsettings get org.gnome.desktop.interface gtk-theme`，避免浅色对话框沿用深色主题的白字。
-- [Codex Desktop](../codex/theme.nix) 通过 Matugen 生成两套原生主题。[同步脚本](../codex/sync-theme.py) 仅更新已有普通文件 `~/.codex/config.toml` 的 `desktop.appearanceLightChromeTheme` 和 `desktop.appearanceDarkChromeTheme`，将旧版默认界面字体 Inter 迁移到 Maple Mono NF，保留其他自选字体和明暗偏好。首次使用先运行一次客户端，让它创建 `[desktop]`。选择系统外观后，深浅模式使用各自色板。本地客户端通过[窗口色板监听](../codex/warden-menus/palette.js)刷新已打开的自定义主题。升级客户端本身后需完全退出再打开。
+- [Codex Desktop](../codex/theme.nix) 通过 Matugen 生成两套原生主题。[同步脚本](../codex/sync-theme.py) 只更新 `~/.codex/config.toml` 中已选自定义强调色的明暗主题（`accentSource = "custom"`）。若需两套主题都跟随壁纸，在客户端分别选用自定义强调色。同步保留字体、对比度、窗口透明设置和额外语义色。本地客户端通过[窗口色板监听](../codex/warden-menus/palette.js)刷新已打开的自定义主题。升级客户端本身后需完全退出再打开。
 - [编辑器主题](./dms-color-scheme.nix) 使用 DMS 的语法和终端色。VS Code 和 Antigravity 编辑器需先安装并选用 `NoctaliaTheme`。同步只更新已有扩展目录，保留图标主题。Antigravity 主应用另用自身的深浅主题种子。
 - 验证时分别检查 Matugen 生成文件、应用实际选中的主题和运行中界面。单独验证时使用临时 HOME 和只含测试模板的配置，避免执行其他应用的钩子。
 
 ### 公共控件回归测试
 
-[测试脚本](../../../scripts/test-toolkit.py) 需要 Python 3.11+、PyGObject、GTK 3/4 类型库、adw-gtk3、支持 XCB 的 Pillow、PyQt5/6、qt5ct/qt6ct 插件、Xvfb 和 Matugen。默认测试 Warden，使用当前会话的插件路径和 `~/.config/matugen/config.toml`。可用 `--controls` 指定另一版样式目录。构建后可在子 Shell 中对照三种样式，避免更改当前会话。
+[测试脚本](../../../scripts/test-toolkit.py) 需要 Python 3.11+、PyGObject、GTK 3/4 类型库、adw-gtk3、支持 XCB 的 Pillow、PyQt5/6、qt5ct/qt6ct 插件、Xvfb 和 Matugen。默认测试 Warden，使用当前会话的插件路径和 `~/.config/matugen/config.toml`。可用 `--controls` 指定另一版样式目录。构建后可在子 Shell 中对照三种样式。指定 `WARDEN_TEST_PROFILE` 时，测试会优先使用候选配置中的工具和插件，核对进程实际加载的 Warden 库，避免 Qt 5 通过 PATH 误加载已安装版。
 
 ```bash
 (
   out=$(mktemp -d)
   echo "$out"
-  export QT_PLUGIN_PATH="$(printf '%s:' "$PWD"/result/home-path/lib/qt-*/plugins)${QT_PLUGIN_PATH:-}"
+  export WARDEN_TEST_PROFILE="$PWD/result/home-path"
   config=result/home-files/.config/matugen/config.toml
   python3 scripts/test-toolkit.py --config "$config" "$out/normal"
   GDK_SCALE=2 QT_SCALE_FACTOR=1.5 python3 scripts/test-toolkit.py --config "$config" --width 380 "$out/scaled"

@@ -1,0 +1,18 @@
+--- a/Modules/ControlCenter/Widgets/CcTile.qml
++++ b/Modules/ControlCenter/Widgets/CcTile.qml
+@@ -2,4 +2,6 @@
+ import qs.Common
+ import qs.Modules.ControlCenter
++import qs.DCommon.Common as DC
++import "../../../DCommon/Common/Contrast.js" as Contrast
+ import qs.DCommon.Widgets
+ import qs.Widgets
+@@ -371,4 +373,8 @@
+                     radius: root.iconBoxRadius + Theme.focusRingOffset
+                     visible: iconBox.activeFocus
++                    // 内开关的焦点环落在卡片底板上，选中时两者可能同为主色。
++                    border.color: visible && root.wardenTile && root.bodyActive && Theme.warden
++                        ? Contrast.readableOn(body.color, [DC.Style.focusRingColor, root.contentColor, DC.Style.contrastDark, DC.Style.contrastLight], 3)
++                        : DC.Style.focusRingColor
+                 }
+             }

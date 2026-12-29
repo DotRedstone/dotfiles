@@ -1,34 +1,73 @@
 # ---
 # Module: Warden Drive Folders
-# Description: 定时同步资料目录、挂载 Share 并校验单向备份
+# Description: 管理资料目录的 Google Drive 挂载、双向同步和单向归档
 # Scope: Home Manager
 # Notes:
-# - Documents 和 Pictures 保留系统持久化挂载。双向同步会传播删除，旧版本独立存放。
+# - Pictures 的底层为持久化绑定挂载。只允许在已确认的空目录上挂载 Drive。
 # ---
 { config, lib, pkgs, ... }:
 let
   source = config.sops.templates."rclone-gdrive.conf".path;
-  folders = [ "Music" "Videos" "Pictures" "Archive" "Documents" "Backups" ];
+  # 各任务独立错峰，移除一个目录不改变其他计时器的启动时间。
+  folders = { Documents = 46; Backups = 58; };
   job = name: "warden-sync-${name}";
   dependencies = [ "sops-nix.service" "network-online.target" ];
-  share = pkgs.writeShellApplication {
-    name = "warden-share";
-    runtimeInputs = [ pkgs.util-linux pkgs.coreutils ];
-    text = ''
-      dest="$HOME/Share"
-      if [[ -L "$dest" ]] || mountpoint -q "$dest"; then exit 1; fi
-      mkdir -p "$dest"
-      install -m 0600 "${source}" "$RUNTIME_DIRECTORY/drive.conf"
-      exec ${pkgs.rclone}/bin/rclone mount warden-drive,root_folder_id=root:Share "$dest" \
-        --config "$RUNTIME_DIRECTORY/drive.conf" --cache-dir "$HOME/.cache/warden-share" \
-        --vfs-cache-mode full --vfs-cache-max-size 4G --vfs-cache-max-age 24h \
-        --vfs-write-back 5s --dir-cache-time 10m --poll-interval 1m --drive-skip-shortcuts \
-        --rc --rc-no-auth --rc-addr "unix://$RUNTIME_DIRECTORY/rc.sock"
-    '';
-  };
+  writeCache = "--vfs-cache-mode writes --vfs-cache-max-age 1m --vfs-cache-poll-interval 30s";
+  fileCache = "--vfs-cache-mode full --vfs-cache-max-size 4G --vfs-cache-max-age 24h";
+  mount = folder: cacheFlags:
+    let
+      unit = "warden-${lib.toLower folder}";
+      launcher = pkgs.writeShellApplication {
+        name = unit;
+        runtimeInputs = [ pkgs.util-linux pkgs.coreutils ];
+        text = ''
+          dest="$HOME/${folder}"
+          ${lib.removeSuffix "\n" (if folder == "Pictures" then ''
+            # 拒绝覆盖其他文件系统，或遮住离线期间写入的本地文件。
+            [[ ! -L "$dest" && "$dest" -ef "/persist$dest" ]]
+            [[ "$(findmnt -n -M "$dest" -o FSTYPE)" == btrfs ]]
+            shopt -s dotglob nullglob
+            entries=("$dest"/*)
+            if (( ''${#entries[@]} )); then
+              echo "Pictures contains local files. Refusing to mount over them." >&2
+              exit 1
+            fi
+          '' else ''
+            if [[ -L "$dest" ]] || mountpoint -q "$dest"; then exit 1; fi
+            mkdir -p "$dest"
+          '')}
+          install -m 0600 "${source}" "$RUNTIME_DIRECTORY/drive.conf"
+          exec ${pkgs.rclone}/bin/rclone mount warden-drive,root_folder_id=root:${folder} "$dest" \
+            --config "$RUNTIME_DIRECTORY/drive.conf" --cache-dir "$HOME/.cache/${unit}" \
+            ${cacheFlags} \
+            --vfs-write-back 5s --dir-cache-time 10m --poll-interval 1m --drive-skip-shortcuts \
+            --rc --rc-no-auth --rc-addr "unix://$RUNTIME_DIRECTORY/rc.sock"
+        '';
+      };
+    in
+    {
+      Unit = {
+        Description = "Google Drive at ~/${folder}";
+        After = dependencies;
+        Wants = dependencies;
+      };
+      Service = {
+        Type = "notify";
+        RuntimeDirectory = unit;
+        RuntimeDirectoryMode = "0700";
+        UMask = "0077";
+        Environment = [ "PATH=/run/wrappers/bin:${pkgs.fuse3}/bin:/run/current-system/sw/bin" ];
+        ExecStart = "${launcher}/bin/${unit}";
+        ExecStop = "/run/wrappers/bin/fusermount3 -u %h/${folder}";
+        Restart = "on-failure";
+        RestartSec = "30s";
+        TimeoutStartSec = "3min";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
 in
 lib.mkIf (config.warden.cloud.backend == "drive") {
-  systemd.user.services = lib.listToAttrs (map (name: lib.nameValuePair (job name) {
+  systemd.user.services = lib.mapAttrs' (name: _: lib.nameValuePair (job name) {
     Unit = {
       Description = "Google Drive – ${name}";
       After = dependencies;
@@ -47,10 +86,15 @@ lib.mkIf (config.warden.cloud.backend == "drive") {
       TimeoutStopSec = "2min";
       KillSignal = "SIGINT";
     };
-  }) folders) // {
+  }) folders // {
     warden-drive-activity = {
-      Unit.Description = "Local Drive transfer history for DMS";
+      Unit = {
+        Description = "Drive mount status and transfer history for DMS";
+        After = [ "warden-share.service" ];
+      };
       Service = {
+        RuntimeDirectory = "rclone-monitor";
+        RuntimeDirectoryMode = "0700";
         ExecStart = "${pkgs.python3}/bin/python3 -B ${./activity.py}";
         UMask = "0077";
         Restart = "on-failure";
@@ -59,34 +103,22 @@ lib.mkIf (config.warden.cloud.backend == "drive") {
       };
       Install.WantedBy = [ "default.target" ];
     };
-    warden-share = {
-      Unit = {
-        Description = "Google Drive at ~/Share";
-        After = dependencies;
-        Wants = dependencies;
-      };
-      Service = {
-        Type = "notify";
-        RuntimeDirectory = "warden-share";
-        RuntimeDirectoryMode = "0700";
-        UMask = "0077";
-        Environment = [ "PATH=/run/wrappers/bin:${pkgs.fuse3}/bin:/run/current-system/sw/bin" ];
-        ExecStart = "${share}/bin/warden-share";
-        ExecStop = "/run/wrappers/bin/fusermount3 -u %h/Share";
-        Restart = "on-failure";
-        RestartSec = "30s";
-        TimeoutStartSec = "3min";
-      };
-      Install.WantedBy = [ "default.target" ];
-    };
+    warden-share = mount "Share" fileCache;
+    # rclone 也会拒绝空的系统挂载点。仅在启动脚本验证底层绑定和空目录后允许叠挂。
+    warden-pictures = mount "Pictures" "${fileCache} --allow-non-empty";
+    # 压缩包常需要随机读取，按需缓存已读区段。
+    warden-archive = mount "Archive" fileCache;
+    # 音视频按需播放，仅缓存写入。
+    warden-videos = mount "Videos" writeCache;
+    warden-music = mount "Music" writeCache;
   };
-  systemd.user.timers = lib.listToAttrs (lib.imap0 (index: name: lib.nameValuePair (job name) {
+  systemd.user.timers = lib.mapAttrs' (name: delay: lib.nameValuePair (job name) {
     Unit.Description = "Schedule Google Drive – ${name}";
     Timer = {
-      OnActiveSec = "${toString (10 + index * 12)}s";
+      OnActiveSec = "${toString delay}s";
       OnUnitInactiveSec = if name == "Backups" then "30min" else "15min";
       AccuracySec = "5s";
     };
     Install.WantedBy = [ "timers.target" ];
-  }) folders);
+  }) folders;
 }

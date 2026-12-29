@@ -17,7 +17,7 @@ SHADES = {
         "editor": ("surface_bright", "primary", 0.065),
         "control": ("secondary_container", "primary", 0.04),
         "selected": ("secondary_container", "on_surface", 0.055),
-        "title": ("secondary_container", "outline_variant", 0.05),
+        "title": ("surface_container_high", "surface_container_high", 0),
     },
     "light": {
         "rail": ("surface_container", "primary", 0.035),
@@ -30,7 +30,7 @@ SHADES = {
 }
 
 
-def render(palette, profiles):
+def render(palette, profiles, *, legacy=False):
     mode = palette["mode"]
     colors = palette["colors"][mode]
     targets = {}
@@ -46,15 +46,30 @@ def render(palette, profiles):
     for app, shades in profiles.items():
         if not re.fullmatch(r"[a-zA-Z0-9_-]+", app):
             raise ValueError("invalid app ID")
-        if not shades[mode]:
+        regions = shades.get("regions", {})
+        flat = shades.get("flatOnly", False)
+        if not regions.keys() <= (shades["light"].keys() | shades["dark"].keys()):
+            raise ValueError("unknown source color in regions")
+        if any(area not in ("top", "side", "content") for area in regions.values()):
+            raise ValueError("invalid surface region")
+        pairs = shades[mode]
+        if len(pairs) > 9:
+            raise ValueError("at most nine color pairs per window")
+        # 不支持区域检测时，只有原本允许精确匹配的颜色可以保留。
+        if legacy:
+            pairs = {k: v for k, v in pairs.items() if not flat and k not in regions}
+        if not pairs:
             continue
         lines.extend(["window-rule {", f'    match app-id="^{app}$"'])
-        if len(shades[mode]) > 6:
-            raise ValueError("at most six color pairs per window")
-        for source, role in shades[mode].items():
+        detect = flat or bool(pairs.keys() & regions.keys())
+        if detect:
+            lines.append("    surface-color-flat true")
+        for source, role in pairs.items():
             if not re.fullmatch(r"[0-9a-fA-F]{6}", source):
                 raise ValueError("expected RGB source")
-            lines.append(f'    surface-color "#{source}" "#{targets[role]}"')
+            area = regions.get(source, None if flat else "exact")
+            suffix = f' region="{area}"' if detect and area else ""
+            lines.append(f'    surface-color "#{source}" "#{targets[role]}"{suffix}')
         lines.append("}")
     return "\n".join([*lines, ""])
 
@@ -72,6 +87,10 @@ def update(palette, profiles, output, niri):
         candidate = Path(tmp) / output.name
         candidate.write_text(header + render(palette, profiles))
         result = subprocess.run([niri, "validate", "-c", candidate], capture_output=True)
+        if result.returncode and (b"surface-color-flat" in result.stderr or b"region" in result.stderr):
+            print("Niri lacks region support; omitting protected colors")
+            candidate.write_text(header + render(palette, profiles, legacy=True))
+            result = subprocess.run([niri, "validate", "-c", candidate], capture_output=True)
         if result.returncode:
             if b"surface-color" not in result.stderr:
                 result.check_returncode()

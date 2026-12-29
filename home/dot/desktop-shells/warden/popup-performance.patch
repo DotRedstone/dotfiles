@@ -8,7 +8,29 @@
  import qs.Common
  import qs.Modules.Notifications
  import qs.Services
-@@ -156,7 +157,27 @@
+@@ -34,6 +35,21 @@
+     readonly property real popupSpacing: notificationConnectedMode ? 0 : Theme.groupedListGap
+     readonly property int motionStagger: NotificationMetrics.animationsEnabled ? Theme.notificationStackStaggerDuration : 0
+     property var popupWindows: []
++
++    // 每屏只保留一个已取消映射的空窗口，突发通知仍使用原有的独立窗口。
++    property var sparePopup: null
++    property Timer spareExpiry: Timer {
++        interval: 20000
++        onTriggered: manager._discardSpare()
++    }
++
++    function _discardSpare() {
++        spareExpiry.stop();
++        if (sparePopup)
++            sparePopup.destroy();
++        sparePopup = null;
++    }
++
+     property var destroyingWindows: new Set()
+     property var pendingDestroys: []
+     property int destroyDelayMs: 100
+@@ -156,7 +172,27 @@
          return popupWindows.filter(p => _isValidWindow(p) && p.visible && p.presenting);
      }
 
@@ -37,7 +59,7 @@
          _syncingVisibleNotifications = true;
          for (const p of popupWindows.slice()) {
              if (!_isValidWindow(p) || p.exiting)
-@@ -167,7 +188,15 @@
+@@ -167,7 +203,15 @@
              }
          }
          for (const w of newWrappers) {
@@ -54,14 +76,176 @@
                  _insertAtTop(w);
          }
          _syncingVisibleNotifications = false;
-@@ -533,6 +562,7 @@
+@@ -182,11 +226,18 @@
+         if (!wrapper)
+             return;
+         const notificationId = wrapper?.notification ? wrapper.notification.id : "";
+-        const win = popupComponent.createObject(null, {
+-            "notificationData": wrapper,
+-            "notificationId": notificationId,
+-            "screen": manager.modelData
+-        });
++        let win = sparePopup;
++        if (win) {
++            sparePopup = null;
++            spareExpiry.stop();
++            win.reopen(wrapper, String(notificationId));
++        } else {
++            win = popupComponent.createObject(null, {
++                "notificationData": wrapper,
++                "notificationId": notificationId,
++                "screen": manager.modelData
++            });
++        }
+         if (!win)
+             return;
+         if (!win.hasValidData) {
+@@ -526,13 +577,20 @@
+         _forgetQueued([p]);
+         if (NotificationService.releaseWrapper && p.notificationData)
+             NotificationService.releaseWrapper(p.notificationData);
+-        _scheduleDestroy(p);
++        if (!sparePopup && p.screen === modelData && p.retireForReuse()) {
++            sparePopup = p;
++            spareExpiry.restart();
++        } else {
++            _scheduleDestroy(p);
++        }
+         Qt.callLater(() => destroyingWindows.delete(windowId));
+         _repositionAll();
+         _pumpMotion();
      }
 
      function cleanupAllWindows() {
++        _discardSpare();
 +        mirrorTimer.stop();
          sweeper.stop();
          destroyTimer.stop();
          motionTimer.stop();
+@@ -558,6 +616,7 @@
+
+     Component.onCompleted: _sync(NotificationService.visibleNotifications)
+     Component.onDestruction: {
++        _discardSpare();
+         for (const p of popupWindows)
+             p?.destroy();
+         const screenName = manager.modelData?.name || "";
+@@ -568,7 +627,11 @@
+     onNotificationConnectedModeChanged: _scheduleNotificationChromeSync()
+     onCloseGapNotificationsChanged: _scheduleNotificationChromeSync()
+     onNotifBarSideChanged: _scheduleNotificationChromeSync()
+-    onModelDataChanged: _scheduleNotificationChromeSync()
++    onModelDataChanged: {
++        if (sparePopup)
++            _discardSpare();
++        _scheduleNotificationChromeSync();
++    }
+     onTopMarginChanged: _repositionAll()
+
+     onPopupWindowsChanged: {
+--- a/Modules/Notifications/Popup/NotificationPopup.qml
++++ b/Modules/Notifications/Popup/NotificationPopup.qml
+@@ -19,11 +19,12 @@
+     WindowBlur {
+         targetWindow: win
+         surfaceColor: Theme.notificationFloatingSurface
+-        readonly property real s: Math.min(1, content.scale) * Math.max(0, content.opacity)
++        // 不透明表面不需要让模糊区域随动效逐帧变化。
++        readonly property real s: _active ? Math.min(1, content.scale) * Math.max(0, content.opacity) : 0
+         readonly property real innerW: Math.max(0, content.width - content.cardInset * 2)
+         readonly property real innerH: Math.max(0, content.height - content.cardInset * 2)
+-        blurX: content.x + content.cardInset + swipeTx.x + tx.x + innerW * (1 - s) * 0.5
+-        blurY: win.contentTop + content.cardInset + swipeTx.y + tx.y + innerH * (1 - s) * 0.5
++        blurX: _active ? content.x + content.cardInset + swipeTx.x + tx.x + innerW * (1 - s) * 0.5 : 0
++        blurY: _active ? win.contentTop + content.cardInset + swipeTx.y + tx.y + innerH * (1 - s) * 0.5 : 0
+         blurWidth: win.cardShown && !win.connectedFrameMode ? innerW * s : 0
+         blurHeight: win.cardShown && !win.connectedFrameMode ? innerH * s : 0
+         blurRadius: win.connectedFrameMode ? Theme.connectedSurfaceRadius : NotificationMetrics.popupRadius
+@@ -86,6 +87,8 @@
+     property bool descriptionExpanded: false
+     readonly property bool bodyClickInvokesAction: SettingsData.notificationPopupBodyInvokesAction
+     onDescriptionExpandedChanged: {
++        if (descriptionExpanded)
++            reusable = false;
+         if (connectedFrameMode)
+             popupChromeGeometryChanged();
+     }
+@@ -143,6 +146,43 @@
+         popupChromeGeometryChanged();
+     }
+
++    // 交互过的窗口可能留有滚动位置、拖拽或焦点状态，沿用销毁路径。
++    property bool reusable: true
++
++    function retireForReuse() {
++        if (!reusable || !exitSnapshot || exitSnapshot.hasDisplayImage || exitSnapshot.actions.length
++                || stackMoving || inlineHeightAnimating || swipeDismissing || descriptionExpanded)
++            return false;
++
++        // 两块屏共用通知的 timer，不在此停止另一屏仍持有的计时器。
++        notificationData = null;
++        exitSnapshot = null;
++        notificationId = "";
++        surfaceReady = false;
++        timeoutBar.progress = 1;
++        return true;
++    }
++
++    function reopen(wrapper, idString) {
++        // 先在隐藏状态下绑定新通知并重算高度，映射后等待新的首帧。
++        _inlineGeometryReady = false;
++        _entryStarted = false;
++        _positioned = false;
++        unmappedSweeps = 0;
++        presentationProgress = 0;
++        chromeRelease = 0;
++        collapseChromeOnExit = false;
++        exiting = false;
++        exitStarted = false;
++        stackMotion.snapTo(0);
++        _isDestroying = false;
++        notificationId = idString;
++        notificationData = wrapper;
++        syncInlineTargetHeight();
++        _inlineGeometryReady = true;
++        _finalized = false;
++    }
++
+     function forceExit() {
+         if (_isDestroying) {
+             return;
+@@ -168,8 +208,9 @@
+         exitAnim.stop();
+         enterDelay.stop();
+         exitWatchdog.stop();
+-        wrapperConn.enabled = false;
+         wrapperConn.target = null;
++        notificationConn.target = null;
++        reusable = reusable && reason === "animation";
+         win.exitFinished();
+     }
+
+@@ -569,7 +610,11 @@
+         if (_inlineGeometryReady)
+             popupHeightChanged();
+     }
+-    onLayoutPinnedChanged: popupHeightChanged()
++    onLayoutPinnedChanged: {
++        if (layoutPinned)
++            reusable = false;
++        popupHeightChanged();
++    }
+
+     Item {
+         id: slideClip
+@@ -858,6 +903,7 @@
+         visible: content.visible
+         group: win.exiting ? null : swipeGroup
+         onOffsetChanged: {
++            win.reusable = false;
+             if (win.connectedFrameMode)
+                 win.popupChromeGeometryChanged();
+         }
 --- a/Modules/WorkspaceOverlays/NiriOverviewOverlay.qml
 +++ b/Modules/WorkspaceOverlays/NiriOverviewOverlay.qml
 @@ -136,7 +136,9 @@

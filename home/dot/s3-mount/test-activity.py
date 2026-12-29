@@ -1,5 +1,6 @@
 """仅使用临时目录和模拟的 RC 数据。"""
-from activity import Ledger, share_live
+from activity import Ledger, collect, link_monitor, mount_live
+from unittest.mock import patch
 from datetime import datetime, timedelta
 from pathlib import Path
 import json
@@ -52,9 +53,63 @@ class Activity(unittest.TestCase):
             self.assertNotIn("nested/", json.dumps(result))
             self.assertNotIn("private failure details", json.dumps(result))
 
+    def test_direct_mounts(self):
+        db = Ledger(":memory:")
+        self.addCleanup(db.db.close)
+
+        def sample(path, endpoint):
+            self.assertNotEqual(path.parent.name, "rclone-monitor")
+            if endpoint == "vfs/stats":
+                return dict(diskCache=dict(uploadsQueued=1, uploadsInProgress=0, erroredFiles=0))
+            if endpoint == "vfs/queue":
+                return dict(queue=[dict(name="sample", uploading=False)])
+            return {}
+
+        with patch("activity.rc", side_effect=sample), patch.object(Path, "is_mount", return_value=True), \
+                patch.object(db, "folder", return_value=[]) as folder:
+            result, summary = collect(db, Path("runtime"), Path("state"))
+        self.assertEqual({call.args[0].name for call in folder.call_args_list}, {"Documents", "Backups"})
+        self.assertEqual({row["folder"] for row in result["live"]}, {"Videos", "Music", "Archive", "Pictures"})
+        self.assertFalse(result["missing"])
+        self.assertEqual(result["mount"], str(Path.home() / "Share"))
+        self.assertEqual(summary["mount"], result["mount"])
+        self.assertTrue(summary["available"])
+        self.assertEqual(summary["waiting"], 1)
+        self.assertEqual({row["name"] for row in summary["folders"]},
+                         {"Videos", "Music", "Archive", "Pictures", "Share", "Documents", "Backups"})
+
+    def test_not_mounted(self):
+        db = Ledger(":memory:")
+        self.addCleanup(db.db.close)
+        with patch.object(Path, "is_mount", return_value=False), patch.object(db, "folder", return_value=[]), \
+                patch("activity.rc") as rc:
+            result, summary = collect(db, Path("runtime"), Path("state"))
+        rc.assert_not_called()
+        self.assertFalse(summary["available"])
+        self.assertIn("Share", result["missing"])
+        self.assertNotIn("Cloud", result["missing"])
+
+    def test_monitor_endpoint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = Path(tmp)
+            endpoint = runtime / "rclone-monitor/rc.sock"
+            endpoint.parent.mkdir()
+            link_monitor(runtime)
+            link_monitor(runtime)
+            self.assertEqual(endpoint.resolve(), runtime / "warden-share/rc.sock")
+            endpoint.unlink()
+            endpoint.write_text("occupied")
+            with self.assertRaises(FileExistsError):
+                link_monitor(runtime)
+            self.assertEqual(endpoint.read_text(), "occupied")
+
     def test_live(self):
         row = dict(name="demo", bytes=50, size=100, srcFs=":local{test}:/cache", dstFs="remote:", speed=10)
-        live = share_live(dict(transferring=[row]),dict(queue=[dict(name="demo",uploading=True)]))
+        live = mount_live("Share", dict(transferring=[row]),dict(queue=[dict(name="demo",uploading=True)]))
+        self.assertEqual(live[0]["folder"], "Share")
+        pending = mount_live("Videos", {}, dict(queue=[dict(name="clip.mp4", uploading=False)]))
+        self.assertEqual(pending[0]["folder"], "Videos")
+        self.assertTrue(pending[0]["waiting"])
         self.assertEqual(len(live),1)
         self.assertEqual(live[0]["kind"],"upload")
         with tempfile.TemporaryDirectory() as tmp:

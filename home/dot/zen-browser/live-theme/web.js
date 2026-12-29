@@ -1,27 +1,42 @@
 "use strict";
 
-const choices = [...sites, reader];
-const special = url => sites.find(s => url.startsWith("https://" + s.host + "/"));
+const readerOrigins = ["http://*/*", "https://*/*"];
+const applied = new Map();
 let excluded = (localStorage.getItem("excluded") || "").split("\n").filter(Boolean);
-function ordinary(url) {
-  if (!/^https?:\/\//.test(url) || special(url)) return false;
+let currentCSS = "";
+let pending = Promise.resolve();
+
+function eligible(url) {
+  if (!/^https?:\/\//.test(url)) return false;
   const host = new URL(url).hostname.replace(/\.$/, "");
   return !excluded.some(d => host === d || host.endsWith("." + d));
 }
-const applied = new Map();
-let currentTheme;
-let pending = Promise.resolve();
 
-// 同一标签页的换色和撤销按顺序执行，避免快速切换时残留旧样式。
+function enabled() {
+  return localStorage.getItem("@reader") === "on" &&
+    browser.permissions.contains({origins: readerOrigins});
+}
+
+// 仅传递色值。是否转换网页由 Dark Reader 决定。
+function readerCSS(theme, surface) {
+  if (theme.properties.color_scheme !== "dark") return "";
+  const {frame, toolbar_text, tab_line} = theme.colors;
+  if (![surface, frame, toolbar_text, tab_line].every(c => /^#[0-9a-f]{6}$/i.test(c))) return "";
+  return `@media (prefers-color-scheme: dark) and (forced-colors: none) {
+    :root[data-darkreader-mode="dynamic"][data-darkreader-scheme="dark"] {
+      --wd-live-surface: ${surface} !important;
+      --wd-live-container: ${frame} !important;
+      --wd-live-ink: ${toolbar_text} !important;
+      --wd-live-accent: ${tab_line} !important;
+    }
+  }`;
+}
+
+// 串行处理换色和撤销，避免快速切换时叠加旧样式。
 function enqueue(action) {
   const result = pending.then(action);
   pending = result.catch(() => console.warn("MD3 website update failed"));
   return result;
-}
-
-async function enabled(site) {
-  return (site === sites[0] ? localStorage.getItem(site.host) !== "off" : localStorage.getItem(site.host) === "on") &&
-    browser.permissions.contains({origins: originsFor(site)});
 }
 
 async function paint(id, code) {
@@ -37,75 +52,51 @@ async function paint(id, code) {
   }
 }
 
-const ordinaryTabs = new Set();
-async function paintReader(id, code) {
-  if (code) ordinaryTabs.add(id);
-  else ordinaryTabs.delete(id);
-  await paint(id, code);
-}
-
-async function refresh(site, active) {
-  if (site === reader) {
-    const code = active ? readerCSS(currentTheme) : "";
-    const tabs = code ? await browser.tabs.query({url: readerOrigins}) : [];
-    const targets = new Set(tabs.filter(t => !t.discarded && ordinary(t.url)).map(t => t.id));
-    for (const id of new Set([...ordinaryTabs, ...targets])) {
-      try { await paintReader(id, targets.has(id) ? code : ""); }
-      catch { forget(id); }
-    }
-    return;
+async function refresh() {
+  const code = await enabled() ? currentCSS : "";
+  const tabs = code ? await browser.tabs.query({url: readerOrigins}) : [];
+  const targets = new Set(tabs.filter(t => !t.discarded && eligible(t.url)).map(t => t.id));
+  for (const id of new Set([...applied.keys(), ...targets])) {
+    try { await paint(id, targets.has(id) ? code : ""); }
+    catch { applied.delete(id); } // 受保护或已关闭的页面不影响其余页面。
   }
-  const tabs = await browser.tabs.query({url: originsFor(site)[0]});
-  const code = active ? siteCSS(site, currentTheme) : "";
-  await Promise.all(tabs.map(tab => paint(tab.id, code).catch(() => applied.delete(tab.id))));
 }
 
-function updateSites(theme) {
-  currentTheme = theme;
-  enqueue(async () => {
-    for (const site of choices) {
-      if (await enabled(site)) await refresh(site, true);
-    }
-  });
+function updateReader(theme, surface) {
+  currentCSS = readerCSS(theme, surface);
+  return enqueue(refresh);
 }
 
-function forget(id) {
-  ordinaryTabs.delete(id);
-  applied.delete(id);
-}
-browser.tabs.onRemoved.addListener(forget);
+browser.tabs.onRemoved.addListener(id => applied.delete(id));
 browser.tabs.onUpdated.addListener((id, change, tab) => {
-  if (change.status === "loading") forget(id);
-  if (change.status !== "complete" || !tab.url) return;
-  const site = special(tab.url) || (localStorage.getItem(reader.host) === "on" && ordinary(tab.url) && reader);
-  if (!site) return;
+  if (change.status === "loading") applied.delete(id);
+  if (change.status !== "complete" || !currentCSS || localStorage.getItem("@reader") !== "on") return;
   enqueue(async () => {
-    if (!await enabled(site)) return;
-    if (site === reader) await paintReader(id, readerCSS(currentTheme));
-    else await paint(id, siteCSS(site, currentTheme));
+    if (eligible(tab.url) && await enabled()) await paint(id, currentCSS);
   });
 }, {properties: ["status"]});
 
 browser.runtime.onMessage.addListener(({host, active, domains}, sender) => {
   if (sender.url !== browser.runtime.getURL("options.html")) return;
-  if (host === "@exclude") return enqueue(async () => {
-    if (typeof domains === "string") {
-      const names = domains.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      if (names.some(d => !/^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(d))) throw Error("Invalid domain");
+  if (host === "@exclude") {
+    if (typeof domains !== "string") return Promise.resolve(excluded.join("\n"));
+    const names = domains.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (names.some(d => !/^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(d))) return Promise.reject(Error("Invalid domain"));
+    return enqueue(async () => {
       excluded = [...new Set(names)];
       localStorage.setItem("excluded", excluded.join("\n"));
-      if (await enabled(reader)) await refresh(reader, true);
-    }
-    return excluded.join("\n");
-  });
-  const site = choices.find(s => s.host === host);
-  if (!site) return;
+      await refresh();
+      return excluded.join("\n");
+    });
+  }
+  if (host !== "@reader") return;
   return enqueue(async () => {
     if (typeof active === "boolean") {
-      localStorage.setItem(host, active ? "on" : "off");
-      await refresh(site, await enabled(site));
-      if (!active && site !== sites[0]) await browser.permissions.remove({origins: originsFor(site)});
+      if (active && !await browser.permissions.contains({origins: readerOrigins})) return false;
+      localStorage.setItem("@reader", active ? "on" : "off");
+      await refresh();
+      if (!active) await browser.permissions.remove({origins: readerOrigins});
     }
-    return enabled(site);
+    return enabled();
   });
 });

@@ -1,0 +1,53 @@
+--- a/zathura-pdf-mupdf/plugin.h
++++ b/zathura-pdf-mupdf/plugin.h
+@@ -23,4 +23,7 @@
+   fz_rect bbox;        /**< Bbox */
+   bool extracted_text; /**< If text has already been extracted */
++  bool charts_scanned;
++  unsigned chart_count;
++  fz_rect* charts;
+ } mupdf_page_t;
+ 
+--- a/zathura-pdf-mupdf/page.c
++++ b/zathura-pdf-mupdf/page.c
+@@ -75,4 +75,5 @@
+     }
+ 
++    g_free(mupdf_page->charts);
+     free(mupdf_page);
+   }
+--- a/zathura-pdf-mupdf/render.c
++++ b/zathura-pdf-mupdf/render.c
+@@ -4,9 +4,11 @@
+ 
+ #include "plugin.h"
++#include "charts.h"
+ 
+ static zathura_error_t pdf_page_render_to_buffer(mupdf_document_t* mupdf_document, mupdf_page_t* mupdf_page,
+                                                  unsigned char* image, int GIRARA_UNUSED(rowstride),
+                                                  int GIRARA_UNUSED(components), unsigned int page_width,
+-                                                 unsigned int page_height, double scalex, double scaley) {
++                                                 unsigned int page_height, double scalex, double scaley,
++                                                 cairo_region_t* region) {
+   if (mupdf_document == NULL || mupdf_document->ctx == NULL || mupdf_page == NULL || mupdf_page->page == NULL ||
+       image == NULL) {
+@@ -47,4 +49,5 @@
+ 
+   fz_drop_pixmap(mupdf_page->ctx, pixmap);
++  protect_charts(mupdf_document, mupdf_page, display_list, scalex, scaley, region);
+   fz_drop_display_list(mupdf_page->ctx, display_list);
+ 
+@@ -83,4 +86,4 @@
+ 
+   return pdf_page_render_to_buffer(mupdf_document, mupdf_page, image, rowstride, 4, page_width, page_height, scalex,
+-                                   scaley);
++                                   scaley, zathura_recolor_region(surface));
+ }
+--- a/zathura-pdf-mupdf/utils.c
++++ b/zathura-pdf-mupdf/utils.c
+@@ -12,4 +12,5 @@
+   fz_try(mupdf_page->ctx) {
+     fz_stext_options stext_options;
++    fz_init_stext_options(mupdf_page->ctx, &stext_options);
+     stext_options.flags = FZ_STEXT_PRESERVE_IMAGES;
+     text_device         = fz_new_stext_device(mupdf_page->ctx, mupdf_page->text, &stext_options);

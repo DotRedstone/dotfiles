@@ -89,8 +89,10 @@ KDirOperator QScrollBar::add-page:vertical, KDirOperator QScrollBar::sub-page:ve
 DolphinViewContainer, DolphinTabWidget::pane { background: palette(window); border: none; }
 KFileWidget QDockWidget { background: palette(window); }
 
-/* 精确匹配普通按钮，避免路径导航按钮继承对话框按钮的最小宽度。 */
-QDialog .QPushButton, KFileWidget .QPushButton {
+/* 先按控件类型筛选，避免 Qt 为每个控件检查 .QPushButton 的类名条件。
+   保留精确类名限制，防止路径导航按钮等子类继承对话框按钮的最小宽度。 */
+QDialog QPushButton[class="QPushButton"],
+KFileWidget QPushButton[class="QPushButton"] {
     background: palette(button);
     color: palette(button-text);
     border: 2px solid transparent;
@@ -99,27 +101,33 @@ QDialog .QPushButton, KFileWidget .QPushButton {
     min-height: 24px;
     padding: 5px 14px;
 }
-QDialog .QPushButton:default, KFileWidget .QPushButton:default {
+QDialog QPushButton[class="QPushButton"]:default,
+KFileWidget QPushButton[class="QPushButton"]:default {
     background: palette(link);
     color: palette(base);
 }
-QDialog .QPushButton:hover, KFileWidget .QPushButton:hover,
-QDialog .QPushButton:focus, KFileWidget .QPushButton:focus {
+QDialog QPushButton[class="QPushButton"]:hover,
+KFileWidget QPushButton[class="QPushButton"]:hover,
+QDialog QPushButton[class="QPushButton"]:focus,
+KFileWidget QPushButton[class="QPushButton"]:focus {
     border-color: palette(link);
     background: palette(highlight);
     color: palette(highlighted-text);
 }
-QDialog .QPushButton:default:focus, KFileWidget .QPushButton:default:focus {
+QDialog QPushButton[class="QPushButton"]:default:focus,
+KFileWidget QPushButton[class="QPushButton"]:default:focus {
     border-color: palette(text);
     background: palette(link);
     color: palette(base);
 }
-QDialog .QPushButton:pressed, KFileWidget .QPushButton:pressed {
+QDialog QPushButton[class="QPushButton"]:pressed,
+KFileWidget QPushButton[class="QPushButton"]:pressed {
     border-radius: 12px;
     background: palette(link);
     color: palette(base);
 }
-QDialog .QPushButton:disabled, KFileWidget .QPushButton:disabled {
+QDialog QPushButton[class="QPushButton"]:disabled,
+KFileWidget QPushButton[class="QPushButton"]:disabled {
     color: palette(button-text);
     background: palette(window);
     border-color: transparent;
@@ -129,7 +137,7 @@ KFileWidget QComboBox QLineEdit { padding: 0; border: none; min-height: 22px; }
 
 
 QDialogButtonBox { padding: 4px 10px; }
-KFileWidget .QPushButton { qproperty-iconSize: 0px 0px; }
+KFileWidget QPushButton[class="QPushButton"] { qproperty-iconSize: 0px 0px; }
 DolphinStatusBar { border: none; background: palette(window); }
 
 /* 文件类型下拉菜单与文件夹操作。 */

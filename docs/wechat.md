@@ -11,10 +11,11 @@ WeChat UOS 在 Niri 下使用 XWayland，输入法候选框可能出现显示问
 
 ## 输入法适配 (IME)
 
-微信运行在 XWayland 模式下并使用 fcitx4 兼容路径。
-- **问题**: 使用带透明度或圆角的 Fcitx5 主题（如 Mellow 系列）时，候选框会出现黑色方块背景。
-- **对策**: 在微信中应使用 **Inflex (Rectangular)** 系列直角主题。
-- **原则**: 严禁为了照顾微信而降低全局系统的透明度或毛玻璃质量。
+微信通过 XWayland 和 Qt 的 Fcitx 输入模块创建 D-Bus 输入上下文。XWayland 重建后，已运行的 Fcitx5 可能失去 X11 连接，微信候选框可能退回默认配色。[微信启动器](../home/dot/wechat/package.nix)在客户端启动前调用 `fcitx5-remote --check -x` 补接当前显示器，已连接或输入法未运行时继续启动微信。
+
+白底蓝色或明暗不匹配时，先检查[桌面明暗和 Classic UI](fcitx5-noctalia.md)。用 `busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 DebugInfo` 核对 `program:wechat frontend:dbus` 是否在对应的 X11 组内。补接不会迁移已建立的输入上下文。若旧上下文仍未分组，完成当前输入后重新启动微信或 Fcitx5。
+
+透明圆角出现黑角时使用不透明的 Inflex 兼容主题。保留全局透明度和毛玻璃设置。
 
 ## 通知桥接
 

@@ -10,17 +10,16 @@ let
   manifest = pkgs.writeText "manifest.json" (builtins.toJSON {
     manifest_version = 2;
     name = "MD3 Color Sync";
-    version = "1.2.1";
+    version = "1.3.0";
     browser_specific_settings.gecko.id = id;
-    permissions = [ "theme" "nativeMessaging" "https://gemini.google.com/*" ];
-    optional_permissions = [ "http://*/*" "https://*/*" "https://chatgpt.com/*" "https://github.com/*" "https://www.youtube.com/*" ];
+    permissions = [ "theme" "nativeMessaging" ];
+    optional_permissions = [ "http://*/*" "https://*/*" ];
     options_ui.page = "options.html";
-    background.scripts = [ "sites.js" "web.js" "background.js" ];
+    background.scripts = [ "web.js" "background.js" ];
   });
   extension = pkgs.runCommand "zen-md3-color-sync.xpi" { nativeBuildInputs = [ pkgs.zip ]; } ''
     cp ${manifest} manifest.json
     cp ${./background.js} background.js
-    cp ${./sites.js} sites.js
     cp ${./web.js} web.js
     cp ${./options.js} options.js
     cp ${./options.html} options.html

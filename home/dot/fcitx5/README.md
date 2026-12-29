@@ -10,7 +10,7 @@
 | Rime 数据与 schema | `rime/data.nix`、`rime/schema.nix` |
 | Rime 精确补丁 | `rime/patches/` |
 | Lua processor | `rime/lua/` |
-| DMS 动态主题声明 | `theme.nix`、`templates/` |
+| DMS 动态主题生成和重载 | `theme.nix`、`templates/`、`sync-theme.py` |
 | XWayland 安全的静态回退主题 | `custom-themes/` |
 
 重要约束：WeChat UOS 经过 XWayland / fcitx4 兼容路径；透明圆角候选框可能呈现黑角。

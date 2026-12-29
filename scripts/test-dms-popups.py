@@ -44,6 +44,21 @@ ShellRoot {
         property bool hasDisplayImage: false
         property var timer: null
     }
+    property var previousWindow
+    QtObject {
+        id: nextSample
+        property bool popup: false
+        property bool isPersistent: true
+        property bool removedByLimit: false
+        property var notification: ({id: 456, actions: []})
+        property string appName: "Second"
+        property string summary: "Different summary"
+        property string body: "A new notification"
+        property string htmlBody: body
+        property int urgency: NotificationUrgency.Normal
+        property var actions: []
+        property var timer: null
+    }
     NiriOverviewOverlay { id: overview }
     Process {
         id: keys
@@ -91,66 +106,99 @@ ShellRoot {
                 break
             case 2:
                 check(windows() === 2, "mirrored")
+                host.previousWindow = first.popupWindows[0]
                 dismiss()
                 break
             case 3:
                 check(windows() === 0, "exit")
+                const spare = first.sparePopup
+                check(spare && spare === host.previousWindow && !spare.visible && !spare.notificationData
+                    && !spare.exitSnapshot && !spare.notificationId && !spare.surfaceReady, "empty")
+                NotificationService.visibleNotifications = [nextSample]
+                nextSample.popup = true
+                break
+            case 4:
+                const active = first.popupWindows[0]
+                check(windows() === 2 && active === host.previousWindow && active.notificationData === nextSample
+                    && active.notificationId === "456" && active.surfaceReady && active.presentationProgress === 1, "reuse")
+                sample.popup = true
+                sample.popup = false
+                check(!active.exiting, "old signal")
+                nextSample.actions = [{text: "Action"}]
+                nextSample.popup = false
+                break
+            case 5:
+                check(!first.sparePopup && !second.sparePopup && windows() === 0, "actions")
+                show()
+                break
+            case 6:
+                check(windows() === 2, "after action")
+                first.popupWindows[0].descriptionExpanded = true
+                second.spareExpiry.interval = 100
+                dismiss()
+                break
+            case 7:
+                check(!first.sparePopup && !second.sparePopup && windows() === 0, "expanded or expired")
+                second.spareExpiry.interval = 20000
+                break
+            case 8:
+                check(windows() === 0, "clean")
                 show()
                 dismiss()
                 break
-            case 4:
+            case 9:
                 check(windows() === 0, "withdrawn")
                 sample.urgency = NotificationUrgency.Critical
                 show()
                 check(windows() === 2, "urgent")
                 dismiss()
                 break
-            case 5:
+            case 10:
                 sample.urgency = NotificationUrgency.Normal
                 SettingsData.reduceMotion = true
                 show()
                 check(windows() === 2, "reduced")
                 dismiss()
                 break
-            case 6:
+            case 11:
                 SettingsData.reduceMotion = false
                 SettingsData.notificationFocusedMonitor = true
                 show()
                 check(windows() === 1, "focused")
                 break
-            case 7:
+            case 12:
                 check(windows() === 1, "single")
                 dismiss()
                 break
-            case 8:
+            case 13:
                 SettingsData.notificationFocusedMonitor = false
                 sample.timer = brief
                 show()
                 check(windows() === 2, "short")
                 dismiss()
                 break
-            case 9:
+            case 14:
                 check(windows() === 0, "clean")
                 SettingsData.niriOverviewLauncherStyle = "full"
                 NiriService.currentOutput = Quickshell.screens[0].name
                 NiriService.inOverview = true
                 break
-            case 10:
-            case 14:
+            case 15:
+            case 19:
                 keys.running = true
                 break
-            case 12:
+            case 17:
                 check(!overview.searchActive, "escape")
                 NiriService.currentOutput = Quickshell.screens[1].name
                 break
-            case 13:
+            case 18:
                 SettingsData.niriOverviewLauncherStyle = "spotlight"
                 break
-            case 16:
+            case 21:
                 check(!overview.searchActive, "escape")
                 NiriService.inOverview = false
                 break
-            case 17:
+            case 22:
                 console.warn("PASS popup")
                 Qt.quit()
             }
@@ -226,7 +274,7 @@ def run(tmp):
     inputs = [line.split("INPUT ")[1] for line in log.splitlines() if "qml: INPUT " in line]
     assert len(inputs) == 2 and inputs[0].startswith("false ") and inputs[1].startswith("true "), inputs
     assert inputs[0].split()[1] != inputs[1].split()[1], inputs
-    print("PASS 双屏通知、撤回、紧急和短通知、减弱动效、焦点屏、两种概览搜索与退出")
+    print("PASS 空窗口复用和回收、双屏通知、撤回、紧急和短通知、减弱动效、焦点屏、两种概览搜索与退出")
 
 
 if __name__ == "__main__":

@@ -6,14 +6,22 @@ const {readFileSync} = require("node:fs");
 const vm = require("node:vm");
 const path = require("node:path");
 
+const source = name => readFileSync(path.join(__dirname, name), "utf8");
+const origins = ["http://*/*", "https://*/*"];
+const hosts = ["chatgpt.com", "gemini.google.com", "github.com", "www.youtube.com", "demo.example.org"];
+
 function harness() {
-  const grants = new Set(["https://gemini.google.com/*"]);
+  const grants = new Set();
   const tabs = new Map();
   const prefs = new Map();
   const hooks = {};
   const event = key => ({addListener(fn) { hooks[key] = fn; }});
   const browser = {
-    runtime: {getURL: () => "options", onMessage: event("message")},
+    runtime: {
+      getURL: () => "options", onMessage: event("message"),
+      connectNative: () => ({onMessage: event("palette"), onDisconnect: event("disconnect")}),
+    },
+    theme: {async update(theme) { hooks.theme = theme; }},
     permissions: {
       contains: ({origins}) => origins.every(o => grants.has(o)),
       remove: ({origins}) => origins.forEach(o => grants.delete(o)),
@@ -21,16 +29,13 @@ function harness() {
     tabs: {
       onUpdated: event("update"), onRemoved: event("remove"),
       async query({url}) {
-        if (Array.isArray(url)) {
-          assert.ok(url.every(o => grants.has(o)));
-          return [
-            {id: 21, url: "https://demo.example.org/"}, {id: 22, url: "http://notexample.org/"},
-            {id: 23, url: "https://gemini.google.com/"}, {id: 24, url: "https://github.com/"},
-            {id: 25, url: "https://other.test/", discarded: true},
-          ];
-        }
-        assert.ok(grants.has(url));
-        return [{id: url}];
+        assert.deepEqual([...url], origins);
+        assert.ok(url.every(o => grants.has(o)));
+        return [
+          ...hosts.map(host => ({id: host, url: "https://" + host + "/"})),
+          {id: "http", url: "http://notexample.org/"},
+          {id: "asleep", url: "https://other.test/", discarded: true},
+        ];
       },
       async insertCSS(id, {code, cssOrigin}) {
         assert.equal(cssOrigin, "user");
@@ -46,153 +51,102 @@ function harness() {
   const context = vm.createContext({
     URL, browser, console, localStorage: {getItem: key => prefs.get(key), setItem: (k,v) => prefs.set(k,v)},
   });
-  for (const name of ["sites.js", "web.js"]) {
-    vm.runInContext(readFileSync(path.join(__dirname, name), "utf8"), context);
+  for (const name of ["web.js", "background.js"]) vm.runInContext(source(name), context);
+  const flush = () => vm.runInContext("pending", context);
+  function sync(accent = "#abd0aa", mode = "dark") {
+    hooks.palette({surface: "#121212", properties: {color_scheme: mode},
+      colors: {toolbar_text: "#eeeeee", frame: "#202031", tab_line: accent}});
+    return flush();
   }
-  const sync = vm.runInContext("(theme) => {updateSites(theme); return pending}", context);
-  const toggle = (host, active) => hooks.message({host, active}, {url: "options"});
-  return {tabs, grants, hooks, sync, toggle};
+  const message = data => hooks.message(data, {url: "options"});
+  const toggle = active => message({host: "@reader", active});
+  const grant = () => origins.forEach(o => grants.add(o));
+  return {tabs, grants, hooks, prefs, sync, toggle, grant, message, flush};
 }
 
-function theme(accent, mode = "dark") {
-  return {properties: {color_scheme: mode},
-    colors: {toolbar_text: "#eeeeee", frame: "#202031", toolbar_field: "#323240", tab_line: accent}};
-}
-
-test("默认只给 Gemini 注入样式，换色不叠加，浅色时撤回", async () => {
-  const {sync, tabs} = harness();
-  await sync(theme("#ffaa55"));
-  assert.equal(tabs.size, 1);
-  const id = "https://gemini.google.com/*";
-  assert.match(tabs.get(id), /\.theme-host\)\.dark-theme/);
-  for (const role of ["surface", "surface-background", "surface-dim", "surface-bright"]) {
-    assert.ok(tabs.get(id).includes("--lumi-sys-color--" + role + ": color-mix("));
-  }
-  for (const key of ["--xhrugro", "--x1lxru9b", "--xes8i4n"]) {
-    assert.ok(tabs.get(id).includes(key + ": color-mix("));
-  }
-  assert.match(tabs.get(id), /\.x11bkym0, \.xmtc9b4/);
-  assert.doesNotMatch(tabs.get(id), /--code-background|--accent:|\.query-text|--xsnrajy:|--xyj9pdk:/);
-  await sync(theme("#88ccff"));
-  assert.match(tabs.get(id), /#88ccff/);
-  assert.doesNotMatch(tabs.get(id), /#ffaa55/);
-  await sync(theme("#448844", "light"));
-  assert.equal(tabs.size, 0);
-});
-
-test("Gemini 首页输入框和模式栏保留原生形状，其他站点仍可独立填色", async () => {
-  const {sync, tabs, grants, toggle} = harness();
-  await sync(theme("#ffaa55"));
-  const css = tabs.get("https://gemini.google.com/*");
-  assert.doesNotMatch(css, /input-area-container|text-input-field|:is\(undefined\)/);
-  assert.match(css, /--x1lxru9b: color-mix/);
+test("默认只更新窗口，旧单站开关和授权不能开启全站同步", async () => {
+  const {sync, tabs, hooks, grants, prefs, message, toggle, grant} = harness();
+  prefs.set("chatgpt.com", "on");
   grants.add("https://chatgpt.com/*");
-  await toggle("chatgpt.com", true);
-  assert.match(tabs.get("https://chatgpt.com/*"), /unified-composer.*background-color/);
-});
-
-test("站点开关相互独立，停用时撤回 CSS 和可选权限", async () => {
-  const {sync, grants, tabs, toggle} = harness();
-  await sync(theme("#ffaa55"));
-  await toggle("gemini.google.com", false);
-  for (const host of ["chatgpt.com", "github.com", "www.youtube.com"]) {
-    const url = "https://" + host + "/*";
-    grants.add(url);
-    assert.equal(await toggle(host, true), true);
-    assert.equal(tabs.size, 1);
-    assert.match(tabs.get(url), /forced-colors: none/);
-    await toggle(host, false);
-    assert.equal(tabs.size, 0);
-    assert.ok(!grants.has(url));
-  }
-  await sync(theme("#aabbcc"));
+  await sync();
+  assert.equal(hooks.theme.colors.frame, "#202031");
+  assert.ok(!("surface" in hooks.theme));
+  assert.equal(message({host: "chatgpt.com", active: true}), undefined);
+  assert.equal(await toggle(true), false);
+  grant();
+  await sync();
   assert.equal(tabs.size, 0);
-  await toggle("gemini.google.com", true);
-  assert.equal(tabs.size, 1);
+  assert.equal(hooks.message({host: "@reader", active: true}, {url: "other"}), undefined);
 });
 
-test("跳过相似域名、非 HTTPS 和非设置页消息", async () => {
-  const {hooks, sync, tabs} = harness();
-  for (const url of ["https://gemini.google.com.example.org/", "http://gemini.google.com/"]) {
-    hooks.update(6, {status:"complete"}, {url});
+test("所有网站共用动态深色变量，跳过休眠页面，不设置网页背景或站点选择器", async () => {
+  const {sync, tabs, grant, toggle} = harness();
+  grant();
+  await sync();
+  assert.equal(await toggle(true), true);
+  assert.deepEqual([...tabs.keys()], [...hosts, "http"]);
+  assert.equal(new Set(tabs.values()).size, 1);
+  const css = tabs.get("http");
+  assert.match(css, /prefers-color-scheme: dark.*forced-colors: none/);
+  assert.match(css, /:root\[data-darkreader-mode="dynamic"\]\[data-darkreader-scheme="dark"\]/);
+  assert.match(css, /--wd-live-surface: #121212/);
+  assert.match(css, /--wd-live-container: #202031/);
+  assert.match(css, /--wd-live-ink: #eeeeee/);
+  assert.match(css, /--wd-live-accent: #abd0aa/);
+  assert.doesNotMatch(css, /background-color|\.dark-theme|#thread|--gem-|--main-surface/);
+});
+
+test("换色不叠加，浅色、异常色值或关闭时撤回，关闭时释放权限", async () => {
+  const {sync, tabs, grant, grants, toggle} = harness();
+  grant();
+  await toggle(true);
+  await sync();
+  await sync("#ffaaaa");
+  assert.match(tabs.get("http"), /#ffaaaa/);
+  assert.doesNotMatch(tabs.get("http"), /#abd0aa/);
+  await sync("#ffaaaa", "light");
+  assert.equal(tabs.size, 0);
+  await sync();
+  await sync("#aaa; color: red");
+  assert.equal(tabs.size, 0);
+  await sync();
+  assert.equal(await toggle(false), false);
+  assert.equal(grants.size, 0);
+  assert.equal(tabs.size, 0);
+});
+
+test("保留旧全站开关和域名排除，已打开与新加载页面都遵循相同边界", async () => {
+  const {sync, tabs, grant, prefs, hooks, message, flush} = harness();
+  prefs.set("@reader", "on");
+  grant();
+  await sync();
+  assert.equal(await message({host: "@exclude", domains: "EXAMPLE.ORG\nexample.org"}), "example.org");
+  assert.ok(!tabs.has("demo.example.org") && tabs.has("http"));
+  await assert.rejects(message({host: "@exclude", domains: "https://example.org/"}), /Invalid domain/);
+  for (const url of ["about:blank", "https://a.example.org/", "https://new.test/"]) {
+    hooks.update(url, {status: "complete"}, {url});
   }
-  assert.equal(hooks.message({host:"gemini.google.com", active:false}, {url:"other"}), undefined);
-  await sync(theme("#aabbcc"));
-  assert.equal(tabs.size, 1);
-  assert.ok(!tabs.has(6));
+  await flush();
+  assert.ok(!tabs.has("about:blank") && !tabs.has("https://a.example.org/"));
+  assert.equal(tabs.get("https://new.test/"), tabs.get("http"));
 });
 
-test("Gemini 重开不再申请已有权限，其他站点拒绝授权后保持关闭", async () => {
-  const inputs = [];
+test("设置页只在点击时请求全站授权，拒绝后保持关闭", async () => {
+  const input = {};
   const requests = [];
-  const messages = [];
   const context = vm.createContext({
-    document: {
-      querySelector: () => ({append() {}}),
-      createElement(tag) {
-        const element = {append() {}};
-        if (tag === "input") inputs.push(element);
-        return element;
-      },
-    },
+    document: {querySelector: selector => selector === "#reader" ? input : {}},
     browser: {
-      runtime: {async sendMessage({host, active}) {
-        if (typeof active === "boolean") messages.push([host, active]);
-        return active ?? false;
-      }},
+      runtime: {async sendMessage({active}) { assert.equal(active, undefined); return false; }},
       permissions: {async request({origins}) { requests.push(...origins); return false; }},
     },
   });
-  for (const name of ["sites.js", "options.js"]) {
-    vm.runInContext(readFileSync(path.join(__dirname, name), "utf8"), context);
-  }
+  vm.runInContext(source("options.js"), context);
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(inputs.length, 5);
-  for (const input of inputs) {
-    input.checked = true;
-    await input.onclick();
-    assert.equal(input.disabled, false);
-  }
-  assert.deepEqual(messages, [["gemini.google.com", true]]);
-  assert.deepEqual(requests, ["http://*/*", "https://*/*", "https://chatgpt.com/*", "https://github.com/*", "https://www.youtube.com/*"]);
-  assert.deepEqual(inputs.map(input => input.checked), [false, true, false, false, false]);
-});
-
-test("全站同步需单独启用，排除子域、休眠标签和独立站点，关闭后释放权限", async () => {
-  const {sync, tabs, grants, hooks, toggle} = harness();
-  grants.add("http://*/*");
-  grants.add("https://*/*");
-  await sync(theme("#abd0aa"));
-  assert.equal(tabs.size, 1);
-  assert.equal(await toggle("@reader", true), true);
-  assert.equal(tabs.size, 3);
-  assert.match(tabs.get(21), /--wd-live-accent: #abd0aa/);
-  await sync(theme("#ffaaaa"));
-  assert.match(tabs.get(22), /--wd-live-accent: #ffaaaa/);
-  await hooks.message({host: "@exclude", domains: "EXAMPLE.ORG"}, {url: "options"});
-  assert.ok(!tabs.has(21) && tabs.has(22));
-  await sync(theme("#ffaaaa", "light"));
-  assert.equal(tabs.size, 0);
-  await sync(theme("#abd0aa"));
-  assert.ok(!tabs.has(21) && tabs.has(22));
-  await toggle("@reader", false);
-  assert.deepEqual([...grants], ["https://gemini.google.com/*"]);
-  assert.deepEqual([...tabs.keys()], [...grants]);
-});
-
-test("ChatGPT 在系统深色和 Dark Reader 下覆盖局部色板，保留显式浅色", async () => {
-  const {sync, tabs, grants, toggle} = harness();
-  const url = "https://chatgpt.com/*";
-  grants.add(url);
-  await sync(theme("#abd0aa"));
-  await toggle("chatgpt.com", true);
-  const css = tabs.get(url);
-  assert.match(css, /data-darkreader-scheme="dark"/);
-  assert.match(css, /prefers-color-scheme: dark.*html:not\(\.light/s);
-  assert.match(css, /#thread-bottom-container\) \{ --main-surface-primary:/);
-  assert.match(css, /--bg-elevated-primary: color-mix/);
-  await sync(theme("#ffaaaa"));
-  assert.doesNotMatch(tabs.get(url), /#abd0aa/);
-  await sync(theme("#abd0aa", "light"));
-  assert.ok(!tabs.has(url));
+  assert.equal(requests.length, 0);
+  input.checked = true;
+  await input.onclick();
+  assert.deepEqual(requests, origins);
+  assert.equal(input.disabled, false);
+  assert.equal(input.checked, false);
 });

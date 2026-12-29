@@ -56,7 +56,7 @@ Warden 的 Orca IDE 由 [`harness/orca.nix`](./harness/orca.nix) 与 [`harness/o
   home-manager build --flake .#dot@warden
   ```
 
-只有在用户明确要应用变更时再使用 `home-manager switch` 或 `hms`。
+用户明确要求应用时，按[桌面集成与验收](../../docs/desktop-integration.md#部署与回退)持锁部署。
 
 ### 微信文件选择器
 
@@ -70,6 +70,8 @@ Warden 的 Orca IDE 由 [`harness/orca.nix`](./harness/orca.nix) 与 [`harness/o
 
 初次部署或升级扩展后完全退出并重新打开 Zen。更换壁纸时，在同一窗口检查标签选中背景、侧栏和地址栏。若未更新，检查扩展启用状态、`zen.theme.disable-lightweight` 是否为 `false`，以及 `~/.mozilla/native-messaging-hosts/org.md3.zen_palette.json` 是否可用。停用扩展并重启可恢复启动时读取的 Matugen 色板。
 
-Home Manager 激活和 Matugen 换色后，`zen-sync-content` 将色板与网页规则原子合并到 `~/.cache/noctalia/zen-browser/md3-content.css`，由 Zen 的 `userContent.css` 引用。Dark Reader 动态深色模式下按网页原始灰度映射近白背景，保留彩色元素。默认在启动时读取普通网页色板。可在 MD3 Color Sync 选项中开启「Dark Reader 全站实时取色」，授权访问 HTTP 和 HTTPS 网站后，扩展向普通顶层页面注入颜色变量，仅在 Dark Reader 动态深色模式下生效。排除名单按域名及其子域匹配，只停止实时同步，仍保留启动时色板。关闭全站开关会撤回实时样式并申请移除全站权限。四个独立站点仍由各自开关管理。排查时确认链接目标存在，并检查网页根节点的 Dark Reader 标记。
+[社区模板处理脚本](./zen-browser/scope-content.py) 将通用变量、选区和控件样式限定在浏览器内部页面。普通网页的[配色规则](./zen-browser/theme.nix)只为 Dark Reader 提供独立的启动色板和动态深色覆盖。Home Manager 激活和 Matugen 换色后，`zen-sync-content` 将色板与规则合并到 `~/.cache/noctalia/zen-browser/md3-content.css`，由 Zen 的 `userContent.css` 在启动时读取。系统偏好深色且 Dark Reader 启用动态深色时，规则调整中性背景、正文、普通链接和选区。原生深色检测和站点例外由 Dark Reader 管理，MD3 Color Sync 不维护单站样式。
 
-在 `about:addons` 的 MD3 Color Sync 选项中管理[网站配色](./zen-browser/live-theme/sites.js)。Gemini 默认启用，ChatGPT、GitHub 和 YouTube 按站申请授权。扩展只向匹配的顶层页面注入 CSS，桌面切到浅色或关闭开关后撤回样式。站点需使用自己的深色主题，其他页面继续由原有样式和 Dark Reader 管理。若站点改版后背景失效，先检查根节点的深色标记，再检查对应容器。Gemini 的侧栏和聊天区使用不同的主题变量，升级时还需核对网站公开的 Islands 样式表，分别验证正文、消息卡片、底部输入区和首页模式栏。首页输入区仅通过主题变量取色，保持外层透明。更新扩展时递增清单版本并运行 `node --test home/dot/zen-browser/live-theme/test.js`。
+若需即时跟随壁纸，在 `about:addons` 的 MD3 Color Sync 选项中开启「Dark Reader 全站实时取色」，由用户授权访问 HTTP 和 HTTPS 网站。扩展向顶层页面注入颜色变量。排除域名及其子域仍使用启动时色板。关闭开关会撤回实时样式并申请移除全站权限。升级保留原全站开关和排除名单，旧单站设置不启用全站同步。
+
+更新扩展时递增清单版本并运行 `node --test home/dot/zen-browser/live-theme/test.js`。若网页配色异常，检查 `userContent.css` 链接、网页根节点的 `data-darkreader-mode` 和 `data-darkreader-scheme`，以及 `--darkreader-background-ffffff`。

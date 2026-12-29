@@ -35,7 +35,6 @@
 
 ```bash
 home-manager build --flake .#dot@warden
-home-manager switch --flake .#dot@warden
 sudo nixos-rebuild dry-run --flake .#warden
 sudo nixos-rebuild switch --flake .#warden
 nix eval --raw .#darwinConfigurations.beacon.system.drvPath
@@ -45,7 +44,7 @@ nix flake check path:./servers
 
 验证规则：
 
-- Home Manager 改动使用 `home-manager build` 或 `home-manager switch` 验证。
+- Home Manager 改动先用 `home-manager build` 验证。应用 Warden 桌面变更时按[桌面集成与验收](./docs/desktop-integration.md)核对主线、当前世代和共享部署锁。
 - 系统模块改动使用 `nixos-rebuild dry-run` 或 `nixos-rebuild switch` 验证。
 - Beacon 改动使用 `nix eval --raw .#darwinConfigurations.beacon.system.drvPath` 验证；首次部署与服务迁移分别核对，不把求值当作实机生效。
 - 仅修改 Home Manager 时，不运行 `sudo nixos-rebuild switch`。

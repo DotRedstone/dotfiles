@@ -27,9 +27,10 @@ def palette(data):
         "popup_highlight": colors["secondary_container"],
         "popup_highlight_text": colors["on_secondary_container"],
     }
-    if not all(re.fullmatch(r"#[0-9a-fA-F]{6}", v) for v in result.values()):
+    page = colors.get("surface", colors.get("background", surface))
+    if not all(re.fullmatch(r"#[0-9a-fA-F]{6}", v) for v in [page, *result.values()]):
         raise ValueError("invalid color")
-    return {"colors": result, "properties": {"color_scheme": mode}}
+    return {"surface": page, "colors": result, "properties": {"color_scheme": mode}}
 
 
 def main():

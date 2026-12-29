@@ -14,95 +14,10 @@ output_path = "/home/dot/.cache/nvim_colors.lua"
 input_path = "/home/dot/.dotfiles/home/dot/cli-tools/lazygit-config.yml.template"
 output_path = "/home/dot/.cache/lazygit.yml"
 
-[templates.fcitx5_mellow_theme]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-mellow-sync/theme.conf.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/noctalia-mellow-sync/theme.conf"
-post_hook = "busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui >/dev/null 2>&1 || true"
-
-[templates.fcitx5_mellow_panel]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-mellow-sync/panel.svg.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/noctalia-mellow-sync/panel.svg"
-
-[templates.fcitx5_mellow_highlight]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-mellow-sync/highlight.svg.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/noctalia-mellow-sync/highlight.svg"
-
-[templates.fcitx5_mellow_dark_theme]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-mellow-dark-sync/theme.conf.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/noctalia-mellow-dark-sync/theme.conf"
-post_hook = "busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui >/dev/null 2>&1 || true"
-
-[templates.fcitx5_mellow_dark_panel]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-mellow-dark-sync/panel.svg.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/noctalia-mellow-dark-sync/panel.svg"
-
-[templates.fcitx5_mellow_dark_highlight]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-mellow-dark-sync/highlight.svg.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/noctalia-mellow-dark-sync/highlight.svg"
-
-[templates.fcitx5_inflex_theme]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-inflex-sync/theme.conf.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/noctalia-inflex-sync/theme.conf"
-post_hook = "busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui >/dev/null 2>&1 || true"
-
-[templates.fcitx5_inflex_panel]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-inflex-sync/panel.svg.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/noctalia-inflex-sync/panel.svg"
-
-[templates.fcitx5_inflex_highlight]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-inflex-sync/highlight.svg.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/noctalia-inflex-sync/highlight.svg"
-
-[templates.fcitx5_inflex_dark_theme]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-inflex-dark-sync/theme.conf.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/noctalia-inflex-dark-sync/theme.conf"
-post_hook = "busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui >/dev/null 2>&1 || true"
-
-[templates.fcitx5_inflex_dark_panel]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-inflex-dark-sync/panel.svg.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/noctalia-inflex-dark-sync/panel.svg"
-
-[templates.fcitx5_inflex_dark_highlight]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-inflex-dark-sync/highlight.svg.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/noctalia-inflex-dark-sync/highlight.svg"
-post_hook = "busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui >/dev/null 2>&1 || true"
-
 [templates.chrome_theme_colors]
 input_path = "/home/dot/.dotfiles/home/dot/chrome/theme/colors.json.template"
 output_path = "/home/dot/.cache/chrome-noctalia-theme/colors.json"
 post_hook = "/home/dot/.nix-profile/bin/chrome-theme-injector >/dev/null 2>&1 || true"
-
-# Fcitx5 Dynamic Themes / Noctalia provider: managed by /home/dot/Projects/fcitx5-dynamic-themes/scripts/install.sh
-[templates.fcitx5_dynamic_themes_noctalia_rounded_light_theme]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-dynamic-rounded-light/theme.conf.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/fcitx5-dynamic-rounded-light/theme.conf"
-post_hook = "busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui >/dev/null 2>&1 || true"
-
-[templates.fcitx5_dynamic_themes_noctalia_rounded_light_panel]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-dynamic-rounded-light/panel.svg.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/fcitx5-dynamic-rounded-light/panel.svg"
-post_hook = "busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui >/dev/null 2>&1 || true"
-
-[templates.fcitx5_dynamic_themes_noctalia_rounded_light_highlight]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-dynamic-rounded-light/highlight.svg.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/fcitx5-dynamic-rounded-light/highlight.svg"
-post_hook = "busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui >/dev/null 2>&1 || true"
-
-[templates.fcitx5_dynamic_themes_noctalia_rounded_dark_theme]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-dynamic-rounded-dark/theme.conf.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/fcitx5-dynamic-rounded-dark/theme.conf"
-post_hook = "busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui >/dev/null 2>&1 || true"
-
-[templates.fcitx5_dynamic_themes_noctalia_rounded_dark_panel]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-dynamic-rounded-dark/panel.svg.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/fcitx5-dynamic-rounded-dark/panel.svg"
-post_hook = "busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui >/dev/null 2>&1 || true"
-
-[templates.fcitx5_dynamic_themes_noctalia_rounded_dark_highlight]
-input_path = "/home/dot/.dotfiles/home/dot/fcitx5/templates/noctalia-dynamic-rounded-dark/highlight.svg.template"
-output_path = "/home/dot/.local/share/fcitx5/themes/fcitx5-dynamic-rounded-dark/highlight.svg"
-post_hook = "busctl --user call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 ReloadAddonConfig s classicui >/dev/null 2>&1 || true"
-
 
 [templates.dolphin_theme]
 input_path = "/home/dot/.dotfiles/home/dot/dolphin/theme/colors.json.template"

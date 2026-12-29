@@ -13,6 +13,13 @@ from pathlib import Path
 CONTROLS = Path(__file__).resolve().parents[1] / "home/dot/theme/controls"
 
 
+def gtk_stylesheet(version):
+    # 增强对比时只挂载显式设置偏好的 provider，避免 GTK 自动加载普通版叠在下面。
+    if version == 4 and os.environ.get("WARDEN_HIGH_CONTRAST") == "1":
+        return "contrast.css"
+    return "gtk.css"
+
+
 def prepare(root, controls, qt_template, mode, env):
     # 仅取上游静态模板路径，禁止在真实桌面执行 Matugen 的应用重载钩子。
     config = ["[config]"]
@@ -37,7 +44,7 @@ def prepare(root, controls, qt_template, mode, env):
         )
         template(f"gtk{version}", source, folder / "noctalia.css")
         (folder / "noctalia-extensions.css").touch()
-        (folder / "gtk.css").write_text('@import url("noctalia.css");\n')
+        (folder / gtk_stylesheet(version)).write_text('@import url("noctalia.css");\n')
         font_size = 16 if env.get("WARDEN_TEST_LARGE") == "1" else 11
         (folder / "settings.ini").write_text(
             f"[Settings]\ngtk-enable-animations=0\ngtk-font-name=Sans {font_size}\n"
@@ -74,7 +81,7 @@ def gtk(version, output, width):
     errors = []
     css = Gtk.CssProvider()
     css.connect("parsing-error", lambda _, section, error: errors.append(str(error)))
-    css.load_from_path(str(Path.home() / f"gtk-{version}.0/gtk.css"))
+    css.load_from_path(str(Path.home() / f"gtk-{version}.0" / gtk_stylesheet(version)))
     assert not errors, errors
     if version == 4 and os.environ.get("WARDEN_HIGH_CONTRAST") == "1":
         from gi.repository import Gdk
@@ -128,7 +135,8 @@ def gtk(version, output, width):
     toggle = add(row, Gtk.ToggleButton(label="Preview"))
     toggle.set_active(True)
     add(row, Gtk.Button(label="Disabled")).set_sensitive(False)
-    style(add(row, Gtk.Button(label="Delete")), "destructive-action")
+    danger = add(row, Gtk.Button(label="Delete"))
+    style(danger, "destructive-action")
     fields = add(page, Gtk.Box(spacing=10))
     entry = add(fields, Gtk.Entry())
     entry.set_text("Workspace")
@@ -190,6 +198,14 @@ def gtk(version, output, width):
     scale = window.get_scale_factor()
     bounds = (0, 0, *(side * scale for side in size(window)))
     ImageGrab.grab(bbox=bounds, xdisplay=os.environ["DISPLAY"]).save(output)
+    danger.grab_focus()
+    flush()
+    assert window.get_focus() == danger
+    ImageGrab.grab(bbox=bounds, xdisplay=os.environ["DISPLAY"]).save(
+        output.with_name(output.stem + "-danger.png")
+    )
+    action.grab_focus()
+    flush()
     before = size(action)
     action.set_state_flags(Gtk.StateFlags.ACTIVE, False)
     notebook.set_current_page(1)
@@ -253,6 +269,11 @@ def qt(version, output, controls, width):
         assert app.style().objectName().lower() == f"qt{version}ct-style"
         assert app.style().baseStyle().objectName().lower() == style.lower()
         if style == "Warden":
+            if profile := os.environ.get("WARDEN_TEST_PROFILE"):
+                plugins = list(Path(profile).glob(f"lib/qt-{version}*/plugins/styles/libwarden.so"))
+                assert len(plugins) == 1
+                loaded = Path("/proc/self/maps").read_text()
+                assert str(plugins[0].resolve()) in loaded, "Qt 加载的 Warden 插件与候选版本不同"
             assert app.style().baseStyle().baseStyle().objectName().lower() == "breeze", (
                 "未加载 Breeze"
             )
@@ -375,6 +396,31 @@ def qt(version, output, controls, width):
     assert not toggle.isChecked()
     # 复用样式公布的点击区域，不假定箭头一定在右边或按上下排列。
     cc, sc = widgets.QStyle.ComplexControl, widgets.QStyle.SubControl
+    if style == "Warden":
+        # 用实际手柄区域采样，避免把轨道或焦点框误认为手柄描边。
+        for orientation in (core.Qt.Orientation.Horizontal, core.Qt.Orientation.Vertical):
+            probe = widgets.QSlider(orientation)
+            horizontal = orientation == core.Qt.Orientation.Horizontal
+            probe.resize(160 if horizontal else 32, 32 if horizontal else 160)
+            for value in (0, 37, 99):
+                probe.setValue(value)
+                probe.setInvertedAppearance(value == 37)
+                option = widgets.QStyleOptionSlider()
+                probe.initStyleOption(option)
+                handle = sc.SC_SliderHandle
+                rect = probe.style().subControlRect(cc.CC_Slider, option, handle, probe)
+                hit = probe.style().hitTestComplexControl(
+                    cc.CC_Slider, option, rect.center(), probe
+                )
+                assert hit == handle and probe.rect().contains(rect.center())
+                image = probe.grab(rect).toImage()
+                ink = option.palette.text() if contrast else option.palette.link()
+                outline = sum(
+                    image.pixelColor(x, y) == ink.color()
+                    for x in range(image.width())
+                    for y in range(image.height())
+                )
+                assert outline >= image.width(), ("滑块轮廓不可见", orientation, value, outline)
     for direction in (core.Qt.LayoutDirection.LeftToRight, core.Qt.LayoutDirection.RightToLeft):
         for control, option, kind, part in (
             (spin, widgets.QStyleOptionSpinBox(), cc.CC_SpinBox, sc.SC_SpinBoxUp),
@@ -467,6 +513,10 @@ def qt(version, output, controls, width):
     layout.addWidget(date)
     buttons = widgets.QDialogButtonBox.StandardButton
     box = widgets.QDialogButtonBox(buttons.Ok | buttons.Cancel)
+    roles = widgets.QDialogButtonBox.ButtonRole
+    discard = box.addButton("Discard", roles.DestructiveRole)
+    assert box.buttonRole(discard) == roles.DestructiveRole
+    assert box.buttonRole(box.button(buttons.Cancel)) == roles.RejectRole
     layout.addWidget(box)
     box.accepted.connect(dialog.accept)
     dialog.show()
@@ -476,6 +526,18 @@ def qt(version, output, controls, width):
     assert editable.currentText() == "Typed"
     if style == "Warden":
         assert search.height() >= 40 and box.button(buttons.Ok).height() >= 38
+    discard.setFocus()
+    test.qWait(60)
+    assert dialog.focusWidget() == discard
+    assert dialog.grab().save(str(output.with_name(output.stem + "-danger.png")))
+    test.mousePress(discard, left)
+    assert discard.isDown()
+    test.mouseRelease(discard, left)
+    assert dialog.isVisible() and dialog.result() == 0
+    discard.setDisabled(True)
+    test.mouseClick(discard, left)
+    assert not discard.isDown() and not discard.hasFocus()
+    assert dialog.isVisible() and dialog.result() == 0
     test.mouseClick(box.button(buttons.Ok), left)
     assert dialog.result() == 1
     advanced = widgets.QMainWindow()
@@ -559,6 +621,13 @@ def run(controls, output, config, width, style, qt_only):
                     )
                     env.pop("WAYLAND_DISPLAY", None)
                     env.pop("QT_STYLE_OVERRIDE", None)
+                    if profile := env.get("WARDEN_TEST_PROFILE"):
+                        # Nix 的 Qt 5 会先从 PATH 派生插件路径，仅调整 QT_PLUGIN_PATH 会误测已安装版。
+                        paths = sorted(Path(profile).glob("lib/qt-*/plugins"))
+                        env["PATH"] = os.pathsep.join([str(Path(profile) / "bin"), env["PATH"]])
+                        env["QT_PLUGIN_PATH"] = os.pathsep.join(
+                            [*map(str, paths), env.get("QT_PLUGIN_PATH", "")]
+                        ).rstrip(os.pathsep)
                     if style == "Fusion":
                         env["QT_STYLE_OVERRIDE"] = style
                     prepare(root, controls, palette, mode, env)

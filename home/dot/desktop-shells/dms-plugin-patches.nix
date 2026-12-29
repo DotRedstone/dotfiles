@@ -7,6 +7,21 @@
 { pkgs, lib, ... }:
 
 let
+  # 只处理已验证的 SSH Connections 版本，保留其他插件和本地修改。
+  patchSshConnections = pkgs.writeShellScript "dms-ssh-connections-patch" ''
+    set -eu
+    plugin="$HOME/.config/dms/plugins/sshConnections"
+    [ -f "$plugin/plugin.json" ] || exit 0
+    ${pkgs.jq}/bin/jq -e '.id == "sshConnections" and .version == "1.4.6"' "$plugin/plugin.json" >/dev/null || exit 0
+    cd -P "$plugin"
+    git=${pkgs.git}/bin/git
+    patch=${./warden/ssh/launcher.patch}
+    if "$git" apply -R --check "$patch" 2>/dev/null; then
+      exit 0
+    fi
+    "$git" apply "$patch"
+  '';
+
   # 仅对独立检出的热力图版本应用补丁，已有修改冲突时由 git apply 整体拒绝。
   patchHeatmap = pkgs.writeShellScript "dms-heatmap-patch" ''
     set -eu
@@ -78,6 +93,7 @@ in {
   home.packages = [ patchScreenshotPlus ];
 
   home.activation.dmsPluginPatches = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    run ${patchSshConnections} || echo "SSH 插件补丁未应用，请检查本地版本和改动" >&2
     run ${patchHeatmap} || echo "热力图插件补丁未应用，请检查本地版本和改动" >&2
     run ${patchPhoneConnect} || echo "手机互联插件补丁未应用，请检查本地版本和改动" >&2
     run ${patchScreenshotPlus}/bin/dms-screenshot-plus-patch || true

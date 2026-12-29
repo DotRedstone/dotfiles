@@ -2,21 +2,23 @@
 
 ## 常用操作指令
 
-| 任务 | 命令 | 别名 |
+验证命令使用当前工作树。以下 Fish 缩写固定使用主仓库 `~/.dotfiles`，执行前检查主线和待部署差异。
+
+| 任务 | 命令或说明 | 主仓库 Fish 缩写 |
 | :--- | :--- | :--- |
-| **部署用户配置** | `home-manager switch --flake .#dot@warden` | `hms` |
-| **部署系统配置** | `sudo nixos-rebuild switch --flake .#warden` | `nrs` |
+| **部署用户配置** | [持锁切换与回退](./desktop-integration.md#部署与回退) | `hms` |
+| **部署系统配置** | 立即切换或重启后启用 | `nrs` 或 `nrb` |
 | **验证用户配置** | `home-manager build --flake .#dot@warden` | - |
 | **验证系统配置** | `sudo nixos-rebuild dry-run --flake .#warden` | - |
-| **语法检查** | `nix flake check .` | - |
+| **Flake 求值与检查** | `nix flake check .` | - |
 | **重载输入法** | `fcitx5 -r -d` | - |
-| **重置桌面 Shell** | `systemctl --user restart dms.service` | - |
+| **重启桌面 Shell（仅在已解锁时）** | `systemctl --user restart dms.service` | - |
 
 ## Warden 本机构建与桌面调度
 
 Fish 的 `nrs`、`nrb`、`hms` 通过 `warden-build` 在独立的用户 scope 中运行。
 在 Orca 终端中可用 `warden-build make -j4` 或 `warden-build nix build` 只调整本次任务。
-直接执行原命令可绕过客户端降权。用户服务管理器不可用时，包装器直接运行原命令。
+客户端调度和部署互斥相互独立。只有新版 `hms` 缩写包含桌面部署锁。用户服务管理器不可用时，包装器直接运行原命令。
 
 [用户调度配置](../home/dot/maintenance/scheduling.nix) 为客户端设置 CPUWeight 25，
 为 Niri 和 Fcitx5 设置 300，为 DMS 设置 150。
@@ -72,7 +74,7 @@ Fish 的 `deploy-server` 使用 nh，`rebuild-server` 使用 nixos-rebuild。两
 
 [GitHub Actions](../.github/workflows/check.yml) 在 PR、主分支推送和手动触发时
 检查脚本、仓库内容与所有 Nix 文件的语法，运行暂存区、根目录交换和快捷键回归测试，并求值 Warden、Home Manager 和
-Beacon 的构建路径。服务器依赖私有输入，完整求值在具备相应访问权限的环境中单独执行。
+Beacon 的构建路径。桌面检查还包括 DMS 补丁引用、独立 Warden UI 构建、双缩放离屏测试及 Matugen 模板路径。服务器依赖私有输入，完整求值在具备相应访问权限的环境中单独执行。
 
 ## 何时需要 Reboot？
 

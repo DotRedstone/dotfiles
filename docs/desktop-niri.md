@@ -73,12 +73,14 @@ niri validate
 `--flat-only`。规则校验不覆盖 GPU 绘制。
 
 单独停用应用时，移除该应用的 `./theme.nix` 导入并重新应用 Home Manager，再重新生成并校验。
-只停用公众号换色时移除微信 `regions` 中的 `content` 项和对应的三种灰色映射，保留 `side` 项。回退到不支持区域属性的版本前，
-先停用 QQ 和公众号换色，确认生成文件中没有 `surface-color-flat` 和 `region=`。
-回退到无补丁的 Niri 之前，先在[主配置](../home/dot/niri/config.kdl)中注释
-`include "./warden-surface-colors.kdl" optional=true` 并执行 `niri validate`。
+只停用公众号换色时移除微信 `regions` 中的 `content` 项和对应的三种灰色映射，保留 `side` 项。
+
+回退到不支持区域属性的 Niri 时，微信侧栏也可能产生不兼容规则。先停用 [QQ](../home/dot/qq/default.nix) 和[微信](../home/dot/wechat/default.nix) 两处 `./theme.nix` 导入，按[部署流程](./desktop-integration.md#部署与回退)应用用户配置，再运行上面的生成命令。检查 `~/.config/niri/warden-surface-colors.kdl` 中没有 `surface-color-flat` 和 `region=`，用目标版本的 `niri validate -c ~/.config/niri/config.kdl` 验证。
+若目标完全不支持换色，还需先在[主配置](../home/dot/niri/config.kdl)注释 `include "./warden-surface-colors.kdl" optional=true`。可选文件存在时仍会被解析。
 
 ## 核心快捷键（Mod = Super/Win 键）
+
+下表列出仓库默认值。已有 DMS 个人绑定可能保留，以实际加载的配置为准。
 
 ### 应用启动与系统
 

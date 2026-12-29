@@ -9,6 +9,12 @@
 
 在 Ghostty 下，Fish 的 `done` 插件在启动时检查 Niri 套接字和命令是否可用，执行命令时再记录焦点。升级后可用 `systemctl --user status warden-ghostty-prewarm.timer` 检查定时器，用 `busctl --user status com.mitchellh.ghostty` 核对实例，关闭全部窗口后再开窗检查进程是否复用。
 
+## 关闭确认
+
+[应用专属样式](../home/dot/ghostty/dialog.css)由 Home Manager 发布。常规模式下确认框使用高层容器色和 28 像素圆角，取消使用选中容器色，关闭使用危险色。高对比模式保留原生确认框。样式不改变触发确认的条件。
+
+用临时窗口运行 `sleep 60`，分别检查关闭分屏和关闭窗口。用 Tab 核对两个操作的焦点，按 Esc 返回并确认命令仍在运行。仅在临时窗口检查，避免终止实际任务。
+
 ## 第一次用，走一遍项目流程
 
 1. 输入 `proj`，选一个项目或 `.dotfiles`。也可以用 `proj 关键词` 预先筛选。
@@ -160,7 +166,7 @@ Shell 启动和输错命令时均不会触发建库。
 
 [OpenSSH 配置](../home/dot/ssh/default.nix) 仅在本地 `TERM=xterm-ghostty` 时向远端声明 `xterm-256color`。
 已确认远端有对应 terminfo 时，可用 `ssh -o "SetEnv=TERM=$TERM" host` 单次保留原类型。
-远端的 Shell、快捷键和提示符由远端配置决定。
+命令行的首个 `SetEnv` 会覆盖整组设置，需要的变量应一并列出。参见 [SSH 终端兼容性](../home/dot/ssh/README.md)。远端的 Shell、快捷键和提示符由远端配置决定。
 
 ## 远程文件传输
 

@@ -56,7 +56,7 @@ Warden 的 Orca IDE 由 [`harness/orca.nix`](./harness/orca.nix) 与 [`harness/o
   home-manager build --flake .#dot@warden
   ```
 
-只有在用户明确要应用变更时再使用 `home-manager switch` 或 `hms`。
+用户明确要求应用时，按[桌面集成与验收](../../docs/desktop-integration.md#部署与回退)持锁部署。
 
 ### 微信文件选择器
 

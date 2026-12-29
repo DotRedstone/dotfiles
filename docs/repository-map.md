@@ -12,7 +12,8 @@
 | Warden 全局系统能力 | `modules/system/default.nix` | `modules/system/<domain>/` | `sudo nixos-rebuild dry-run --flake .#warden` |
 | Beacon（Mac mini 无头主机） | `hosts/beacon/README.md` | `hosts/beacon/` | `nix eval --raw .#darwinConfigurations.beacon.system.drvPath` |
 | 桌面、Shell、应用和用户服务 | `home/dot/default.nix` | `home/dot/<app>/` | `home-manager build --flake .#dot@warden` |
-| Niri / 桌面 Shell / 视觉语言 | `docs/desktop-niri.md`、`home/dot/desktop-shells/README.md` | 对应 Home Manager 模块 | `home-manager build --flake .#dot@warden` |
+| Niri 用户规则、DMS、应用配色 | [桌面集成与验收](./desktop-integration.md) | `home/dot/niri/`、`desktop-shells/` 和对应应用模块 | `home-manager build --flake .#dot@warden` |
+| Niri 包与补丁、SDDM 登录界面 | [Niri 系统模块](../modules/system/desktop/niri.nix)、[SDDM](../modules/system/desktop/sddm.nix) | `modules/system/desktop/` | `sudo nixos-rebuild dry-run --flake .#warden` |
 | Fcitx5 / Rime | `docs/fcitx5-rime.md`、`home/dot/fcitx5/README.md` | `home/dot/fcitx5/` | `home-manager build --flake .#dot@warden` |
 | 云主机或服务器服务 | `servers/README.md`、`servers/AGENTS.md` | `servers/hosts/` 或 `servers/modules/` | `nix flake check path:./servers` |
 | 双节点代理通用规则或编译器 | `/home/dot/Projects/proxy-stack/README.md` | 独立 `proxy-stack` 仓库 | `node --test test/*.test.mjs`、`nix flake check path:.` |

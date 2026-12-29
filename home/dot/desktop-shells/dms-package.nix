@@ -156,6 +156,9 @@ let
 
     apply_ui_patch ${./warden/notices/header.patch}
     apply_ui_patch ${./warden/launcher/app-results.patch}
+    apply_ui_patch ${./warden/quick/controller.patch}
+    substitute ${./warden/quick/QuickCalc.qml} "$ui/Modals/DLauncherV2/QuickCalc.qml" \
+      --replace-fail '@qalc@' '${pkgs.libqalculate}/bin/qalc'
 
     # DMS 已设置 Qt 插件和 QML 路径，Home Manager 也提供 Quickshell 的桌面入口。
     # 通用包装器会把独立的 share 目录加到 XDG_DATA_DIRS，使 DesktopEntries

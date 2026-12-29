@@ -28,13 +28,20 @@ is_fallback() {
 theme_args=('(' -name '*.svg' -o -name '*.png' ')')
 if [[ $action == scan ]]; then
     batch=()
-    for dir in "${themes[@]}"; do
-        if [[ $dir == */MonetCraft-Fallback-* ]] && is_fallback "$(realpath -e -- "$dir")"; then
+    for i in "${!themes[@]}"; do
+        dir=${themes[i]}
+        if [[ $dir == */MonetCraft-Fallback-* ]] && target=$(realpath -e -- "$dir") && is_fallback "$target"; then
             if (( ${#batch[@]} )); then
                 find -L "${batch[@]}" "${theme_args[@]}"
                 batch=()
             fi
-            find -H "$dir" "${theme_args[@]}"
+            # 只信任 Nix 构建的单行索引。旧版回退集沿用逐文件扫描。
+            if [[ -r $target/dms-index-v1.tsv ]]; then
+                printf '@%s\t' "$i"
+                cat "$target/dms-index-v1.tsv"
+            else
+                find -H "$dir" "${theme_args[@]}"
+            fi
         else
             batch+=("$dir")
         fi

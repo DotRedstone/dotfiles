@@ -1,13 +1,24 @@
 --- a/Services/IconThemeService.qml
 +++ b/Services/IconThemeService.qml
-@@ -24,6 +24,7 @@
+@@ -23,7 +23,8 @@
+     property string systemProbedTheme: ""
      readonly property string managedTheme: settingsTheme || systemProbedTheme
      property bool ready: false
-     property var _iconPaths: Object.create(null)
+-    property var _iconPaths: Object.create(null)
++    property var _index: IconIndex.create()
 +    property string _indexKey: ""
      property bool _initialized: false
      property bool _probing: false
      property bool _building: false
+@@ -118,7 +119,7 @@
+         _rebuildPending = false;
+         const theme = managedTheme;
+         if (!theme) {
+-            _publishIndex(theme, Object.create(null));
++            _publishIndex(theme, IconIndex.create());
+             return;
+         }
+         const script = `theme=$1
 @@ -144,17 +145,35 @@
      }
 
@@ -20,7 +31,7 @@
 +            const key = code === 0 ? out.trim() : "";
 +            // 复用时也要完成本轮构建，处理检测期间排队的刷新。
 +            if (key && root.ready && key === root._indexKey)
-+                root._publishIndex(theme, root._iconPaths, key);
++                root._publishIndex(theme, root._index, key);
 +            else
 +                root._scan(theme, dirs, key);
 +        }, 0);
@@ -36,13 +47,13 @@
      }
 
 -    function _publishIndex(theme, paths) {
-+    function _publishIndex(theme, paths, key = "") {
++    function _publishIndex(theme, index, key = "") {
          _building = false;
          if (managedTheme === theme && !_probing) {
 -            _iconPaths = paths;
 +            _indexKey = key;
-+            if (_iconPaths !== paths)
-+                _iconPaths = paths;
++            if (_index !== index)
++                _index = index;
              ready = true;
          }
          if (_rebuildPending)
@@ -67,12 +78,12 @@
                  if (finished || --remaining > 0)
                      return;
                  for (const name in looseIndex.paths) {
-@@ -189,12 +212,14 @@
+@@ -189,24 +212,42 @@
                  if (finished)
                      return;
                  finished = true;
 -                root._publishIndex(theme, themeIndex.paths);
-+                root._publishIndex(theme, themeIndex.paths, !failed && remaining === 0 ? indexKey : "");
++                root._publishIndex(theme, themeIndex, !failed && remaining === 0 ? indexKey : "");
                  destroy();
              }
 
@@ -84,8 +95,24 @@
                  running: job.searchDirs.length > 0
                  stdout: SplitParser {
                      onRead: data => {
-@@ -202,11 +227,13 @@
-                             IconIndex.add(job.themeIndex, data, job.searchDirs, job.looseDirs);
+-                        if (!job.finished)
+-                            IconIndex.add(job.themeIndex, data, job.searchDirs, job.looseDirs);
++                        if (job.finished)
++                            return;
++                        if (job.indexKey && /^@[0-9]+\t/.test(data)) {
++                            const split = data.indexOf("\t");
++                            const dir = job.searchDirs[Number(data.slice(1, split))];
++                            try {
++                                IconIndex.addFallback(job.themeIndex, dir, data.slice(split + 1), job.searchDirs, job.looseDirs);
++                            } catch (e) {
++                                // 索引读取不完整时走上游扫描，本轮不复用缓存键。
++                                job.finished = true;
++                                root._scan(job.theme, job.searchDirs, "");
++                                job.destroy();
++                            }
++                            return;
++                        }
++                        IconIndex.add(job.themeIndex, data, job.searchDirs, job.looseDirs);
                      }
                  }
 -                onExited: job.complete()
@@ -100,7 +127,7 @@
                  running: true
                  stdout: SplitParser {
                      onRead: data => {
-@@ -214,7 +241,7 @@
+@@ -214,7 +255,7 @@
                              IconIndex.add(job.looseIndex, data, job.searchDirs, job.looseDirs);
                      }
                  }
@@ -109,3 +136,63 @@
              }
 
              Timer {
+@@ -231,7 +272,7 @@
+     function resolve(name) {
+         if (!name || !/^[\w.+-]+$/.test(name))
+             return "";
+-        const path = _iconPaths[name];
++        const path = IconIndex.lookup(_index, name);
+         return path ? Paths.toFileUrl(path) : "";
+     }
+ }
+--- a/Services/IconThemeIndex.js
++++ b/Services/IconThemeIndex.js
+@@ -71,3 +71,48 @@
+     }
+     return s;
+ }
++
++function addFallback(index, dir, data, searchDirs, looseDirs) {
++    const fields = data.split("\t");
++    if (!dir || fields.length % 2 || !data.endsWith("}"))
++        throw new Error("Incomplete fallback icon index");
++    const groups = Object.create(null);
++    for (let i = 0; i < fields.length; i += 2)
++        groups[fields[i]] = fields[i + 1];
++    if (!index.fallbacks)
++        index.fallbacks = [];
++    // 同一来源共用已查询名称和目录得分，避免反复为单个图标创建评分表。
++    index.fallbacks.push({dir, groups, searchDirs, looseDirs, candidate: create()});
++}
++
++function lookup(index, name) {
++    let path = index.paths[name];
++    if (!index.fallbacks)
++        return path;
++
++    // 散落图标仅补空缺，没有主题得分。其余候选沿用上游评分及同分时的先到顺序。
++    let best = index.scores[name];
++    const key = name[0] + name[name.length - 1];
++    for (const source of index.fallbacks) {
++        let names = source.groups[key];
++        if (!names)
++            continue;
++        if (typeof names === "string") {
++            names = JSON.parse(names);
++            source.groups[key] = names;
++        }
++        const folder = names[name];
++        if (typeof folder !== "string")
++            continue;
++        const candidate = source.candidate;
++        if (candidate.scores[name] === undefined)
++            add(candidate, source.dir + "/" + folder + "/" + name + ".svg", source.searchDirs, source.looseDirs);
++        const value = candidate.scores[name];
++        if (best === undefined || value > best || (value === best &&
++            chainIndex(candidate.paths[name], source.searchDirs, source.looseDirs) < chainIndex(path, source.searchDirs, source.looseDirs))) {
++            best = value;
++            path = candidate.paths[name];
++        }
++    }
++    return path;
++}

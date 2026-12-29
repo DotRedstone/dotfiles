@@ -62,6 +62,19 @@ class AuditTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("先接入 warden/shell.patch", result.stderr)
 
+    def test_distinct_conditions(self):
+        result = self.run_audit("""
+            ${lib.optionalString enableLake ''
+              apply_ui_patch ${./warden/shell.patch}
+            ''}
+            ${lib.optionalString enableSearch ''
+              apply_ui_patch ${./warden/controls/tile.patch}
+            ''}
+        """, **{"warden/shell.patch": CHANGE, "warden/controls/tile.patch": CHANGE})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("可选检索 enableSearch", result.stdout)
+        self.assertIn("先接入 warden/shell.patch", result.stderr)
+
     def test_errors(self):
         for definition, reason in [
             ("# 无补丁", "未找到补丁调用"),

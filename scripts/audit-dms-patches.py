@@ -34,15 +34,16 @@ def audit(package, read_patch):
     touched = defaultdict(list)
     errors = []
     seen = {}
-    optional = False
+    conditions = {"enableLake": "可选壁纸", "enableSearch": "可选检索"}
+    optional = None
     count = 0
     for number, raw in enumerate(package.splitlines(), 1):
         line = raw.partition("#")[0].strip()
-        if re.fullmatch(r"\$\{lib\.optionalString\s+enableLake\s+''", line):
-            optional = True
+        if condition := re.fullmatch(r"\$\{lib\.optionalString\s+(\w+)\s+''", line):
+            optional = condition[1]
             continue
         if line == "''}":
-            optional = False
+            optional = None
             continue
         if line.startswith("apply_ui_patch()") or (line.startswith("patch ") and line.endswith('< "$1"')):
             continue
@@ -55,7 +56,9 @@ def audit(package, read_patch):
         layer = "UI" if match[1] == "apply_ui_patch" else "Go"
         name = match[2]
         count += 1
-        label = f"{count:02} {layer} {name}" + (" [可选壁纸 enableLake]" if optional else "")
+        label = f"{count:02} {layer} {name}"
+        if optional:
+            label += f" [{conditions.get(optional, '可选')} {optional}]"
         if (layer, name) in seen:
             errors.append(f"第 {number} 行重复接入 {name}")
             print(f"{label}  重复接入")
@@ -63,7 +66,7 @@ def audit(package, read_patch):
         seen[layer, name] = optional
         if layer == "UI" and name in UI_REQUIRES:
             required = UI_REQUIRES[name]
-            if (layer, required) not in seen or (seen[layer, required] and not optional):
+            if (layer, required) not in seen or seen[layer, required] not in (None, optional):
                 errors.append(f"第 {number} 行 {name} 需要在同一启用条件下先接入 {required}")
         try:
             files = targets(read_patch(name))
@@ -78,7 +81,7 @@ def audit(package, read_patch):
             touched[layer, path].append(name)
 
     if optional:
-        errors.append("enableLake 可选块未闭合")
+        errors.append(f"{optional} 可选块未闭合")
     if not count:
         errors.append("未找到补丁调用")
     shared = {key: names for key, names in touched.items() if len(names) > 1}

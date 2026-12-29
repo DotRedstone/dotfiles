@@ -162,6 +162,62 @@ def mount_live(folder, stats, queue):
     return live
 
 
+def mount_badges(folder, stats, queue, history, cache, now):
+    """只输出路径摘要。短读、目录探测和过期历史都不能证明整项传输成功。"""
+    latest = {}
+    for row in history.get("transferred") or []:
+        if row.get("checked") or row.get("what", "transferring") != "transferring":
+            continue
+        name = row.get("name")
+        if not name or not row.get("completed_at"):
+            continue
+        at = stamp(row["completed_at"])
+        if not 0 <= now - at < 300 or (name in latest and latest[name][0] >= at):
+            continue
+        kind = direction(row)
+        complete = kind != "other" and row.get("size", -1) == row.get("bytes") and (row.get("size") or 0) > 0
+        state = "failed" if row.get("error") else ("done" if now - at < 6 and complete else "")
+        latest[name] = at, state
+
+    states = {name: {state} for name, (_, state) in latest.items() if state}
+    live = {}
+    for row in queue.get("queue") or []:
+        if row.get("name"):
+            state = "upload" if row.get("uploading") else "failed" if row.get("tries") else "waiting"
+            live.setdefault(row["name"], set()).add(state)
+    for row in stats.get("transferring") or []:
+        if row.get("name"):
+            kind = direction(row)
+            flags = live.setdefault(row["name"], set())
+            if kind == "upload":
+                flags.difference_update(("waiting", "failed"))
+            flags.add("sync" if kind == "other" else kind)
+    states.update(live)
+
+    # 仅汇总出现活动的路径，不枚举远端目录，也不把挂载级错误归到某个文件。
+    tree = {}
+    if cache.get("erroredFiles"):
+        tree[folder] = {"failed"}
+    for name, flags in states.items():
+        parts = name.split("/")
+        if len(parts) > 128 or any(part in ("", ".", "..") for part in parts):
+            continue
+        key = folder
+        tree.setdefault(key, set()).update(flags)
+        for part in parts:
+            key += "/" + part
+            tree.setdefault(key, set()).update(flags)
+
+    def pick(flags):
+        if "failed" in flags:
+            return "failed"
+        if {"upload", "download"} <= flags or "sync" in flags:
+            return "sync"
+        return next(k for k in ("upload", "download", "waiting", "done") if k in flags)
+
+    return {hashlib.sha256(path.encode()).hexdigest(): pick(flags) for path, flags in tree.items()}
+
+
 def folder_status(base, now):
     name = base.name
     result = {"name": name, "mode": "backup" if name == "Backups" else "sync"}
@@ -189,7 +245,7 @@ def publish(path, data):
     tmp.replace(path)
 
 
-def collect(ledger, runtime, root):
+def collect(ledger, runtime, root, badges=None):
     now = time.time()
     live, missing, folders, primary_queue = [], [], [], []
     with ledger.db:
@@ -208,11 +264,21 @@ def collect(ledger, runtime, root):
                     raise OSError("missing mount")
                 cache = rc(sock, "vfs/stats")["diskCache"]
                 queue = rc(sock, "vfs/queue")
-                ledger.mounted(name, rc(sock, "core/transferred"))
+                history = rc(sock, "core/transferred")
+                ledger.mounted(name, history)
+                stats = {}
                 if name == PRIMARY:
                     primary_queue = queue.get("queue") or []
                 else:
-                    live.extend(mount_live(name, rc(sock, "core/stats"), queue))
+                    stats = rc(sock, "core/stats")
+                    live.extend(mount_live(name, stats, queue))
+                if badges is not None:
+                    try:
+                        if name == PRIMARY:
+                            stats = rc(sock, "core/stats")
+                        badges.update(mount_badges(name, stats, queue, history, cache, now))
+                    except ERRORS:
+                        pass
                 pending = cache["uploadsQueued"] + cache["uploadsInProgress"]
                 status.update(stage="error" if cache["erroredFiles"] else ("writing" if pending else "mounted"),
                               waiting=pending)
@@ -250,7 +316,12 @@ def main():
     link_monitor(runtime)
     ledger = Ledger(root / "activity.sqlite")
     while True:
-        activity, status = collect(ledger, runtime, root)
+        badges = {}
+        activity, status = collect(ledger, runtime, root, badges)
+        # 独立快照有体积上限。活动和错误优先于短暂的完成提示。
+        if len(badges) > 8192:
+            badges = dict(sorted(badges.items(), key=lambda item: item[1] == "done")[:8192])
+        publish(runtime / "warden-drive-badges.json", dict(at=status["at"], items=badges))
         publish(runtime / "rclone-activity.json", activity)
         publish(runtime / "rclone-monitor.json", status)
         time.sleep(2)

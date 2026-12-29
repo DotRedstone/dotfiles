@@ -6,6 +6,7 @@
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QMenu>
+#include <QFileInfo>
 #include <QPluginLoader>
 #include <QJsonArray>
 #include <QDebug>
@@ -57,11 +58,29 @@ int main(int argc, char **argv)
     if (!plugin)
         return 3;
     const auto folder = QUrl::fromLocalFile(root);
+    const QStringList states{"waiting", "upload", "download", "sync", "failed", "done"};
+    QJsonObject items;
+    for (const auto &state : states) {
+        const auto relative = "Documents/测试/" + state;
+        const auto digest = QCryptographicHash::hash(relative.toUtf8(), QCryptographicHash::Sha256).toHex();
+        items[QString::fromLatin1(digest)] = state;
+        plugin->getOverlays(QUrl::fromLocalFile(QDir::homePath() + "/" + relative));
+    }
+    write("warden-drive-badges.json", {{"items", items}});
     plugin->getOverlays(folder);
     app.processEvents();
     if (!plugin->getOverlays(folder).contains("emblem-warning")
         || !plugin->getOverlays(QUrl::fromLocalFile(root + "/sample.txt")).contains("emblem-synchronizing-symbolic")
         || !plugin->getOverlays(QUrl::fromLocalFile(root + "/unrelated")).isEmpty())
         return 4;
+    for (const auto &state : states) {
+        const auto url = QUrl::fromLocalFile(QDir::homePath() + "/Documents/测试/" + state);
+        const auto icon = plugin->getOverlays(url).value(0);
+        if (QFileInfo(icon).baseName() != state || !QFile::exists(icon))
+            return 5;
+    }
+    if (!plugin->getOverlays(QUrl::fromLocalFile(QDir::homePath() + "/Documents/other/upload")).isEmpty()
+        || !plugin->getOverlays(QUrl("sftp://example.invalid/Documents/测试/upload")).isEmpty())
+        return 6;
     qInfo() << "cloud overlay checks passed";
 }

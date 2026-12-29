@@ -19,17 +19,11 @@
 
 ## 先读懂提示符
 
-[Starship](../home/dot/starship/starship.toml.template) 用两行分开工作位置和输入状态。示例中的分支有未提交修改，上一条命令运行了 3 秒并返回 1。
+[Starship](../home/dot/starship/starship.toml.template) 使用两行提示符。第一行显示主机标签、目录、Git 分支和命令耗时，第二行显示开发环境与输入标记。
 
-```text
- 󰉋 …/demo    feature/keyboard   !   󰔛 3s 
-  nix   󰌠 .venv   exit 1  ❯
-```
-
-- 第一行保留项目目录和完整分支名。分离 HEAD 时显示 `@短哈希`。合并或变基期间显示 Git 状态。
-- `?` 未跟踪，`!` 工作区有修改，`+` 已暂存。多种状态可以同时出现。耗时从 2 秒起显示。
-- 第二行按环境显示 Nix Shell、direnv 和 Python 虚拟环境。普通目录不再逐项探测语言版本。
-- 本地省去固定的用户名和主机名。通过 SSH 登录使用此模板的主机时显示 SSH 标记，虚拟内核环境显示 `vm·内核名`。
+- 主机标签默认显示 `dot•warden`。设置了 `VIRTME_KERNEL` 时，内核名替换 `warden`。
+- 目录最多显示六级，常用目录使用图标。分支名超过 12 个字符时会截短，完整分支名和工作区状态可用 `gss` 查看。
+- direnv、Python 虚拟环境以及 Node.js、Rust、Go、C 的版本标记按环境或项目显示。上一条命令失败时，输入箭头前会出现红色叉号。
 - Fish 使用 Vi 键位。`jk` 或 Esc 返回普通模式，`i` 回到插入模式。
 
 ## MD3E 圆角标签
@@ -38,7 +32,7 @@ Starship、Lazygit、Zellij、btop、Yazi 和 Wiremix 采用与 [NixVim 标签�
 
 | 位置 | 看什么 |
 | --- | --- |
-| Starship | 主色标出工作目录，中性色显示分支和耗时。环境用辅助色，Git 改动用第三色，失败时单独显示错误色退出码 |
+| Starship | 主机、目录、分支和耗时各用独立胶囊。进入虚拟环境或检测到项目清单时，主机标签切换为第三色 |
 | [Lazygit](../home/dot/cli-tools/lazygit-config.yml.template) | 主色标出焦点面板的当前标签和选中行。点标签切换，窄面板先收紧内边距，再仅保留当前标签，可用 `[` 和 `]` 切换 |
 | Fish 的 `Alt+A`、`proj`、`np` | fzf 圆角框内的标签标明当前搜索范围，颜色取自终端 ANSI 色板 |
 | [Zellij](../home/dot/zellij/config.kdl.template) | 紧凑栏和标签栏用主色标出当前标签，悬停使用辅助色。分屏保留原生圆角边框，`LOCKED` 表示按键交给当前程序 |

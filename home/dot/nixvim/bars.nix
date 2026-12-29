@@ -201,7 +201,7 @@
         if vim.b.autoformat then table.insert(right, "自动格式化") end
         local counts = vim.diagnostic.count(0)
         if counts[1] then table.insert(right, pill("Error", " " .. counts[1])) end
-        if counts[2] then table.insert(right, " " .. counts[2]) end
+        if counts[2] then table.insert(right, pill("Warn", " " .. counts[2])) end
         if vim.o.columns >= 105 then
           for _, client in ipairs(vim.lsp.get_clients({ bufnr = 0 })) do
             table.insert(right, literal(client.name))

@@ -1,6 +1,6 @@
 # ---
 # Module: NixVim - Colorscheme
-# Description: Catppuccin theme configuration with DMS dynamic palette integration
+# Description: 将 DMS 界面色与编辑语义色应用到 Catppuccin 和插件
 # Scope: Home Manager
 # ---
 
@@ -9,38 +9,7 @@
     extraPlugins = [ pkgs.vimPlugins.catppuccin-nvim ];
 
     extraConfigLuaPre = ''
-      local function read_dms_palette()
-        local palette_path = vim.fn.expand("~/.cache/nvim_colors.lua")
-        local palette = {}
-        if vim.fn.filereadable(palette_path) == 1 then
-          for _, line in ipairs(vim.fn.readfile(palette_path, "", 80)) do
-            local key, hex = line:match('^%s*([%w_]+)%s*=%s*"(#%x%x%x%x%x%x)"')
-            if key then palette[key] = hex end
-          end
-        end
-        if palette.base and palette.text and palette.primary then return palette end
-        return {}
-      end
-
-      -- DMS 会更新这份调色板，背景色与高亮必须来自同一次渲染。
-      local function background_for(base)
-        if not base then
-          return "dark"
-        end
-        local r = tonumber(base:sub(2, 3), 16)
-        local g = tonumber(base:sub(4, 5), 16)
-        local b = tonumber(base:sub(6, 7), 16)
-        return (r * 299 + g * 587 + b * 114) > 128000 and "light" or "dark"
-      end
-
-      local function blend(base, color, amount)
-        local function channel(i)
-          local a = tonumber(base:sub(i, i + 1), 16)
-          local b = tonumber(color:sub(i, i + 1), 16)
-          return math.floor(a + (b - a) * amount + 0.5)
-        end
-        return string.format("#%02x%02x%02x", channel(2), channel(4), channel(6))
-      end
+      ${builtins.readFile ./palette.lua}
 
       local applied_palette
       local function apply_palette()
@@ -49,6 +18,7 @@
           return
         end
         applied_palette = vim.deepcopy(custom_palette)
+        local ink = semantic_palette(custom_palette)
 
         require("catppuccin").setup({
           background = {
@@ -75,20 +45,10 @@
               overlay0 = custom_palette.overlay0,
               overlay1 = custom_palette.overlay1,
               overlay2 = custom_palette.overlay2,
-              blue = custom_palette.blue,
-              cyan = custom_palette.cyan,
-              green = custom_palette.green,
-              magenta = custom_palette.magenta,
-              red = custom_palette.red,
-              yellow = custom_palette.yellow,
-              rosewater = custom_palette.tertiary,
-              flamingo = custom_palette.primary,
-              pink = custom_palette.tertiary,
-              mauve = custom_palette.primary,
-              maroon = custom_palette.error,
-              peach = custom_palette.secondary,
-              teal = custom_palette.secondary,
-              lavender = custom_palette.primary,
+              blue = ink.info, sapphire = ink.info, sky = ink.teal, teal = ink.teal,
+              green = ink.ok, red = ink.error, maroon = ink.error, yellow = ink.warn,
+              pink = ink.pink, mauve = ink.hint, peach = ink.peach,
+              rosewater = ink.peach, flamingo = ink.pink, lavender = ink.hint,
               on_primary = custom_palette.on_primary,
               on_secondary = custom_palette.on_secondary,
               on_tertiary = custom_palette.on_tertiary,
@@ -101,46 +61,30 @@
           custom_highlights = function(colors)
             local p = custom_palette
             local border = p.outline_variant or colors.overlay1
-            local bg_lowest = p.crust or p.base or colors.crust
+            local bg_lowest = ink.canvas
             local bg_low = p.surface0 or colors.surface0
             local bg_mid = p.surface1 or colors.surface1
             local bg_high = p.surface2 or colors.surface2
             local bg_highest = p.surface3 or colors.surface2
-            local pri = p.primary or colors.mauve
-            local on_pri = p.on_primary or colors.base
-            local pri_c = p.primary_container or bg_high
-            local on_pri_c = p.on_primary_container or pri
+            local pri = ink.primary
+            local pri_c = p.primary_container or blend(bg_lowest, pri, 0.28)
+            local on_pri_c = p.on_primary_container or ink.text
             local sec = p.secondary or colors.teal
             local sec_c = p.secondary_container or bg_high
             local on_sec_c = p.on_secondary_container or colors.text
             local ter = p.tertiary or colors.pink
-            local err = p.error or colors.maroon
-            -- DMS 的 green 可能与 secondary 同色，保留可辨认的薄荷色增量。
-            local light = background_for(bg_lowest) == "light"
-            local add = blend(sec, light and "#006849" or "#53e5ad", 0.76)
-            local del = light and blend(err, colors.text, 0.32) or err
+            local add, err, light = ink.ok, ink.error, ink.light
             local line, word = light and 0.12 or 0.17, light and 0.27 or 0.37
             local added, deleted = blend(bg_lowest, add, line), blend(bg_lowest, err, line)
 
-            return {
-              -- 1. 编辑区
+            local highlights = {
+              -- 编辑区
               Normal = { fg = colors.text, bg = bg_lowest },
-              LineNr = { fg = border },
               CursorLine = { bg = bg_low },
               CursorLineNr = { fg = pri, style = { "bold" } },
               WinSeparator = { fg = bg_low },
-              Comment = { fg = colors.subtext0, style = { "italic" } },
 
-              -- 语法高亮
-              Keyword = { fg = pri, style = { "bold" } },
-              Statement = { fg = pri },
-              Function = { fg = sec },
-              String = { fg = ter },
-              Type = { fg = on_pri_c },
-              Number = { fg = ter },
-              Boolean = { fg = ter, style = { "bold" } },
-
-              -- 2. 独立圆角浮窗（柔和 outline_variant 边框 + tonal 底色）
+              -- 独立圆角浮窗（柔和 outline_variant 边框 + tonal 底色）
               NormalFloat = { fg = colors.text, bg = bg_mid },
               FloatBorder = { fg = border, bg = bg_lowest },
               FloatTitle = { fg = pri, bg = bg_lowest, style = { "bold" } },
@@ -152,8 +96,6 @@
               Visual = { fg = on_pri_c, bg = pri_c, style = { "bold" } },
               VisualNOS = { bg = pri_c, style = { "bold" } },
               MatchParen = { fg = pri, bg = bg_high, style = { "bold", "underline" } },
-              Search = { fg = on_sec_c, bg = sec_c },
-              IncSearch = { fg = on_pri, bg = pri, style = { "bold" } },
 
               -- Snacks / WhichKey / Noice 同步柔和圆角风格
               SnacksPicker = { fg = colors.text, bg = bg_low },
@@ -191,14 +133,8 @@
               SnacksNotifierError = { fg = colors.text, bg = bg_mid },
               SnacksNotifierDebug = { fg = colors.subtext0, bg = bg_mid },
               SnacksNotifierTrace = { fg = colors.subtext0, bg = bg_mid },
-              SnacksNotifierBorderInfo = { fg = pri, bg = bg_lowest },
-              SnacksNotifierBorderWarn = { fg = ter, bg = bg_lowest },
-              SnacksNotifierBorderError = { fg = err, bg = bg_lowest },
               SnacksNotifierBorderDebug = { fg = border, bg = bg_lowest },
               SnacksNotifierBorderTrace = { fg = border, bg = bg_lowest },
-              SnacksNotifierTitleInfo = { fg = pri, bg = bg_lowest, style = { "bold" } },
-              SnacksNotifierTitleWarn = { fg = ter, bg = bg_lowest, style = { "bold" } },
-              SnacksNotifierTitleError = { fg = err, bg = bg_lowest, style = { "bold" } },
               SnacksDashboardNormal = { fg = colors.text, bg = bg_lowest },
               SnacksDashboardDesc = { fg = colors.text },
               SnacksDashboardDir = { fg = colors.subtext0 },
@@ -208,9 +144,9 @@
               SnacksDashboardTitle = { fg = sec },
               TreesitterContext = { bg = bg_low },
               TreesitterContextLineNumber = { fg = sec, bg = bg_low },
-              MiniHipatternsTodo = { fg = on_pri_c, bg = pri_c, style = { "bold" } },
-              MiniHipatternsFixme = { fg = p.on_error_container or colors.base, bg = p.error_container or err, style = { "bold" } },
-              MiniHipatternsHack = { fg = on_sec_c, bg = sec_c, style = { "bold" } },
+              MiniHipatternsTodo = { fg = bg_lowest, bg = ink.info, bold = true },
+              MiniHipatternsFixme = { fg = bg_lowest, bg = err, bold = true },
+              MiniHipatternsHack = { fg = bg_lowest, bg = ink.warn, bold = true },
               RenderMarkdownH1Bg = { fg = on_pri_c, bg = pri_c, style = { "bold" } },
               RenderMarkdownH2Bg = { fg = on_sec_c, bg = sec_c, style = { "bold" } },
               RenderMarkdownH3Bg = { fg = ter, bg = bg_high, style = { "bold" } },
@@ -218,7 +154,7 @@
               RenderMarkdownH5Bg = { fg = sec, bg = bg_mid },
               RenderMarkdownH6Bg = { fg = ter, bg = bg_mid },
               RenderMarkdownCode = { bg = bg_low },
-              RenderMarkdownCodeInline = { fg = ter, bg = bg_mid },
+              RenderMarkdownCodeInline = { fg = ink.teal, bg = bg_mid },
               SnacksIndent = { fg = bg_highest },
               SnacksIndentScope = { fg = border },
 
@@ -227,43 +163,44 @@
               BlinkCmpMenuBorder = { fg = border, bg = bg_lowest },
               BlinkCmpMenuSelection = { fg = on_pri_c, bg = pri_c, style = { "bold" } },
               BlinkCmpLabel = { fg = colors.text },
-              BlinkCmpLabelMatch = { fg = pri, style = { "bold" } },
+              BlinkCmpLabelMatch = { fg = ink.warn, bold = true, underline = true },
               BlinkCmpDoc = { fg = colors.text, bg = bg_low },
               BlinkCmpDocBorder = { fg = border, bg = bg_lowest },
               BlinkCmpSignatureHelp = { fg = colors.text, bg = bg_mid },
               BlinkCmpSignatureHelpBorder = { fg = border, bg = bg_lowest },
-              BlinkCmpKindFunction = { fg = sec },
-              BlinkCmpKindMethod = { fg = sec },
-              BlinkCmpKindKeyword = { fg = pri },
-              BlinkCmpKindField = { fg = ter },
-              BlinkCmpKindVariable = { fg = colors.text },
-              BlinkCmpKindSnippet = { fg = on_sec_c },
-              BlinkCmpGhostText = { fg = border, style = { "italic" } },
+              BlinkCmpGhostText = { fg = ink.subtle, italic = true },
+              BlinkCmpLabelDescription = { fg = ink.muted },
+              BlinkCmpLabelDetail = { fg = ink.muted },
+              BlinkCmpSignatureHelpActiveParameter = { fg = ink.warn, bold = true, underline = true },
 
-              -- 柔和诊断行内虚拟文本
-              DiagnosticVirtualTextError = { fg = err, bg = bg_low, style = { "italic" } },
-              DiagnosticVirtualTextWarn = { fg = ter, bg = bg_low, style = { "italic" } },
-              DiagnosticVirtualTextInfo = { fg = pri, bg = bg_low, style = { "italic" } },
-              DiagnosticVirtualTextHint = { fg = sec, bg = bg_low, style = { "italic" } },
-
-              -- GitSigns
-              GitSignsAdd = { fg = colors.green or sec },
-              GitSignsChange = { fg = ter },
+              -- 符号列和行内差异使用相同的增删改语义。
+              Added = { fg = add },
+              Changed = { fg = ink.warn },
+              Removed = { fg = err },
+              DiffAdd = { bg = added },
+              DiffDelete = { fg = err, bg = deleted },
+              DiffChange = { bg = blend(bg_lowest, ink.warn, line) },
+              DiffText = { fg = colors.text, bg = blend(bg_lowest, ink.warn, word), bold = true },
+              GitSignsAdd = { fg = add },
+              GitSignsChange = { fg = ink.warn },
               GitSignsDelete = { fg = err },
+              GitSignsChangedelete = { fg = ink.warn },
+              GitSignsUntracked = { fg = add },
+              GitSignsCurrentLineBlame = { fg = ink.muted, italic = true },
 
               -- CodeDiff 根据这四个源组重建差异高亮，整行保留语法前景色。
               Md3eLineInsert = { bg = added },
               Md3eLineDelete = { bg = deleted },
               Md3eCharInsert = { bg = blend(bg_lowest, add, word), fg = colors.text, style = { "bold" } },
               Md3eCharDelete = { bg = blend(bg_lowest, err, word), fg = colors.text, style = { "bold" } },
-              Md3eDiffOld = { fg = del, bg = deleted, style = { "bold" } },
+              Md3eDiffOld = { fg = err, bg = deleted, style = { "bold" } },
               Md3eDiffNew = { fg = add, bg = added, style = { "bold" } },
               Md3eDiffOldCap = { fg = deleted, bg = bg_lowest },
               Md3eDiffNewCap = { fg = added, bg = bg_lowest },
               CodeDiffGutterInsert = { fg = add, style = { "bold" } },
-              CodeDiffGutterDelete = { fg = del, style = { "bold" } },
+              CodeDiffGutterDelete = { fg = err, style = { "bold" } },
               CodeDiffGutterInsertNumber = { fg = add },
-              CodeDiffGutterDeleteNumber = { fg = del },
+              CodeDiffGutterDeleteNumber = { fg = err },
               CodeDiffFiller = { fg = border, bg = bg_low },
               Md3eDiffPanel = { fg = colors.text, bg = bg_low },
               Md3eDiffGroup = { fg = on_sec_c, bg = sec_c, style = { "bold" } },
@@ -272,9 +209,9 @@
               CodeDiffHistoryTitle = { fg = pri, style = { "bold" } },
               CodeDiffStatusAdded = { fg = add },
               CodeDiffStatusUntracked = { fg = add },
-              CodeDiffStatusModified = { fg = ter },
-              CodeDiffStatusDeleted = { fg = del },
-              CodeDiffStatusRenamed = { fg = pri },
+              CodeDiffStatusModified = { fg = ink.warn },
+              CodeDiffStatusDeleted = { fg = err },
+              CodeDiffStatusRenamed = { fg = ink.info },
 
               -- Snacks.explorer (<leader>e) 柔和 tonal 抽屉与 MD3E 文件树色阶
               SnacksExplorerNormal = { fg = colors.text, bg = bg_low },
@@ -290,18 +227,21 @@
               SnacksPickerListTitle = { fg = pri, bg = bg_lowest, style = { "bold" } },
               SnacksPickerPreviewTitle = { fg = sec, bg = bg_lowest, style = { "bold" } },
               SnacksPickerToggleHidden = { fg = ter, bg = bg_lowest },
-              SnacksPickerMatch = { fg = pri, style = { "bold", "underline" } },
+              SnacksPickerMatch = { fg = ink.warn, style = { "bold", "underline" } },
               Md3eListCap = { fg = pri_c, bg = bg_low },
               Md3eMenuCap = { fg = pri_c, bg = bg_mid },
               SnacksPickerDir = { fg = pri, style = { "bold" } },
               SnacksPickerDirectory = { fg = pri, style = { "bold" } },
               SnacksPickerFile = { fg = colors.text },
               SnacksPickerPathHidden = { fg = colors.subtext0, style = { "italic" } },
-              SnacksPickerPathIgnored = { fg = border, style = { "italic" } },
-              SnacksPickerGitStatusModified = { fg = ter, style = { "bold" } },
-              SnacksPickerGitStatusAdded = { fg = colors.green or sec, style = { "bold" } },
-              SnacksPickerGitStatusDeleted = { fg = err, style = { "bold" } },
-              SnacksPickerGitStatusUntracked = { fg = sec },
+              SnacksPickerPathIgnored = { fg = ink.subtle, style = { "italic" } },
+              SnacksPickerGitStatusModified = { fg = ink.warn, bold = true },
+              SnacksPickerGitStatusAdded = { fg = add, bold = true },
+              SnacksPickerGitStatusDeleted = { fg = err, bold = true },
+              SnacksPickerGitStatusUntracked = { fg = add },
+              SnacksPickerGitStatusStaged = { fg = add, bold = true },
+              SnacksPickerGitStatusRenamed = { fg = ink.info },
+              SnacksPickerGitStatusUnmerged = { fg = err, bold = true },
               SnacksPickerIndent = { fg = border },
 
               -- 终端与辅助窗口
@@ -313,32 +253,64 @@
               qfLineNr = { fg = ter },
               Directory = { fg = pri, style = { "bold" } },
               Title = { fg = pri, style = { "bold" } },
-
+              LspInlayHint = { fg = ink.muted, bg = bg_low, italic = true },
+              LspReferenceText = { bg = blend(bg_lowest, ink.info, line) },
+              LspReferenceRead = { bg = blend(bg_lowest, ink.info, line) },
+              LspReferenceWrite = { bg = blend(bg_lowest, ink.info, line), underline = true, sp = ink.info },
             }
+
+            for severity, color in pairs({ Error = err, Warn = ink.warn, Info = ink.info, Hint = ink.hint, Ok = add }) do
+              local group = "Diagnostic" .. severity
+              highlights[group] = { fg = color }
+              highlights["DiagnosticSign" .. severity] = { link = group }
+              highlights["DiagnosticFloating" .. severity] = { link = group }
+              highlights["DiagnosticVirtualLines" .. severity] = { link = group }
+              highlights["DiagnosticUnderline" .. severity] = { sp = color, undercurl = true }
+              highlights["DiagnosticVirtualText" .. severity] = {
+                fg = color, bg = blend(bg_lowest, color, 0.10), italic = true,
+              }
+            end
+            for severity, color in pairs({ Error = err, Warn = ink.warn, Info = ink.info }) do
+              highlights["SnacksNotifierIcon" .. severity] = { fg = color }
+              highlights["SnacksNotifierBorder" .. severity] = { fg = color, bg = bg_lowest }
+              highlights["SnacksNotifierTitle" .. severity] = { fg = color, bg = bg_lowest, bold = true }
+            end
+            -- 补全图标与插入后的代码使用相同颜色。
+            for kind, target in pairs({
+              Function = "Function", Method = "Function", Constructor = "Function",
+              Keyword = "Keyword", Field = "Md3eField", Property = "Md3eField", Variable = "Identifier",
+              Class = "Type", Interface = "Type", Module = "Type", Enum = "Type", Struct = "Type",
+              TypeParameter = "Type", EnumMember = "Constant", Constant = "Constant", Value = "Constant",
+              Snippet = "PreProc", Text = "String", File = "Directory", Folder = "Directory",
+            }) do
+              highlights["BlinkCmpKind" .. kind] = { link = target }
+            end
+            return vim.tbl_extend("force", highlights, editor_highlights(ink))
           end,
         })
 
-        vim.o.background = background_for(custom_palette.base)
+        vim.o.background = ink.light and "light" or "dark"
 
         vim.cmd.colorscheme(vim.o.background == "light" and "catppuccin-latte" or "catppuccin-mocha")
 
         -- 标签栏与状态栏共用同一组色阶，切换配色时一并刷新。
         local p = custom_palette
-        local canvas = p.crust or p.base or "#0d0e13"
-        local base = p.surface0 or "#1a1b21"
-        local high = p.surface2 or "#292a30"
-        local text = p.text or "#e3e1e9"
-        local muted = p.subtext0 or "#c6c5d0"
+        local canvas = ink.canvas
+        local base = p.surface0 or blend(canvas, ink.text, 0.05)
+        local high = p.surface2 or blend(canvas, ink.text, 0.12)
+        local text = ink.text
+        local muted = ink.muted
         local function pill(name, bg, fg, bold)
           vim.api.nvim_set_hl(0, name, { bg = bg, fg = fg, bold = bold })
           vim.api.nvim_set_hl(0, name .. "Cap", { bg = canvas, fg = bg })
         end
-        pill("Md3eTabActive", p.primary_container or "#334478", p.on_primary_container or text, true)
+        pill("Md3eTabActive", p.primary_container or blend(canvas, ink.primary, 0.28), p.on_primary_container or text, true)
         pill("Md3eTabVisible", high, text, true)
         pill("Md3eTabInactive", base, muted)
         pill("Md3eInsert", p.secondary_container or high, p.on_secondary_container or text, true)
         pill("Md3eVisual", p.tertiary_container or high, p.on_tertiary_container or text, true)
-        pill("Md3eError", p.error_container or high, p.on_error_container or text, true)
+        pill("Md3eError", blend(canvas, ink.error, 0.16), ink.error, true)
+        pill("Md3eWarn", blend(canvas, ink.warn, 0.16), ink.warn, true)
         -- 启动页用上半块绘制两行像素。配色变化时原地更新前景和背景。
         local function tint(color, amount)
           return blend(canvas, color, amount)

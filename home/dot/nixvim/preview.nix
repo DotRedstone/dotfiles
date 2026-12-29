@@ -27,32 +27,19 @@ let
     status()
     vim.api.nvim_create_autocmd("VimResized", { callback = status })
 
-    -- 只解析模板产生的色值，不执行用户目录中的 Lua。
-    local path = vim.fn.expand("~/.cache/nvim_colors.lua")
-    local p = {}
-    if vim.fn.filereadable(path) == 1 then
-      for _, line in ipairs(vim.fn.readfile(path, "", 80)) do
-        local key, hex = line:match('^%s*([%w_]+)%s*=%s*"(#%x%x%x%x%x%x)"')
-        if key then p[key] = hex end
-      end
-    end
-    if p.base and p.text and p.primary then
-      local set = vim.api.nvim_set_hl
-      set(0, "Normal", { fg = p.text, bg = p.base })
-      set(0, "LineNr", { fg = p.subtext0, bg = p.base })
-      set(0, "StatusLine", { fg = p.subtext0 or p.text, bg = p.base })
-      set(0, "NviewCap", { fg = p.primary_container or p.primary, bg = p.base })
-      set(0, "NviewChip", { fg = p.on_primary_container or p.base, bg = p.primary_container or p.primary, bold = true })
-      set(0, "Search", { fg = p.on_primary, bg = p.primary })
-      set(0, "Visual", { fg = p.on_primary_container, bg = p.primary_container })
-      for group, color in pairs({ Statement = p.primary, PreProc = p.primary, Type = p.secondary,
-        Identifier = p.secondary, Constant = p.tertiary, Comment = p.subtext0, Special = p.tertiary }) do
-        set(0, group, { fg = color })
-      end
-    else
-      vim.api.nvim_set_hl(0, "NviewChip", { link = "Visual" })
-      vim.api.nvim_set_hl(0, "NviewCap", { link = "StatusLine" })
-    end
+    ${builtins.readFile ./palette.lua}
+    local p = read_dms_palette()
+    local ink = semantic_palette(p)
+    local set = vim.api.nvim_set_hl
+    vim.o.background = ink.light and "light" or "dark"
+    local chip = p.primary_container or blend(ink.canvas, ink.primary, 0.28)
+    set(0, "Normal", { fg = ink.text, bg = ink.canvas })
+    set(0, "StatusLine", { fg = ink.muted, bg = ink.canvas })
+    set(0, "NviewCap", { fg = chip, bg = ink.canvas })
+    set(0, "NviewChip", { fg = p.on_primary_container or ink.text, bg = chip, bold = true })
+    set(0, "Visual", { fg = p.on_primary_container or ink.text, bg = chip })
+    for group, spec in pairs(editor_highlights(ink)) do set(0, group, spec) end
+
     -- 预览期间可能发生原子替换。只记录元数据，避免复制大型文件。
     local function version(path)
       local s = vim.uv.fs_stat(path)

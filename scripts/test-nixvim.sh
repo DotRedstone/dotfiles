@@ -308,14 +308,52 @@ assert(vim.wait(5000, function()
   end
 end), key .. " " .. vim.v.errmsg)
 if key == "gD" then
+  -- 文件列表会用 winhighlight 重映射 Normal，行号与语法应在代码窗口测量。
+  assert(vim.wait(3000, function() return title():find("工作区") and status():find("行内对比") end))
+  api.nvim_set_current_win(require("codediff.api").get_session().modified.winid)
   local function hl(name) return api.nvim_get_hl(0, { name = name, link = false }) end
+  local function contrast(fg, bg)
+    local function channel(c)
+      local x = (c % 256) / 255
+      return x <= 0.04045 and x / 12.92 or ((x + 0.055) / 1.055) ^ 2.4
+    end
+    local function luminance(c)
+      return 0.2126 * channel(math.floor(c / 65536)) + 0.7152 * channel(math.floor(c / 256)) + 0.0722 * channel(c)
+    end
+    local a, b = luminance(fg), luminance(bg)
+    return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
+  end
+  local function check_colors()
+    local seen = {}
+    for _, kind in ipairs({ "Error", "Warn", "Info", "Hint", "Ok" }) do
+      local fg = hl("Diagnostic" .. kind).fg
+      local label = hl("DiagnosticVirtualText" .. kind)
+      assert(fg and not seen[fg] and label.fg == fg, kind)
+      seen[fg] = true
+      assert(hl("DiagnosticSign" .. kind).fg == fg and hl("DiagnosticUnderline" .. kind).sp == fg)
+      assert(contrast(fg, label.bg) >= 4.5, kind)
+    end
+    for target, groups in pairs({
+      DiagnosticOk = { "GitSignsAdd", "CodeDiffGutterInsert", "SnacksPickerGitStatusAdded" },
+      DiagnosticWarn = { "GitSignsChange", "CodeDiffStatusModified", "SnacksPickerGitStatusModified", "Md3eWarn" },
+      DiagnosticError = { "GitSignsDelete", "CodeDiffGutterDelete", "SnacksNotifierTitleError" },
+      Function = { "@function.call", "@lsp.type.function", "BlinkCmpKindFunction" },
+      Md3eField = { "@property", "@lsp.type.property", "BlinkCmpKindField" },
+    }) do
+      for _, group in ipairs(groups) do assert(hl(group).fg == hl(target).fg, group) end
+    end
+    for _, group in ipairs({ "Search", "CurSearch", "LineNr", "@punctuation.bracket", "Md3eError", "Md3eWarn" }) do
+      local h = hl(group)
+      assert(contrast(h.fg, h.bg or hl("Normal").bg) >= 4.5, group)
+    end
+  end
+  check_colors()
   for _, kind in ipairs({ "Insert", "Delete" }) do
     local line, word = hl("CodeDiffLine" .. kind), hl("CodeDiffChar" .. kind)
     assert(line.bg and line.bg == hl("Md3eLine" .. kind).bg)
     assert(word.bg and word.bg ~= line.bg and word.bold)
   end
   assert(hl("CodeDiffLineInsert").bg ~= hl("CodeDiffLineDelete").bg)
-  assert(vim.wait(3000, function() return title():find("工作区") and status():find("行内对比") end))
   -- 模拟审查中途 DMS 更新配色，检查插件派生的高亮也随之重建。
   local palette = fn.expand("~/.cache/nvim_colors.lua")
   fn.mkdir(fn.fnamemodify(palette, ":h"), "p")
@@ -324,8 +362,14 @@ if key == "gD" then
   api.nvim_exec_autocmds("FocusGained", {})
   assert(vim.o.background == "light" and hl("CodeDiffLineInsert").bg ~= old)
   assert(hl("CodeDiffLineInsert").bg == hl("Md3eLineInsert").bg and hl("CodeDiffCharDelete").bold)
+  check_colors()
+  -- 兼容旧模板，颜色别名完全相同时功能色仍应分离。
+  fn.writefile({ 'base = "#000000"', 'text = "#eae3ef"', 'primary = "#cec0ec"',
+    'secondary = "#cec0ec"', 'green = "#cec0ec"', 'yellow = "#cec0ec"', 'blue = "#cec0ec"' }, palette)
+  api.nvim_exec_autocmds("FocusGained", {})
+  assert(vim.o.background == "dark" and hl("CursorLineNr").fg == 0xcec0ec)
+  check_colors()
   fn.delete(palette)
-  api.nvim_set_current_win(require("codediff.api").get_session().modified.winid)
   api.nvim_feedkeys("t", "xt", false)
   assert(vim.wait(3000, function() return status():find("左右对比") end))
   api.nvim_feedkeys("q", "xt", false)

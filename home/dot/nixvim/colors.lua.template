@@ -36,11 +36,4 @@ return {
   error = "{{colors.error.default.hex}}",
   error_container = "{{colors.error_container.default.hex}}",
   on_error_container = "{{colors.on_error_container.default.hex}}",
-
-  blue = "{{colors.primary.default.hex}}",
-  cyan = "{{colors.tertiary.default.hex}}",
-  green = "{{colors.secondary.default.hex}}",
-  magenta = "{{colors.tertiary.default.hex}}",
-  red = "{{colors.error.default.hex}}",
-  yellow = "{{colors.primary.default.hex}}",
 }

@@ -82,3 +82,19 @@ rsvg-convert work/shell/six-positioned.svg -o work/shell/six-positioned.png
 rsvg-convert work/shell/preview.svg -o work/shell/preview.png
 TMPDIR="$PWD/work/shell" python3 scripts/test-warden-md3.py
 ```
+
+## Warden 曲名与控制中心翻页
+
+在 `dms-package.nix` 的 `apply_ui_patch` 序列中，紧接 `layout/dock.patch` 依次接入 [media.patch](media.patch) 和 [page.patch](page.patch)。两个补丁相互独立，回退时可单独移除对应调用并重新构建。
+
+- 曲名槽不足一个字号且放不下自然宽度时隐藏普通曲名，保留原宽度、控件、歌词和非 Warden 路径。字号是显示阈值，不能保证任意字体的字形都完整。
+- 控制中心只在根项直接持有窗口焦点时处理无修饰键的 PageUp、PageDown。焦点在子控件、处于编辑或模态状态、无溢出或到达边界时放行。仅检查 FocusScope 的 activeFocus 无法区分子项获焦。
+
+在本目录以 Python 3、PySide6、Qt Quick 和 GNU patch 执行离屏检查。输入为可信的 DMS QML 根目录。未接入时测试基线并在临时副本追加补丁，接入两项后加 `--integrated` 直接验证。
+
+```bash
+QT_SCALE_FACTOR=1 python3 -I check-interactions.py "$ui"
+QT_SCALE_FACTOR=1.75 python3 -I check-interactions.py "$ui"
+```
+
+测试提取曲名可见性表达式和控制中心按键处理器，加载包内 DFlickable，使用模拟主题、滚动条和子控件。检查窄槽、短曲名、歌词切换、非 Warden、子项消费或放行按键及根项翻页。完整外壳下的歌词动画、嵌套列表与 Wayland 焦点需另行复验。

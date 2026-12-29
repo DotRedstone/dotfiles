@@ -19,9 +19,9 @@ let
       @media (prefers-color-scheme: dark) and (forced-colors: none) {
         :root[data-darkreader-mode="dynamic"][data-darkreader-scheme="dark"] {
           --wd-reader-accent: var(--wd-live-accent, var(--primary, AccentColor)) !important;
-          --wd-reader-bg: color-mix(in srgb, var(--wd-live-surface, var(--hl_low, #202020)) 96%, var(--wd-reader-accent)) !important;
+          --wd-reader-bg: var(--wd-live-surface, var(--base, #181818)) !important;
+          --wd-reader-card: var(--wd-live-container, var(--overlay, #242424)) !important;
           --wd-reader-raised: color-mix(in srgb, var(--wd-reader-bg) 84%, var(--wd-live-ink, var(--text, #ededed))) !important;
-          --wd-reader-card: color-mix(in srgb, var(--wd-reader-bg) 94%, var(--wd-live-ink, var(--text, #ededed))) !important;
           --darkreader-neutral-background: var(--wd-reader-bg) !important;
           --darkreader-neutral-text: var(--wd-live-ink, var(--text, #ededed)) !important;
           ${readerGrays}
@@ -29,7 +29,7 @@ let
           --darkreader-background-f1f3f5: var(--wd-reader-card) !important;
           --darkreader-text-000000: var(--wd-live-ink, var(--text, #ededed)) !important;
           --darkreader-selection-background: var(--wd-reader-accent) !important;
-          --darkreader-selection-text: var(--wd-live-base, var(--base, #181818)) !important;
+          --darkreader-selection-text: var(--wd-reader-bg) !important;
 
           /* 限定在正文内的普通文字链接，跳过按钮和图标。 */
           & :is(p, li, article) a:any-link:not([class], [role], [style], :has(*)) {

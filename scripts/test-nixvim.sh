@@ -128,6 +128,34 @@ assert(#vim.lsp.get_clients({ bufnr = 0 }) == 0)
 vim.cmd.BufferAI()
 assert(not package.loaded.copilot)
 assert(vim.v.errmsg == "", vim.v.errmsg)
+
+-- 模拟窗口缩放，检查双栏切换、首次启动和数字键打开最近文件。
+vim.cmd.enew()
+local dashboard = Snacks.dashboard.open({ win = 0, buf = 0 })
+local function check(w, h)
+  dashboard.size = function() return { width = w, height = h } end
+  dashboard:update()
+  local lines = api.nvim_buf_get_lines(0, 0, -1, false)
+  assert(#lines <= h, #lines .. "/" .. h)
+  for _, line in ipairs(lines) do assert(fn.strdisplaywidth(line) <= w, line) end
+  return table.concat(lines, "\n")
+end
+assert(check(122, 40):find("工作区"))
+assert(not check(60, 32):find("最近文件"))
+local recent = "/tmp/project/这是一个很长的中文文件名字 % # .txt"
+fn.writefile({ "ok" }, recent)
+vim.v.oldfiles = { recent, "/tmp/project/main.py" }
+local full = check(132, 40)
+assert(full:find("最近文件") and full:find("▀") and full:find("…"))
+assert(#dashboard.panes == 2)
+assert(check(91, 24):find("▀"))
+assert(check(55, 26):find("最近文件") and #dashboard.panes == 1)
+assert(check(34, 16):find("查找文件"))
+assert(check(110, 33):find("Neovim"))
+for _, k in ipairs({ "f", "g", "e", "n", "r", "?", "q", "1", "2" }) do assert(fn.maparg(k, "n") ~= "", k) end
+fn.maparg("1", "n", false, true).callback()
+assert(api.nvim_buf_get_name(0) == recent, api.nvim_buf_get_name(0))
+assert(vim.v.errmsg == "", vim.v.errmsg)
 print("NixVim smoke PASS")
 LUA
 nvim --headless -i NONE -n -c 'lua local ok, err = xpcall(function() dofile("/tmp/check.lua") end, debug.traceback); if not ok then print(err); vim.cmd.cquit() end' -c 'qa!' project/a/default.nix </dev/null

@@ -1,6 +1,6 @@
 # ---
 # Module: NixVim Editor
-# Description: 统一文件树、选择器、启动页和编辑辅助
+# Description: 统一文件树、选择器和编辑辅助
 # Scope: Home Manager
 # ---
 
@@ -21,41 +21,6 @@
               vim.wo.wrap = false
             end
           '';
-        };
-        dashboard = {
-          enabled = true;
-          width = 44;
-          formats.key.__raw = ''
-            function(item)
-              return {
-                { "", hl = "Md3eTabVisibleCap" },
-                { " " .. item.key .. " ", hl = "Md3eTabVisible" },
-                { "", hl = "Md3eTabVisibleCap" },
-              }
-            end
-          '';
-          sections = [
-            {
-              text = [
-                { __unkeyed-1 = ""; hl = "Md3eTabActiveCap"; }
-                { __unkeyed-1 = "     N E O V I M  "; hl = "Md3eTabActive"; }
-                { __unkeyed-1 = ""; hl = "Md3eTabActiveCap"; }
-              ];
-              align = "center";
-              padding = 1;
-            }
-            { section = "keys"; gap = 0; padding = 1; }
-            { section = "recent_files"; title = "最近文件"; limit = 5; }
-          ];
-          preset.keys = [
-            { key = "f"; icon = " "; desc = "查找文件"; action = "<leader>ff"; }
-            { key = "g"; icon = " "; desc = "搜索文本"; action = "<leader>fg"; }
-            { key = "e"; icon = "󰙅 "; desc = "浏览目录"; action = "<leader>e"; }
-            { key = "r"; icon = "󰋚 "; desc = "恢复项目"; action = "<leader>pr"; }
-            { key = "n"; icon = " "; desc = "新建文件"; action = ":ene | startinsert"; }
-            { key = "?"; icon = "󰌌 "; desc = "快捷键"; action = "<leader>?"; }
-            { key = "q"; icon = "󰗼 "; desc = "退出"; action = ":q"; }
-          ];
         };
         explorer = { enabled = true; replace_netrw = true; };
         input = { enabled = true; prompt_pos = "left"; };

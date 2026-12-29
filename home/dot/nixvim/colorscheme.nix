@@ -286,6 +286,23 @@
         pill("Md3eInsert", p.secondary_container or high, p.on_secondary_container or text, true)
         pill("Md3eVisual", p.tertiary_container or high, p.on_tertiary_container or text, true)
         pill("Md3eError", p.error_container or high, p.on_error_container or text, true)
+        -- 启动页用上半块绘制两行像素。配色变化时原地更新前景和背景。
+        local function tint(color, amount)
+          local function channel(i)
+            local a = tonumber(canvas:sub(i, i + 1), 16)
+            local b = tonumber(color:sub(i, i + 1), 16)
+            return math.floor(a + (b - a) * amount + 0.5)
+          end
+          return string.format("#%02x%02x%02x", channel(2), channel(4), channel(6))
+        end
+        local primary, accent = p.primary or text, p.tertiary or text
+        local lake = { [0] = canvas, tint(primary, 0.13), tint(primary, 0.23), tint(primary, 0.35),
+          tint(primary, 0.48), tint(accent, 0.56), tint(accent, 0.71), primary, accent, text }
+        for top, fg in pairs(lake) do
+          for bottom, bg in pairs(lake) do
+            vim.api.nvim_set_hl(0, "Md3eLake" .. top .. bottom, { fg = fg, bg = bg })
+          end
+        end
         local fill = { bg = canvas, fg = muted }
         for _, group in ipairs({ "TabLineFill", "Md3eTabFill", "StatusLine", "StatusLineNC", "WinBar", "WinBarNC" }) do
           vim.api.nvim_set_hl(0, group, fill)

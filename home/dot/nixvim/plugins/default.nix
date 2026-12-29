@@ -8,6 +8,7 @@
   imports = [
     ./ui.nix
     ./editor.nix
+    ./dashboard.nix
     ./navigation.nix
     ./lsp.nix
     ./formatting.nix

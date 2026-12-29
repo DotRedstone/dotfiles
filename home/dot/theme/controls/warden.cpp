@@ -1,5 +1,6 @@
 #include <QAbstractItemView>
 #include <QAbstractSpinBox>
+#include <QCheckBox>
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QStyleHints>
@@ -13,6 +14,7 @@
 #include <QPlainTextEdit>
 #include <QProxyStyle>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QSlider>
 #include <QStyleFactory>
 #include <QStyleOption>
@@ -247,6 +249,20 @@ public:
 
     void drawControl(ControlElement ce, const QStyleOption *o, QPainter *p,
                      const QWidget *w) const override {
+        // 保留基类的选中符号。只描出独立控件的键盘焦点，列表委托保持原样。
+        if (((ce == CE_CheckBox && qobject_cast<const QCheckBox *>(w)) ||
+             (ce == CE_RadioButton && qobject_cast<const QRadioButton *>(w))) &&
+            (o->state & State_Enabled) && (o->state & State_HasFocus) &&
+            (o->state & State_KeyboardFocusChange)) {
+            QProxyStyle::drawControl(ce, o, p, w);
+            const bool radio = ce == CE_RadioButton;
+            const auto part = radio ? SE_RadioButtonIndicator : SE_CheckBoxIndicator;
+            const auto rect = subElementRect(part, o, w);
+            // Breeze 还会在轮廓上叠加选中色，正文色保留明暗对比。
+            panel(p, rect, radio ? rect.height() / 2.0 : 6, Qt::transparent,
+                  o->palette.text().color(), 2);
+            return;
+        }
         // qtct 的 Highlight 是浅色选中背景。进度条需要更醒目的主色。
         if (ce == CE_ProgressBar && (o->state & State_Enabled)) {
             if (const auto *bar = qstyleoption_cast<const QStyleOptionProgressBar *>(o)) {

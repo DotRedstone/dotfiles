@@ -422,7 +422,35 @@ def qt(version, output, controls, width):
     # 复用样式公布的点击区域，不假定箭头一定在右边或按上下排列。
     cc, sc = widgets.QStyle.ComplexControl, widgets.QStyle.SubControl
     if style == "Warden":
-        radio.setFocus()
+        # 在整窗采样，单独抓取指示器会漏掉 Breeze 叠加的焦点色。
+        def luminance(color):
+            def linear(v):
+                return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+            r, g, b, _ = color.getRgbF()
+            return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+
+        spin.setFocus()
+        se = widgets.QStyle.SubElement
+        for choice in (check, partial, radio):
+            test.keyClick(window.focusWidget(), core.Qt.Key.Key_Tab)
+            test.qWait(180)
+            assert choice.hasFocus()
+            option = widgets.QStyleOptionButton()
+            choice.initStyleOption(option)
+            part = se.SE_RadioButtonIndicator if choice is radio else se.SE_CheckBoxIndicator
+            rect = choice.style().subElementRect(part, option, choice)
+            point = choice.mapTo(window, rect.topLeft())
+            image = window.grab().toImage()
+            scale = image.devicePixelRatio()
+            x = int((point.x() + 1) * scale)
+            y = int((point.y() + rect.height() / 2) * scale)
+            edge = luminance(image.pixelColor(x, y))
+            bg = luminance(image.pixelColor(int((point.x() + rect.width() + 1) * scale), y))
+            ratio = (max(edge, bg) + 0.05) / (min(edge, bg) + 0.05)
+            assert ratio >= 3, ("选择控件键盘焦点过淡", choice.text(), ratio)
+        assert not check.isChecked() and radio.isChecked()
+        assert partial.checkState() == core.Qt.CheckState.PartiallyChecked
         test.keyClick(radio, core.Qt.Key.Key_Tab)
         test.qWait(200)
         assert slider.hasFocus()

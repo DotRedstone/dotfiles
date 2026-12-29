@@ -30,8 +30,23 @@ python3 "$tool" "$file" --rollback "$plan"
 ```
 
 - 顶栏要求匹配[原组件顺序](./migrate.py)、启用的全宽普通顶栏、药丸样式、标题尺寸 1 和默认溢出策略。只迁移顶栏时允许文件省略列数，已有列数必须为六。时钟单独居中，输入法与标题相邻，标题上限从 456 降至 288 逻辑像素。截图保持直达，CPU 和内存移至左侧「更多」。空间紧张时，DMS 在发生碰撞的区域收纳热力图、媒体、手机互联或托盘等组件。固定直达项和第三方组件的实际宽度仍需在两块屏幕上核对。
-- 控制中心要求同一文件含六列声明与完整原排列。手动定位、停用、尺寸或分组变化均拒绝迁移。保留各卡片原尺寸，音频设备紧随音量，磁盘和运行应用留在同一快捷组。截图、锁定、编辑同排，媒体移到末行，播放状态变化时上方操作保持原位。
+- 控制中心要求同一文件含六列声明与完整原排列。默认只接受无坐标的自动布局。停用、尺寸或分组变化均拒绝迁移。保留各卡片原尺寸，音频设备紧随音量，磁盘和运行应用留在同一快捷组。截图、锁定、编辑同排，媒体移到末行，播放状态变化时上方操作保持原位。
 - DMS 2 `9f39bde` 的 `CcMetrics.gridStep` 为 0.5。`CcTileGrid.sizeWithHiddenTwin` 先按无限列宽读取亮度的 6.5，`clamped` 再经 `WidgetUtils.clampSize` 与 `GridLayout.dimension` 限制到六列。迁移保留 6.5，实际占满一行。
+
+#### 已保存原版六列坐标
+
+仅当控制中心已保存[原版坐标表](./migrate.py)中的全部位置时，在预览和应用时都增加 `--positioned`。必须同时选择 `--six --center`，可省略 `--bar default` 以单独处理控制中心。
+
+```bash
+python3 "$tool" "$file" --six --bar default --center --positioned
+# 逐项核对 (row, col) 的变化，使用本次预览的 PLAN
+python3 "$tool" "$file" --six --bar default --center --positioned --apply "$plan"
+python3 "$tool" "$file" --rollback "$plan"
+```
+
+仅接受逐项相等的整数坐标。磁盘与运行应用必须没有 `row` 和 `col`，均归属同一快捷组，磁盘另有独立实例 ID。位置改变、缺项、类型不符或混合定位时整单拒绝。预览列出 11 项移动，保留前五行及各项实例 ID。
+
+DMS 的 `GridLayout.packCells` 按从零开始的逻辑网格处理坐标，以半格为步长，冲突时向下移动再向上填补空隙。`DEditableGrid.committedItems` 把最终格位写回原条目，`CcTileGrid.withHidden` 合回组内成员。迁移同时更新排列与坐标，避免编辑器回写时重新排位。编辑模式下媒体仍占三行。
 
 ### 旧八列布局与 Dock
 
@@ -57,12 +72,13 @@ python3 "$tool" "$file" --rollback "$plan"
 
 ## 合成回归
 
-在含旧版提交 `9c11997` 的仓库根目录运行。使用本机 DMS 2 的布局函数，替代窗口、播放器、插件及传感器输入。`six.svg` 对照[六列样本](./six.mjs)与脚本迁移结果，`preview.svg` 对照旧八列和首次预设。两张图均为示意图，不能验证真实字体、弹窗点击、Wayland 缩放或运行中插件。
+在含旧版提交 `9c11997` 的仓库根目录运行。使用本机 DMS 2 的布局函数，替代窗口、播放器、插件及传感器输入。`six.svg` 与 `six-positioned.svg` 分别对照[六列样本](./six.mjs)的自动布局和固定坐标迁移，`six-positioned.txt` 记录合成样本的坐标变化。`preview.svg` 对照旧八列和首次预设。示意图不能验证真实字体、弹窗点击、Wayland 缩放或运行中插件。
 
 ```bash
 ui=$(dirname "$(dirname "$(realpath "$(command -v dms)")")")/share/quickshell/dms
 node home/dot/desktop-shells/warden/layout/check.mjs "$ui"
 rsvg-convert work/shell/six.svg -o work/shell/six.png
+rsvg-convert work/shell/six-positioned.svg -o work/shell/six-positioned.png
 rsvg-convert work/shell/preview.svg -o work/shell/preview.png
 TMPDIR="$PWD/work/shell" python3 scripts/test-warden-md3.py
 ```

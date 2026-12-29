@@ -4,7 +4,72 @@
 # Scope: Home Manager
 # ---
 
-{ ... }: {
+{ lib, ... }: {
+  programs.nixvim.extraConfigLuaPre = lib.mkBefore ''
+    local started = vim.uv.hrtime()
+    vim.api.nvim_create_autocmd("VimEnter", {
+      once = true,
+      callback = function()
+        _M.config_ms = (vim.uv.hrtime() - started) / 1e6
+      end,
+    })
+
+    -- Nix 包路径和脚本记录中的真实路径可能不同，两者映射到同一插件。
+    local function plugin_stats()
+      local roots, list = {}, {}
+      for _, path in ipairs(vim.api.nvim_list_runtime_paths()) do
+        local name = path:match("/pack/myNeovimPackages/start/([^/]+)$")
+        if name then
+          local plugin = { text = name }
+          roots[path] = plugin
+          roots[vim.uv.fs_realpath(path) or path] = plugin
+          list[#list + 1] = plugin
+        end
+      end
+      for _, script in ipairs(vim.fn.getscriptinfo()) do
+        local root = script.name:match("^(.+)/plugin/") or script.name:match("^(.+)/colors/")
+        if roots[root] then roots[root].script = true end
+      end
+      -- 只查看已经加载的模块导出的函数，不调用 require 或模块的元方法。
+      local function record(fn)
+        if type(fn) ~= "function" then return end
+        local plugin = roots[debug.getinfo(fn, "S").source:match("^@(.+)/lua/")]
+        if plugin then plugin.module = true end
+      end
+      for _, mod in pairs(package.loaded) do
+        if type(mod) == "table" then
+          for _, fn in next, mod do record(fn) end
+        else
+          record(mod)
+        end
+      end
+      local loaded = 0
+      for _, plugin in ipairs(list) do
+        if plugin.module or plugin.script then loaded = loaded + 1 end
+      end
+      return { list = list, count = ("%d/%d"):format(loaded, #list) }
+    end
+
+    local function show_plugins(stats)
+      Snacks.picker.pick({
+        title = "插件加载记录 · " .. stats.count,
+        items = vim.deepcopy(stats.list),
+        layout = { hidden = { "preview" } },
+        format = function(item)
+          local label = item.module and (item.script and "脚本 + Lua" or "Lua 模块")
+            or (item.script and "脚本" or "未观测到")
+          local compact = vim.o.columns < 52
+          return {
+            { (item.module or item.script) and "●  " or "○  ", item.module and "SnacksPickerDir" or "SnacksDashboardDir" },
+            { compact and item.text or ("%-27s"):format(item.text), "SnacksPickerFile" },
+            { compact and "  " .. label or label, "SnacksDashboardDir" },
+          }
+        end,
+        confirm = function(picker) picker:close() end,
+      })
+    end
+  '';
+
   programs.nixvim.plugins.snacks.settings.dashboard = {
     enabled = true;
     pane_gap = 0;
@@ -79,7 +144,11 @@
                 end
               end
             end
+            -- 首次绘制时取样，缩放和打开详情不改变这份记录。
+            d.plugins = d.plugins or plugin_stats()
             local height = size.height - (hero and (full and 16 or 8) or 0)
+            local footer = width >= 24 and height >= 10
+            if footer and not wide then height = height - 1 end
             local recent = Snacks.dashboard.sections.recent_files({ limit = 5 })()
             local roomy = height >= (wide and 16 or (#recent == 0 and 16 or 29))
             local gap = roomy and 1 or 0
@@ -136,6 +205,25 @@
                 action(keys[6], 1, 0)
                 action(keys[7], 2, 0)
               end
+            end
+            if footer then
+              local timing = _M.config_ms and ("%.1f ms"):format(_M.config_ms) or "…"
+              local info = chip("p", "Md3eTabVisible")
+              info[#info + 1] = { width >= 42 and "     插件  " or "  ", hl = "dir" }
+              info[#info + 1] = { d.plugins.count, hl = "header" }
+              local timer = { { width >= 42 and "    󱎫  配置  " or "  ", hl = "dir" }, { timing, hl = "icon" } }
+              if wide then
+                info[#info + 1] = { "   查看详情", hl = "dir" }
+                if split then add(2, " ", gap) end
+                if height >= 17 or not roomy then
+                  add(1, " ", 0)
+                  add(2, " ", 0)
+                end
+                add(2, timer, 0)
+              else
+                vim.list_extend(info, timer)
+              end
+              add(1, info, 0, { key = "p", action = function() show_plugins(d.plugins) end })
             end
             return items
           end

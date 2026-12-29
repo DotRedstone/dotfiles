@@ -152,6 +152,24 @@ assert(check(91, 24):find("▀"))
 assert(check(55, 26):find("最近文件") and #dashboard.panes == 1)
 assert(check(34, 16):find("查找文件"))
 assert(check(110, 33):find("Neovim"))
+local stats = dashboard.plugins
+local observed, seen = 0, {}
+for _, plugin in ipairs(stats.list) do
+  assert(not seen[plugin.text], plugin.text)
+  seen[plugin.text] = plugin
+  if plugin.module or plugin.script then observed = observed + 1 end
+end
+assert(seen["snacks.nvim"].module and seen["snacks.nvim"].script)
+assert(seen["copilot.lua"].script and not seen["copilot.lua"].module)
+assert(stats.count == ("%d/%d"):format(observed, #stats.list))
+assert(full:find(stats.count, 1, true))
+fn.maparg("p", "n", false, true).callback()
+local details = Snacks.picker.get()[1]
+assert(details and vim.wait(2000, function() return not details:is_active() end))
+assert(#details.finder.items == #stats.list and not package.loaded.copilot)
+details:close()
+vim.wait(50)
+assert(check(48, 32):find(stats.count, 1, true) and dashboard.plugins == stats)
 for _, k in ipairs({ "f", "g", "e", "n", "r", "?", "q", "1", "2" }) do assert(fn.maparg(k, "n") ~= "", k) end
 fn.maparg("1", "n", false, true).callback()
 assert(api.nvim_buf_get_name(0) == recent, api.nvim_buf_get_name(0))

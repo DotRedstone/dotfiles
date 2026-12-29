@@ -8,7 +8,11 @@ format = """${custom.user_host_noenv}${custom.user_host_env} 󰜥 $directory $gi
 [palettes.noctalia]
 primary = "{{colors.primary.default.hex}}"
 error = "{{colors.error.default.hex}}"
+long_pill = "{{dank16term.color3.default.hex}}"
+on_long_pill = "{{dank16term.color0.default.hex}}"
 <* if {{ is_dark_mode }} *>
+medium_pill = "{{colors.on_tertiary.dark.hex}}"
+on_medium_pill = "{{colors.tertiary.dark.hex}}"
 primary_pill = "{{colors.primary.dark.hex}}"
 on_primary_pill = "{{colors.on_primary.dark.hex}}"
 branch_pill = "{{colors.primary_container.dark.hex}}"
@@ -18,6 +22,8 @@ on_secondary_pill = "{{colors.on_secondary.dark.hex}}"
 tertiary_pill = "{{colors.tertiary.dark.hex}}"
 on_tertiary_pill = "{{colors.on_tertiary.dark.hex}}"
 <* else *>
+medium_pill = "{{colors.tertiary.light.hex}}"
+on_medium_pill = "{{colors.on_tertiary.light.hex}}"
 primary_pill = "{{colors.primary_container.light.hex}}"
 on_primary_pill = "{{colors.on_primary_container.light.hex}}"
 branch_pill = "{{colors.primary.light.hex}}"

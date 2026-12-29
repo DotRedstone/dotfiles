@@ -5,7 +5,7 @@
 浮窗与覆盖层复用 `Modals/KeybindsContent.qml`。面板先过滤隐藏项和搜索词，再按分类、子分类、
 标题、动作与触发方式等合并条目，同一组内按键帽序列去重。
 
-在 [打包模块](../../dms-package.nix) 的 UI 补丁末尾添加
+[打包模块](../../dms-package.nix) 在 UI 层应用
 `apply_ui_patch ${./warden/keys/search.patch}`。移除此行即可恢复原行为。
 补丁仅在 Warden 下补充完整组合的键帽比较，如 `Mod+/` 与 `Mod+Slash`，可与中文关键词并用。
 相同键帽的不同键名可能同时命中。原有子串匹配、显示、快捷键捕获和执行方式保持不变。
@@ -13,7 +13,7 @@
 ## 离线检查
 
 在仓库根目录使用 Qt 6.12 的 `qmltestrunner`、QtTest、offscreen 插件、GNU patch 和 dbus-run-session。
-传入已应用 `surfaces.patch` 且尚未应用本补丁的 DMS 2 9f39bde UI 目录。Nix 环境需让
+传入已应用 `surfaces.patch` 的 DMS 2 9f39bde UI 目录。若包含检索补丁，脚本先在临时副本中撤回它以建立对照。Nix 环境需让
 `PATH`、`QML_IMPORT_PATH` 和 `QT_PLUGIN_PATH` 指向同版工具、QML 模块和插件。
 
 ```bash

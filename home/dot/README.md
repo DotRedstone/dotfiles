@@ -70,7 +70,7 @@ Warden 的 Orca IDE 由 [`harness/orca.nix`](./harness/orca.nix) 与 [`harness/o
 
 初次部署或升级扩展后完全退出并重新打开 Zen。更换壁纸时，在同一窗口检查标签选中背景、侧栏和地址栏。若未更新，检查扩展启用状态、`zen.theme.disable-lightweight` 是否为 `false`，以及 `~/.mozilla/native-messaging-hosts/org.md3.zen_palette.json` 是否可用。停用扩展并重启可恢复启动时读取的 Matugen 色板。
 
-网页统一使用 [Dark Reader 通用配色](./zen-browser/theme.nix)。Home Manager 激活和 Matugen 换色后，`zen-sync-content` 将色板与规则合并到 `~/.cache/noctalia/zen-browser/md3-content.css`，由 Zen 的 `userContent.css` 在启动时读取。系统偏好深色且 Dark Reader 启用动态深色时，规则调整中性背景、正文、普通链接和选区。原生深色检测和站点例外由 Dark Reader 管理，MD3 Color Sync 不维护单站样式。
+[社区模板处理脚本](./zen-browser/scope-content.py) 将通用变量、选区和控件样式限定在浏览器内部页面。普通网页的[配色规则](./zen-browser/theme.nix)只为 Dark Reader 提供独立的启动色板和动态深色覆盖。Home Manager 激活和 Matugen 换色后，`zen-sync-content` 将色板与规则合并到 `~/.cache/noctalia/zen-browser/md3-content.css`，由 Zen 的 `userContent.css` 在启动时读取。系统偏好深色且 Dark Reader 启用动态深色时，规则调整中性背景、正文、普通链接和选区。原生深色检测和站点例外由 Dark Reader 管理，MD3 Color Sync 不维护单站样式。
 
 若需即时跟随壁纸，在 `about:addons` 的 MD3 Color Sync 选项中开启「Dark Reader 全站实时取色」，由用户授权访问 HTTP 和 HTTPS 网站。扩展向顶层页面注入颜色变量。排除域名及其子域仍使用启动时色板。关闭开关会撤回实时样式并申请移除全站权限。升级保留原全站开关和排除名单，旧单站设置不启用全站同步。
 

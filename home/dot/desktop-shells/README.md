@@ -149,7 +149,7 @@ Blueman 托盘按 `blueman-tray`、`blueman-active` 和 `blueman-disabled` 选�
   - 切换后检查 `systemctl --user show-environment` 中的 Qt 路径和 qtct 平台主题。已启动的桌面进程可能仍向子程序传递旧的 Fusion 覆盖值。重新登录后检查 qt5ct 和 qt6ct 的风格选择以及菜单、输入框和弹窗。
   - 单进程对照可指定 `QT_STYLE_OVERRIDE=Breeze`。完整回退时将 [qt.nix](../theme/qt.nix) 中的 `native` 设为 `false`，切换 Home Manager 后重新登录，恢复 Fusion 和 [公共 QSS](../theme/controls/qt.qss)。
 - **GTK 3** 由 DMS 配合 Matugen 切换主题。浅色使用 `adw-gtk3`，深色使用 `adw-gtk3-dark`。执行 `hms` 后对照 `dms ipc call theme getMode` 与 `gsettings get org.gnome.desktop.interface gtk-theme`，避免浅色对话框沿用深色主题的白字。
-- [Codex Desktop](../codex/theme.nix) 通过 Matugen 生成两套原生主题。[同步脚本](../codex/sync-theme.py) 仅更新已有普通文件 `~/.codex/config.toml` 的 `desktop.appearanceLightChromeTheme` 和 `desktop.appearanceDarkChromeTheme`，将旧版默认界面字体 Inter 迁移到 Maple Mono NF，保留其他自选字体和明暗偏好。首次使用先运行一次客户端，让它创建 `[desktop]`。选择系统外观后，深浅模式使用各自色板。本地客户端通过[窗口色板监听](../codex/warden-menus/palette.js)刷新已打开的自定义主题。升级客户端本身后需完全退出再打开。
+- [Codex Desktop](../codex/theme.nix) 通过 Matugen 生成两套原生主题。[同步脚本](../codex/sync-theme.py) 只更新 `~/.codex/config.toml` 中已选自定义强调色的明暗主题（`accentSource = "custom"`）。若需两套主题都跟随壁纸，在客户端分别选用自定义强调色。同步保留字体、对比度、窗口透明设置和额外语义色。本地客户端通过[窗口色板监听](../codex/warden-menus/palette.js)刷新已打开的自定义主题。升级客户端本身后需完全退出再打开。
 - [编辑器主题](./dms-color-scheme.nix) 使用 DMS 的语法和终端色。VS Code 和 Antigravity 编辑器需先安装并选用 `NoctaliaTheme`。同步只更新已有扩展目录，保留图标主题。Antigravity 主应用另用自身的深浅主题种子。
 - 验证时分别检查 Matugen 生成文件、应用实际选中的主题和运行中界面。单独验证时使用临时 HOME 和只含测试模板的配置，避免执行其他应用的钩子。
 

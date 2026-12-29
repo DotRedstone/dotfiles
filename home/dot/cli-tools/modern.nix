@@ -8,7 +8,6 @@
   # Standard Packages (Tools without complex config modules)
   home.packages = with pkgs; [
     fd          # Modern find
-    ripgrep     # Modern grep
     xh          # Modern curl
     (btop.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [ ./btop/rounded-titles.patch ];
@@ -45,7 +44,7 @@
   programs.bat = {
     enable = true;
     config = {
-      theme = "ansi";
+      theme = "Warden";
       italic-text = "always";
     };
   };
@@ -76,10 +75,10 @@
     enableBashIntegration = true;
     enableZshIntegration = true;
     enableFishIntegration = true;
-    # 使用终端的 ANSI 色板，Ghostty 的色板由 DMS 更新。
+    # 首次生成主题前使用终端的 ANSI 色板。
     defaultOptions = [
       "--height=40%" "--layout=reverse" "--border=rounded" "--preview-border=rounded"
-      "--color=base16,border:8,preview-border:8,hl:4,fg+:0,bg+:4,hl+:0:bold:underline,pointer:0"
+      "--color=base16,border:8,preview-border:8,hl:3,fg+:0,bg+:4,hl+:0:bold:underline,pointer:0"
     ];
     # Ctrl+T 也会列出目录。预览命令仅作用于对应的选择器。
     fileWidget.options = [
@@ -102,7 +101,7 @@
     };
   };
 
-  # 标准主题仅支持框线和配色。标题与点击区域一起替换，升级时校验两处入口。
+  # 标题与点击区域一起替换，升级时校验上游入口。
   programs.lazygit = {
     enable = true;
     package = pkgs.lazygit.overrideAttrs (old: {
@@ -112,6 +111,9 @@
         substituteInPlace pkg/gocui/gui.go \
           --replace-fail 'g.drawTitle(v, fgColor, bgColor)' 'g.drawPillTitle(v, fgColor, bgColor)' \
           --replace-fail 'v.GetClickedTabIndex(mx - v.x0)' 'v.clickedPill(mx - v.x0)'
+        # 上游将工作区的 M 和 D 统一画成红色。只区分未暂存的修改，保留暂存列的绿色。
+        substituteInPlace pkg/gui/presentation/files.go \
+          --replace-fail 'if secondChar == " " {' 'if secondChar == "M" { secondCharCl = style.FgYellow } else if secondChar == " " {'
       '';
       postCheck = (old.postCheck or "") + ''
         go test -mod=vendor ./pkg/gocui -run 'TestTitlePills|TestPrimaryMouseDrag|TestEdgeHighlight'

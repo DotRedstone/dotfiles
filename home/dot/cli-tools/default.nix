@@ -8,6 +8,7 @@
   imports = [
     ./core.nix
     ./modern.nix
+    ./code-colors.nix
     ./interactive.nix
     ./usage.nix
     ./network.nix

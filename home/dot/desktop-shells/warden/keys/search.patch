@@ -18,12 +18,15 @@
          const processed = {};
          let totalCount = 0;
 
-@@ -437,7 +445,9 @@
+@@ -437,7 +445,12 @@
                      const word = lowerQueryWords[j];
                      if (!word)
                          continue;
 -                    if (!keyLower.includes(word) && !keyCombo.includes(KeyUtils.normalizeKeyCombo(word, KeybindsService.modKey, KeybindsService.modSymbol)) && !labelLower.includes(word) && !descLower.includes(word) && !catLower.includes(word) && !actionLower.includes(word) && !tokenSig.toLowerCase().includes(word)) {
 +                    if (!keyLower.includes(word) && !keyCombo.includes(keyQueries[j]) && !labelLower.includes(word) && !descLower.includes(word) && !catLower.includes(word) && !actionLower.includes(word) && !tokenSig.toLowerCase().includes(word)) {
++                        // Print 的常用全名和缩写，不扩大到共用 PrtSc 键帽的其他键。
++                        if (Theme.warden && keyLower === "print" && (word === "printscreen" || word === "prtscr"))
++                            continue;
 +                        if (displayedQueries[j] && displayedQueries[j] === displayedChord(keyCombo))
 +                            continue;
                          matched = false;

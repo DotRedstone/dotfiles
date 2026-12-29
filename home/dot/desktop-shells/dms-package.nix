@@ -156,6 +156,7 @@ let
 
     apply_ui_patch ${./warden/notices/header.patch}
     apply_ui_patch ${./warden/launcher/app-results.patch}
+    apply_ui_patch ${./warden/launcher/floating-show.patch}
     apply_ui_patch ${./warden/quick/controller.patch}
     substitute ${./warden/quick/QuickCalc.qml} "$ui/Modals/DLauncherV2/QuickCalc.qml" \
       --replace-fail '@qalc@' '${pkgs.libqalculate}/bin/qalc'

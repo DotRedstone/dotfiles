@@ -12,9 +12,18 @@ Item {
     property string message: ""
     signal refreshed()
 
+    // 只映射含义明确的算术字符，保留原查询用于过期检查。
+    function normalizeInput(text) {
+        return text.replace(/[０-９（）＋－．／＊＝＾]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+                   .replace(/　/g, " ").replace(/−/g, "-").replace(/×/g, "*").replace(/÷/g, "/");
+    }
+
     // 只允许数字运算和同量纲转换。qalc 会容忍残缺输入，甚至原样返回不兼容的单位。
     function expression(text) {
-        if (!text.startsWith("=") || text.length > 128 || /[^ -~°]/.test(text))
+        if (text.length > 128)
+            return "";
+        text = normalizeInput(text);
+        if (!text.startsWith("=") || /[^ -~°]/.test(text))
             return "";
         const s = text.slice(1).trim();
         const units = /^(-?(?:\d+(?:\.\d+)?|\.\d+)) *([a-zA-Z°]+) +to +([a-zA-Z°]+)$/.exec(s);
@@ -40,7 +49,7 @@ Item {
                     ++depth;
                 else if (/^[.0-9]/.test(t))
                     operand = false;
-                else if (t !== "-" || tokens[i - 1] === "-")
+                else if (t !== "-" || tokens[i + 1] === "-")
                     return "";
             } else if (t === ")") {
                 if (--depth < 0)
@@ -75,7 +84,9 @@ Item {
         if (!query.slice(1).trim())
             return;
         if (!expression(query)) {
-            message = "请检查算式或单位";
+            message = query.length > 128 ? "输入不能超过 128 个字符"
+                    : query.includes("to") ? "请检查单位拼写和量纲"
+                    : "请检查数字、运算符和括号";
             return;
         }
         message = "正在计算…";

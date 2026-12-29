@@ -5,7 +5,7 @@
 
 +    QuickCalc {
 +        id: quickCalc
-+        query: root.active && root.searchMode === "all" && root.searchQuery.startsWith("=")
++        query: root.active && root.searchMode === "all" && /^[=＝]/.test(root.searchQuery)
 +               && !root.detectTrigger(root.searchQuery).pluginId ? root.searchQuery : ""
 +        onRefreshed: root.performSearch()
 +    }

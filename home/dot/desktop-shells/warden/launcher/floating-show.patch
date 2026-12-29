@@ -1,0 +1,88 @@
+--- a/Modals/DLauncherV2/DLauncherV2ModalHost.qml
++++ b/Modals/DLauncherV2/DLauncherV2ModalHost.qml
+@@ -551,17 +551,33 @@
+         });
+     }
+
++    // 切屏要等下一轮事件循环。等待期间只保留最后一次请求，关闭时可取消。
++    property var _pendingFloatingShow: null
++    readonly property bool _openOrPending: spotlightOpen || _pendingFloatingShow !== null
++
++    function _flushFloatingShow() {
++        const request = _pendingFloatingShow;
++        if (!request)
++            return;
++        _pendingFloatingShow = null;
++        _finishShow(request.query, request.mode);
++    }
++
+     function _openFloating(query, mode) {
+         const focusedScreen = CompositorService.getFocusedScreen();
+         if (focusedScreen && contentWindow.screen !== focusedScreen) {
+-            spotlightOpen = false;
+-            isClosing = false;
++            if (spotlightOpen) {
++                hide();
++                closeCleanupTimer.stop();
++            }
+             contentWindow.visible = false;
+             contentWindow.screen = focusedScreen;
+-            Qt.callLater(() => root._finishShow(query, mode));
++        } else if (!_pendingFloatingShow) {
++            _finishShow(query, mode);
+             return;
+         }
+-        _finishShow(query, mode);
++        _pendingFloatingShow = { query, mode };
++        Qt.callLater(root._flushFloatingShow);
+     }
+
+     function _finishShow(query, mode) {
+@@ -592,6 +608,11 @@
+     }
+
+     function hide() {
++        if (_pendingFloatingShow) {
++            _pendingFloatingShow = null;
++            _finishClose();
++            return;
++        }
+         if (!spotlightOpen)
+             return;
+         spotlightContent?.closeTransientUi?.();
+@@ -614,7 +635,7 @@
+     }
+
+     function toggle() {
+-        spotlightOpen ? hide() : show();
++        _openOrPending ? hide() : show();
+     }
+
+     function showWithMode(mode) {
+@@ -622,7 +643,7 @@
+     }
+
+     function toggleWithMode(mode) {
+-        if (spotlightOpen) {
++        if (_openOrPending) {
+             hide();
+         } else {
+             showWithMode(mode);
+@@ -630,7 +651,7 @@
+     }
+
+     function toggleWithQuery(query) {
+-        if (spotlightOpen) {
++        if (_openOrPending) {
+             hide();
+         } else {
+             showWithQuery(query);
+@@ -721,7 +742,7 @@
+     Connections {
+         target: ModalManager
+         function onCloseAllModalsExcept(excludedModal) {
+-            if (excludedModal !== root.modalHandle && root.spotlightOpen) {
++            if (excludedModal !== root.modalHandle && root._openOrPending) {
+                 root.hide();
+             }
+         }

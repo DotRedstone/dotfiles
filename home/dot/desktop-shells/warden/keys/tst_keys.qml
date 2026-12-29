@@ -12,6 +12,30 @@ Rectangle {
     TestCase {
         name: "Keys"
         when: windowShown
+        function test_printAliases() {
+            panel.rawBinds = {Demo: [
+                {key: "Print", desc: "全屏截图", action: "demo"},
+                {key: "Mod+Print", desc: "组合", action: "combo"},
+                {key: "XF86Launch1", desc: "其他", action: "launch"},
+                {key: "Print", desc: "隐藏", hideOnOverlay: true},
+                {key: "Mod+E", desc: "文件", action: "spawn dolphin"},
+                {key: "XF86AudioRaiseVolume", desc: "音量+", action: "volume"},
+                {key: "Mod+Shift+S", desc: "区域截图标注", action: "screenshotPlus"}
+            ]}
+            const expected = "@STATE@" === "after" ? 1 : 0
+            compare(panel.generateCategories("PrintScreen").totalCount, expected)
+            compare(panel.generateCategories("全屏 PrtScr").totalCount, expected)
+            compare(panel.generateCategories("PrintScreen 隐藏").totalCount, 0)
+            compare(panel.generateCategories("PrintScreen 标注").totalCount, 0)
+            compare(panel.generateCategories("PrtSc 全屏").totalCount, 1)
+            compare(panel.generateCategories("文件 Dolphin").totalCount, 1)
+            compare(panel.generateCategories("音量 RaiseVolume").totalCount, 1)
+            compare(panel.generateCategories("标注 screenshot").totalCount, 1)
+            panel.wardenMode = false
+            compare(panel.generateCategories("PrintScreen").totalCount, 0)
+            panel.wardenMode = true
+        }
+
         function test_search() {
             compare(panel.Screen.devicePixelRatio, @SCALE@)
             compare(panel.Screen.width, @SCALE@ === 1 ? 2560 : 1755)

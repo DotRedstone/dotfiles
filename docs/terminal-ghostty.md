@@ -24,6 +24,7 @@
 - 主机标签默认显示 `dot•warden`。设置了 `VIRTME_KERNEL` 时，内核名替换 `warden`。
 - 目录最多显示六级，常用目录使用图标。分支名超过 12 个字符时会截短，完整分支名和工作区状态可用 `gss` 查看。
 - direnv、Python 虚拟环境以及 Node.js、Rust、Go、C 的版本标记按环境或项目显示。上一条命令失败时，输入箭头前会出现红色叉号。
+- 计时胶囊按实际耗时变色。不到 10 秒沿用粉色，10 秒起为梅子色，满 1 分钟使用终端的黄色强调色。成功与失败仍看第二行的输入标记。
 - Fish 使用 Vi 键位。`jk` 或 Esc 返回普通模式，`i` 回到插入模式。
 
 ## MD3E 圆角标签
@@ -42,6 +43,8 @@ Starship、Lazygit、Zellij、btop、Yazi 和 Wiremix 采用与 [NixVim 标签�
 | Lazydocker / isd | Lazydocker 用圆角面板和主色边框，isd 按明暗模式选择终端 ANSI 主题 |
 
 Warden 默认深色终端的背景已占用 `surface_container_high`。普通标签用 `surface_container_highest` 与背景区分，用 `primary_container` 和 `on_primary_container` 标出焦点。Lazygit 将色板写入当前明暗模式的主题层，优先于 Snacks 追加的 `gui.theme`。
+
+[Starship 补丁](../home/dot/starship/duration.patch)在达到阈值的样式中选取时间最长的一档。阈值以毫秒为单位，修改[计时分档](../home/dot/starship/duration.toml)后重新构建并应用 Home Manager，再生成 DMS 主题。新开的 Fish 默认读取 `~/.cache/warden-starship.toml`，保留显式设置的 `STARSHIP_CONFIG`。旧窗口继续使用基础配置。回退时取消 [Starship 模块](../home/dot/starship/default.nix)中的包覆盖、附加模板和环境变量设置，重新应用并新开终端。
 
 [Lazygit 的局部补丁](../home/dot/cli-tools/lazygit/pills.go)让标题绘制和鼠标点选共用列宽。设置 `NO_COLOR=1`、缺少必要颜色或出现边缘方向提示时沿用原生标题。升级 Lazygit 时检查 [Home Manager 包覆盖](../home/dot/cli-tools/modern.nix)中的两处源码匹配和[标题测试](../home/dot/cli-tools/lazygit/pills_test.go)。移除该包覆盖即可恢复上游标题，配色仍可单独使用。
 

@@ -14,20 +14,21 @@ let
     in
     "--darkreader-background-${hex}${hex}${hex}: color-mix(in srgb, var(--wd-reader-bg), var(--wd-reader-raised) ${weight}%) !important;"
   ) (lib.range 192 255);
+  python = pkgs.python3.withPackages (ps: [ ps.tinycss2 ]);
   content = pkgs.writeText "zen-content-rules.css" ''
       /* 复用 Matugen 的深色色板。仅覆盖 Dark Reader 动态模式的中性色，保留站点图片和品牌色。 */
       @media (prefers-color-scheme: dark) and (forced-colors: none) {
         :root[data-darkreader-mode="dynamic"][data-darkreader-scheme="dark"] {
-          --wd-reader-accent: var(--wd-live-accent, var(--primary, AccentColor)) !important;
-          --wd-reader-bg: var(--wd-live-surface, var(--base, #181818)) !important;
-          --wd-reader-card: var(--wd-live-container, var(--overlay, #242424)) !important;
-          --wd-reader-raised: color-mix(in srgb, var(--wd-reader-bg) 84%, var(--wd-live-ink, var(--text, #ededed))) !important;
+          --wd-reader-accent: var(--wd-live-accent, var(--wd-start-primary, AccentColor)) !important;
+          --wd-reader-bg: var(--wd-live-surface, var(--wd-start-base, #181818)) !important;
+          --wd-reader-card: var(--wd-live-container, var(--wd-start-overlay, #242424)) !important;
+          --wd-reader-raised: color-mix(in srgb, var(--wd-reader-bg) 84%, var(--wd-live-ink, var(--wd-start-text, #ededed))) !important;
           --darkreader-neutral-background: var(--wd-reader-bg) !important;
-          --darkreader-neutral-text: var(--wd-live-ink, var(--text, #ededed)) !important;
+          --darkreader-neutral-text: var(--wd-live-ink, var(--wd-start-text, #ededed)) !important;
           ${readerGrays}
           --darkreader-background-f8f9fa: var(--wd-reader-card) !important;
           --darkreader-background-f1f3f5: var(--wd-reader-card) !important;
-          --darkreader-text-000000: var(--wd-live-ink, var(--text, #ededed)) !important;
+          --darkreader-text-000000: var(--wd-live-ink, var(--wd-start-text, #ededed)) !important;
           --darkreader-selection-background: var(--wd-reader-accent) !important;
           --darkreader-selection-text: var(--wd-reader-bg) !important;
 
@@ -104,7 +105,7 @@ let
     tmp=$(mktemp "$dir/.md3-content.XXXXXX")
     trap 'rm -f "$tmp"' EXIT
     if [ -s "$dir/zen-userContent.css" ]; then
-      cat "$dir/zen-userContent.css" > "$tmp"
+      ${python}/bin/python3 -I ${./scope-content.py} "$dir/zen-userContent.css" > "$tmp"
     fi
     cat ${content} >> "$tmp"
     mv -fT "$tmp" "$dir/md3-content.css"

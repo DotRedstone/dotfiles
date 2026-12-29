@@ -22,6 +22,7 @@
       sidescrolloff = 8;
       conceallevel = 0;
       showmode = false;
+      ruler = false;
       showtabline = 2;
       wrap = false;
       linebreak = true;

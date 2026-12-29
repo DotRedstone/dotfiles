@@ -54,6 +54,7 @@ for _, source in ipairs({ "files", "grep", "grep_word" }) do
   local project = picker.get({ source = source, cwd = fn.getcwd() })
   assert(not home.hidden and vim.tbl_contains(home.exclude, "node_modules"))
   assert(vim.fn.count(home.args, "--max-depth") == 1)
+  assert(home.title:find("4 层", 1, true))
   assert(project.hidden and not vim.tbl_contains(project.args or {}, "--max-depth"))
 end
 for cap, body in pairs({ Md3eListCap = "SnacksPickerListCursorLine", Md3eMenuCap = "BlinkCmpMenuSelection",
@@ -84,6 +85,23 @@ assert(api.nvim_buf_get_lines(0, 0, -1, false)[1] == "value = 1")
 local dirty = api.nvim_get_current_buf()
 vim.cmd.enew()
 assert(not vim.b.autoformat)
+local answer
+vim.ui.input = function(_, cb) answer = cb end
+api.nvim_set_current_line("first")
+invoke("w")
+api.nvim_set_current_line("second")
+answer("outdated.txt")
+assert(vim.bo.modified and fn.filereadable("outdated.txt") == 0)
+invoke("w")
+answer("main.py")
+assert(vim.bo.modified and fn.readfile("main.py")[1] == "import os")
+invoke("w")
+vim.cmd.cd("/tmp")
+answer("nested/relative.txt")
+assert(fn.readfile("/tmp/project/nested/relative.txt")[1] == "second")
+assert(fn.filereadable("/tmp/nested/relative.txt") == 0)
+vim.cmd.cd("/tmp/project")
+vim.cmd.enew()
 local file = "/tmp/project/中文 % #.txt"
 vim.ui.input = function(_, cb) cb(file) end
 api.nvim_set_current_line("sample")
@@ -92,6 +110,11 @@ assert(fn.readfile(file)[1] == "sample" and not vim.bo.modified)
 assert(tabs():find("中文 % #.txt", 1, true), tabs())
 invoke("bp")
 local pin = api.nvim_get_current_buf()
+vim.o.columns = 92
+for _, suffix in ipairs({ "production.json", "staging.json" }) do
+  vim.cmd.edit("开发界面配置和语言管理工具-项目选项-" .. suffix)
+end
+assert(tabs():find("production.json", 1, true) and tabs():find("staging.json", 1, true), tabs())
 vim.o.columns = 60
 for i = 1, 36 do vim.bo[fn.bufadd("/tmp/project/" .. i .. "/config.txt")].buflisted = true end
 vim.cmd.edit("36/config.txt")
@@ -108,4 +131,44 @@ assert(vim.v.errmsg == "", vim.v.errmsg)
 print("NixVim smoke PASS")
 LUA
 nvim --headless -i NONE -n -c 'lua local ok, err = xpcall(function() dofile("/tmp/check.lua") end, debug.traceback); if not ok then print(err); vim.cmd.cquit() end' -c 'qa!' project/a/default.nix </dev/null
+
+# 在内置终端里操作真实的 nview，按界面状态同步按键。
+cat >preview.lua <<'LUA'
+local api, fn = vim.api, vim.fn
+local path = "/tmp/预览 # %.txt"
+fn.writefile({ "old content", "second line" }, path)
+local code
+local job = fn.jobstart({ "nview", path }, {
+  term = true, on_exit = function(_, exit) code = exit end,
+})
+assert(job > 0)
+local function output()
+  return table.concat(api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+end
+local function see(needle)
+  assert(vim.wait(5000, function() return output():find(needle, 1, true) ~= nil end), output())
+end
+local function key(s) api.nvim_chan_send(job, s) end
+see("只读")
+see("second line")
+key("G")
+assert(fn.delete(path) == 0)
+key("e")
+see("不可读")
+assert(fn.filereadable(path) == 0)
+fn.writefile({ "replacement" }, path)
+key("e")
+see("新版本")
+key("n")
+see("second line")
+key("r")
+see("replacement")
+key("e")
+see("NORMAL")
+key(":qa!\r")
+assert(vim.wait(5000, function() return code ~= nil end) and code == 0, output())
+assert(fn.readfile(path)[1] == "replacement")
+print("nview transition PASS")
+LUA
+nvim -u NONE --headless -i NONE -n -c 'lua local ok, err = xpcall(function() dofile("/tmp/preview.lua") end, debug.traceback); if not ok then print(err); vim.cmd.cquit() end' -c 'qa!' </dev/null
 TEST

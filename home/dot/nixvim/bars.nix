@@ -18,9 +18,16 @@
       end
       local function shorten(text, max)
         if width(text) <= max then return text end
-        local n = math.min(max - 1, fn.strchars(text))
-        while n > 0 and width(fn.strcharpart(text, 0, n)) >= max do n = n - 1 end
-        return fn.strcharpart(text, 0, n) .. "…"
+        -- 目录和文件后缀都可能是区分标签的唯一线索。
+        local count = fn.strchars(text, 1)
+        local tail = math.min(count, math.floor(max / 2))
+        local function last(n) return fn.strcharpart(text, count - n, n, 1) end
+        while tail > 0 and width(last(tail)) > math.floor(max / 2) do tail = tail - 1 end
+        local ending = "…" .. last(tail)
+        local room = max - width(ending)
+        local head = math.min(room, count - tail)
+        while head > 0 and width(fn.strcharpart(text, 0, head, 1)) > room do head = head - 1 end
+        return fn.strcharpart(text, 0, head, 1) .. ending
       end
 
       -- 同名文件按最短可区分目录展示。只在文件列表或路径变化时重新计算。
@@ -29,8 +36,9 @@
         local items, counts = {}, {}
         for _, buf in ipairs(api.nvim_list_bufs()) do
           local b, path = vim.bo[buf], api.nvim_buf_get_name(buf)
-          if b.buflisted and b.buftype == "" and path ~= "" then
-            local item = { id = buf, name = fn.fnamemodify(path, ":t"), path = path }
+          if b.buflisted and b.buftype == "" then
+            local name = path ~= "" and fn.fnamemodify(path, ":t") or ("未命名 " .. buf)
+            local item = { id = buf, name = name, path = path }
             items[#items + 1] = item
             counts[item.name] = (counts[item.name] or 0) + 1
           end
@@ -40,7 +48,7 @@
           local name = item.name
           item.icon = icons.get_icon(name, fn.fnamemodify(name, ":e"), { default = true }) or ""
           local dir = vim.fs.dirname(item.path)
-          while counts[name] > 1 and dir and dir ~= "/" do
+          while item.path ~= "" and counts[name] > 1 and dir and dir ~= "/" do
             name = vim.fs.basename(dir) .. "/" .. name
             dir = vim.fs.dirname(dir)
             if not counts[name] then
@@ -111,17 +119,34 @@
         local path = api.nvim_buf_get_name(api.nvim_win_get_buf(win))
         local label = path == "" and "[No Name]" or fn.fnamemodify(path, ":h:t") .. " 󰅂 " .. fn.fnamemodify(path, ":t")
         local group = win == api.nvim_get_current_win() and "TabVisible" or "TabInactive"
-        return " " .. pill(group, literal(label)) .. "%="
+        local cols = math.max(1, api.nvim_win_get_width(win) - 6)
+        return " " .. pill(group, literal(shorten(label, cols))) .. "%="
       end
 
       local modes = { n = "NORMAL", i = "INSERT", v = "VISUAL", V = "LINES",
         ["\22"] = "BLOCK", c = "COMMAND", R = "REPLACE", t = "TERM" }
       _G.md3e_status = function()
         local ft = vim.bo.filetype
+        if ft == "snacks_input" then
+          return " " .. pill("Insert", "  输入") .. " %= " .. pill("TabVisible", "Enter 确认") .. " "
+        end
         if ft == "snacks_picker_input" or ft == "snacks_picker_list" then
-          local hint = vim.o.columns >= 86 and "↑↓ 选择    Alt-P 预览    " or ""
+          local cwd = fn.getcwd()
+          for _, picker in ipairs(Snacks.picker.get()) do
+            if picker.layout and picker:is_focused() then
+              cwd = picker:cwd() or cwd
+              break
+            end
+          end
+          local cols = vim.o.columns
+          local hint = cols >= 96 and "↑↓ 选择    Alt-P 预览    " or ""
+          local path = fn.fnamemodify(cwd, ":~")
+          if cols < 62 then
+            return " " .. pill("TabActive", "") .. " " .. literal(shorten(path, math.max(1, cols - 24)))
+              .. " %= " .. pill("TabVisible", "↵  Esc") .. " "
+          end
           return " " .. pill("TabActive", ft == "snacks_picker_input" and "  搜索" or "󰙅  浏览")
-            .. " %<" .. literal(fn.fnamemodify(fn.getcwd(), ":~")) .. " %= " .. hint
+            .. " " .. literal(shorten(path, cols - 46 - width(hint))) .. " %= " .. hint
             .. pill("TabVisible", "Enter 打开") .. " " .. pill("TabVisible", "Esc 返回") .. " "
         end
         local mode = fn.mode():sub(1, 1)

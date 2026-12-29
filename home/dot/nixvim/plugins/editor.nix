@@ -63,6 +63,7 @@
         picker = {
           enabled = true;
           prompt = "     ";
+          win.input.keys."<Esc>" = { __unkeyed-1 = "cancel"; mode = [ "i" "n" ]; };
           layout.preset = "md3e";
           layouts.md3e.config.__raw = ''
             function(layout)
@@ -97,6 +98,7 @@
                 -- 在查找进程中排除大目录，避免将数百万条路径送入界面。
                 -- Snacks 合并来源和调用参数时可能重复执行 config。
                 if home and not vim.tbl_contains(opts.args or {}, "--max-depth") then
+                  opts.title = opts.title .. " · 主目录 4 层"
                   opts.args = vim.list_extend(vim.deepcopy(opts.args or {}), { "--max-depth", "4" })
                   opts.exclude = vim.list_extend(vim.deepcopy(opts.exclude or {}), {
                     ".cache", ".local", ".git", ".steam", ".conda", ".npm", ".cargo",

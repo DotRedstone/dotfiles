@@ -1,11 +1,16 @@
 #include <QAbstractItemDelegate>
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QContextMenuEvent>
 #include <QFrame>
 #include <QGraphicsView>
 #include <QLayout>
 #include <QPainter>
 #include <QProxyStyle>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+#include <QAccessibilityHints>
+#include <QStyleHints>
+#endif
 #include <QStyleOption>
 #include <QStylePlugin>
 #include <QStyledItemDelegate>
@@ -127,6 +132,10 @@ class FilesStyle final : public QProxyStyle {
         }
         if (widget->inherits("QMenu") || widget->inherits("QComboBoxPrivateContainer"))
             widget->setAttribute(Qt::WA_TranslucentBackground);
+        // 文件选择器也加载 WardenFiles，仅改变 Dolphin 自己的菜单。
+        if (!menuPreferenceReady && widget->inherits("QMenu") &&
+            QGuiApplication::desktopFileName() == QStringLiteral("org.kde.dolphin"))
+            initMenuPreference();
         if (widget->inherits("KUrlNavigator") && widget->layout())
             updatePathMargins(widget);
     }
@@ -138,6 +147,8 @@ class FilesStyle final : public QProxyStyle {
     }
 
     bool eventFilter(QObject *obj, QEvent *event) override {
+        if (dolphinMenus)
+            trackMenuFocus(obj, event);
         if (event->type() == QEvent::Resize && obj->inherits("KUrlNavigator")) {
             if (auto widget = qobject_cast<QWidget *>(obj); widget && widget->layout())
                 updatePathMargins(widget);
@@ -161,7 +172,7 @@ class FilesStyle final : public QProxyStyle {
             const auto item = qstyleoption_cast<const QStyleOptionMenuItem *>(opt);
             if (item && item->menuItemType == QStyleOptionMenuItem::Separator &&
                 item->text.isEmpty())
-                result.setHeight(6);
+                result.setHeight(dolphinMenus ? 9 : 6);
             else
                 result.setHeight(qMax(result.height(), 35));
             result.rwidth() += 12;
@@ -205,6 +216,62 @@ class FilesStyle final : public QProxyStyle {
         p->restore();
     }
 
+    // 只在首次使用菜单时读取偏好。显式增强对比优先，绘制和输入事件只查缓存。
+    void initMenuPreference() {
+        menuPreferenceReady = true;
+        if (qEnvironmentVariableIntValue("WARDEN_HIGH_CONTRAST") == 1)
+            return;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+        const auto *hints = QGuiApplication::styleHints()->accessibility();
+        dolphinMenus = hints->contrastPreference() != Qt::ContrastPreference::HighContrast;
+        connect(hints, &QAccessibilityHints::contrastPreferenceChanged, this, [this](Qt::ContrastPreference value) {
+            dolphinMenus = value != Qt::ContrastPreference::HighContrast;
+            menuKeyboard = false;
+            // QMenu 缓存动作几何，切换偏好时也需重新计算分隔间距。
+            for (auto *window : QApplication::topLevelWidgets()) {
+                if (window->inherits("QMenu"))
+                    QCoreApplication::postEvent(window, new QEvent(QEvent::StyleChange));
+            }
+        });
+#else
+        dolphinMenus = true;
+#endif
+    }
+
+    // QMenu 的方向键导航不设置 State_KeyboardFocusChange。只跟踪输入方式，不消费事件。
+    void trackMenuFocus(QObject *obj, QEvent *event) {
+        const auto type = event->type();
+        if (type == QEvent::ContextMenu) {
+            menuKeyboard = static_cast<QContextMenuEvent *>(event)->reason() == QContextMenuEvent::Keyboard;
+        } else if (type == QEvent::MouseButtonPress) {
+            menuKeyboard = false;
+        } else if (type == QEvent::KeyPress || (menuKeyboard && type == QEvent::MouseMove)) {
+            if (menuKeyboard != (type == QEvent::KeyPress) && obj->isWidgetType() && obj->inherits("QMenu")) {
+                menuKeyboard = type == QEvent::KeyPress;
+                static_cast<QWidget *>(obj)->update();
+            }
+        } else if (menuKeyboard && (type == QEvent::Show || type == QEvent::Hide) && obj->inherits("QMenu")) {
+            // 子菜单展开或收起时父项仍处于选中状态，需重绘以转移焦点框。
+            if (auto *popup = QApplication::activePopupWidget())
+                popup->update();
+        }
+    }
+
+    static QColor mix(const QColor &base, const QColor &ink, qreal amount) {
+        return QColor::fromRgbF(base.redF() + (ink.redF() - base.redF()) * amount,
+                                base.greenF() + (ink.greenF() - base.greenF()) * amount,
+                                base.blueF() + (ink.blueF() - base.blueF()) * amount);
+    }
+
+    // 面板和状态层使用同一组活动色，禁用行不会改变整块菜单的底色。
+    static QColor menuSurface(const QPalette &pal) {
+        const auto base = pal.color(QPalette::Active, QPalette::Base);
+        if (base.lightness() < 128)
+            return mix(pal.color(QPalette::Active, QPalette::Window),
+                       pal.color(QPalette::Active, QPalette::Button), 0.78);
+        return mix(base, pal.color(QPalette::Active, QPalette::Link), 0.15);
+    }
+
     void drawControl(ControlElement ce, const QStyleOption *opt, QPainter *p,
                      const QWidget *widget) const override {
         if (ce == CE_ShapedFrame && widget && widget->inherits("QComboBoxPrivateContainer"))
@@ -212,19 +279,40 @@ class FilesStyle final : public QProxyStyle {
         // 保留 Breeze 的图标、快捷键、复选标记和子菜单箭头。
         if (ce == CE_MenuItem) {
             if (auto item = qstyleoption_cast<const QStyleOptionMenuItem *>(opt)) {
-                if (item->menuItemType == QStyleOptionMenuItem::Separator && item->text.isEmpty())
+                const auto surface = dolphinMenus ? menuSurface(item->palette) : item->palette.window().color();
+                const auto ink = item->palette.color(QPalette::Active, QPalette::WindowText);
+                if (item->menuItemType == QStyleOptionMenuItem::Separator && item->text.isEmpty()) {
+                    if (!dolphinMenus)
+                        return;
+                    const auto rect = item->rect.adjusted(12, 0, -12, 0);
+                    p->fillRect(rect.left(), rect.center().y(), rect.width(), 1, mix(surface, ink, 0.20));
                     return;
+                }
                 QStyleOptionMenuItem row(*item);
-                if (row.state & State_Selected && row.state & State_Enabled) {
+                if (dolphinMenus && !(row.state & State_Enabled)) {
+                    const auto muted = mix(surface, ink, 0.54);
+                    row.palette.setColor(QPalette::Disabled, QPalette::WindowText, muted);
+                    row.palette.setColor(QPalette::Disabled, QPalette::Text, muted);
+                } else if (row.state & State_Selected && row.state & State_Enabled) {
+                    const auto primary = row.palette.color(QPalette::Active, QPalette::Link);
+                    const bool focus = dolphinMenus && menuKeyboard && widget == QApplication::activePopupWidget();
                     p->save();
                     p->setRenderHint(QPainter::Antialiasing);
-                    p->setPen(Qt::NoPen);
-                    p->setBrush(row.palette.highlight());
-                    p->drawRoundedRect(row.rect.adjusted(0, 1, 0, -1), 11, 11);
+                    if (dolphinMenus) {
+                        p->setPen(focus ? QPen(primary, 2) : QPen(Qt::NoPen));
+                        p->setBrush(mix(surface, primary, focus ? 0.24 : 0.17));
+                        p->drawRoundedRect(QRectF(row.rect).adjusted(1, 2, -1, -2), 10, 10);
+                        row.palette.setColor(QPalette::WindowText, ink);
+                        row.palette.setColor(QPalette::Text, ink);
+                    } else {
+                        p->setPen(Qt::NoPen);
+                        p->setBrush(row.palette.highlight());
+                        p->drawRoundedRect(row.rect.adjusted(0, 1, 0, -1), 11, 11);
+                        row.palette.setBrush(QPalette::WindowText, row.palette.highlightedText());
+                        row.palette.setBrush(QPalette::Text, row.palette.highlightedText());
+                    }
                     p->restore();
                     row.state &= ~State_Selected;
-                    row.palette.setBrush(QPalette::WindowText, row.palette.highlightedText());
-                    row.palette.setBrush(QPalette::Text, row.palette.highlightedText());
                 }
                 row.rect.adjust(6, 0, -6, 0);
                 QProxyStyle::drawControl(ce, &row, p, widget);
@@ -248,6 +336,12 @@ class FilesStyle final : public QProxyStyle {
                 p->drawRoundedRect(panel.adjusted(-i, 1 - i, i, 1 + i), 20 + i, 20 + i);
             }
             p->setBrush(opt->palette.window());
+            if (dolphinMenus) {
+                const auto surface = menuSurface(opt->palette);
+                const auto ink = opt->palette.color(QPalette::Active, QPalette::WindowText);
+                p->setPen(QPen(mix(surface, ink, 0.32), 1));
+                p->setBrush(surface);
+            }
             p->drawRoundedRect(panel, 20, 20);
             p->restore();
             return;
@@ -302,6 +396,9 @@ class FilesStyle final : public QProxyStyle {
 
   private:
     bool pending = false;
+    bool menuPreferenceReady = false;
+    bool dolphinMenus = false;
+    bool menuKeyboard = false;
 };
 class Plugin : public QStylePlugin {
     Q_OBJECT

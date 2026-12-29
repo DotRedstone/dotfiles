@@ -93,6 +93,7 @@ R4 的 `SHA256SUMS` 摘要和安装目录标识见下方。升级图标包时同
   渲染完成后原子更新 ~/.local/share/warden-monetcraft/rendered/dock.json。Dock 按索引读取带色板摘要的 SVG 路径，避免同一明暗模式下换壁纸仍命中旧图片。未命中时沿用 DMS 路径。悬停只放大图标时启用 magnification 并关闭 magnificationExpand。
   同一轮取色按 SVG 内容复用计算结果，各入口仍写入独立文件。相同色板不重复替换已有链接、Dock 索引和 KDE 配置。索引缺失或损坏时重新生成，图标或配色变更后通知 KDE。
   KDE 使用当前明暗变体，GTK 和 Qt 可通过 `~/.local/share/icons/MonetCraft-Warden` 访问同一套图标。
+  DMS 的 [MonetCraft 图标索引](./warden/icon-index.patch)在应用列表变化后检查继承目录顺序、链接目标、可写目录内的图标和散落图标。输入未变时复用当前进程的映射，不写磁盘缓存。仅 Warden 构建的只读回退集使用 Nix 路径判断变化，扫描时只跟随根目录链接。若回退集改用子目录链接，需同步调整[扫描脚本](./warden/icon-index.sh)。扫描失败或超时不会保存可复用的缓存键。
   [回退索引](../theme/icon-fallback.py) 在构建时按 Papirus、Breeze 的继承顺序为每个名称保留一个可缩放 SVG，生成明暗两套 GTK 缓存，最后回退到 hicolor。
   保持系统级同名主题仅含继承索引，避免 GTK 再次枚举整套 Papirus。升级后执行 `kdeglobals-injector` 更新当前变体，另一个变体在切换明暗时重新生成。
   缺少本地资源时使用 Papirus。核对 `~/.config/kdeglobals` 中的 `[Icons]` 和 `gsettings get org.gnome.desktop.interface icon-theme`。
@@ -148,6 +149,7 @@ diff -qr --exclude='*.orig' "$old" "$new"
 
 ```bash
 python3 scripts/test-monetcraft-sync.py result/home-path/bin/kdeglobals-injector
+python3 scripts/test-dms-icon-index.py
 ui=$(dirname "$(dirname "$(readlink -f result/home-path/bin/dms)")")
 QT_SCALE_FACTOR=1 python3 scripts/test-warden-ui.py "$ui"
 QT_SCALE_FACTOR=1.5 python3 scripts/test-warden-ui.py "$ui"

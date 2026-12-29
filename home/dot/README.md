@@ -9,6 +9,7 @@
 | 要修改的内容 | 入口 |
 | --- | --- |
 | 桌面会话、窗口、快捷键 | `niri/` |
+| 登录预热、待命与延时 | [应用预热清单](./app-prewarm/apps.nix) · [接入与验证](./app-prewarm/README.md) |
 | 桌面外壳与动态取色（DMS 2） | [`desktop-shells/README.md`](./desktop-shells/README.md) |
 | 输入法和 Rime | [`fcitx5/README.md`](./fcitx5/README.md) |
 | Neovim / NixVim | [`nixvim/README.md`](./nixvim/README.md) |

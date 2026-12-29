@@ -4,9 +4,12 @@
 # Scope: Home Manager
 # ---
 
-{ pkgs, customPapirus, ... }:
+{ config, lib, pkgs, customPapirus, ... }:
 
 let
+  prewarm = config.programs.appPrewarm;
+  useStandby = prewarm.enable && prewarm.apps.dolphin.enable && prewarm.apps.dolphin.mode == "standby";
+  dataDirs = "${customPapirus}/share:${pkgs.kdePackages.breeze-icons}/share:${pkgs.kdePackages.breeze}/share:${pkgs.kdePackages.plasma-integration}/share:${pkgs.kdePackages.kio-extras}/share:${pkgs.kdePackages.ark}/share:${pkgs.kdePackages.kio-admin}/share";
   styleSheet = ./theme/files.qss;
   # 私有 Qt 样式插件只对 Dolphin 和文件选择器可见。
   stylePlugins = pkgs.runCommandCC "warden-files-style" {
@@ -38,6 +41,40 @@ let
   '';
   dolphin = pkgs.kdePackages.dolphin.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
+      cp ${./standby.h} src/warden-standby.h
+      substituteInPlace src/main.cpp \
+        --replace-fail '#include "dolphinmainwindow.h"' '#include "dolphinmainwindow.h"
+      #include "warden-standby.h"' \
+        --replace-fail 'QApplication app(argc, argv);' \
+        'const bool standby = qEnvironmentVariableIsSet("WARDEN_DOLPHIN_STANDBY_REQUEST");
+          qunsetenv("WARDEN_DOLPHIN_STANDBY_REQUEST");
+          QApplication app(argc, argv);' \
+        --replace-fail 'DolphinMainWindow *mainWindow = new DolphinMainWindow();' \
+        'DolphinMainWindow *mainWindow = new DolphinMainWindow();
+          if (standby && !startedWithURLs && !WardenStandby().waitForLaunch()) {
+              return 0;
+          }'
+
+      # 与 Dolphin 使用同一套 Qt 包装参数。KSycoca 按语言和 XDG 数据目录区分索引。
+      cat > src/warden-prewarm.cpp <<'EOF'
+      #include <QCoreApplication>
+      #include <KSycoca>
+
+      int main(int argc, char **argv)
+      {
+          QCoreApplication app(argc, argv);
+          KSycoca::self()->ensureCacheValid();
+          return KSycoca::isAvailable() ? 0 : 1;
+      }
+      EOF
+      cat >> src/CMakeLists.txt <<'EOF'
+
+      find_package(KF6Service REQUIRED)
+      add_executable(warden-dolphin-prewarm warden-prewarm.cpp)
+      target_link_libraries(warden-dolphin-prewarm PRIVATE Qt6::Core KF6::Service)
+      install(TARGETS warden-dolphin-prewarm DESTINATION libexec)
+      EOF
+
       substituteInPlace src/dolphinmainwindow.cpp \
         --replace-fail '#include <QTimer>' '#include <QTimer>
       #include <QProcess>' \
@@ -53,6 +90,29 @@ let
           }'
     '';
   });
+  # 仅无参数启动走待命接口。未就绪或会话总线无响应时继续执行原入口。
+  revealStandby = pkgs.writeText "warden-dolphin-reveal.sh" ''
+    if [[ $# == 0 && -n ''${NIRI_SOCKET:-} && -n ''${WAYLAND_DISPLAY:-} && -z ''${WARDEN_DOLPHIN_STANDBY_REQUEST:-} ]]; then
+      revealed=false
+      if ${pkgs.systemd}/bin/busctl --user --auto-start=no --timeout=150ms call \
+        in.warden.DolphinStandby /Standby in.warden.DolphinStandby Reveal s \
+        "''${XDG_ACTIVATION_TOKEN:-}" 2>/dev/null; then
+        revealed=true
+      fi
+      ${pkgs.systemd}/bin/systemctl --user --no-block reload warden-dolphin-standby.service 2>/dev/null || true
+      if "$revealed"; then exit 0; fi
+    fi
+  '';
+  prepareStandby = pkgs.writeShellScript "warden-dolphin-standby" ''
+    set -eu
+    if [[ $(${pkgs.systemd}/bin/busctl --user --timeout=1s call org.freedesktop.DBus \
+      /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s in.warden.DolphinStandby) == "b true" ]]; then
+      exit 0
+    fi
+    niri msg action spawn -- ${pkgs.coreutils}/bin/env -u XDG_ACTIVATION_TOKEN -u DESKTOP_STARTUP_ID \
+      WARDEN_DOLPHIN_STANDBY_REQUEST=1 ${dolphinWrapped}/bin/dolphin --new-window
+    ${pkgs.glib.bin}/bin/gdbus wait --session --timeout=10 in.warden.DolphinStandby
+  '';
   cloudPlugins = pkgs.stdenv.mkDerivation {
     name = "warden-cloud-plugins";
     src = ./cloud;
@@ -77,9 +137,12 @@ let
     paths = [ dolphin ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
+      wrapProgram $out/libexec/warden-dolphin-prewarm \
+        --prefix XDG_DATA_DIRS : "${dataDirs}"
       wrapProgram $out/bin/dolphin \
+        ${lib.optionalString useStandby "--run 'source ${revealStandby}'"} \
         --prefix QT_PLUGIN_PATH : "${stylePlugins}:${cloudPlugins}:${pkgs.kdePackages.qtsvg}/lib/qt-6/plugins:${pkgs.kdePackages.plasma-integration}/lib/qt-6/plugins:${pkgs.kdePackages.breeze}/lib/qt-6/plugins:${pkgs.kdePackages.kdegraphics-thumbnailers}/lib/qt-6/plugins:${pkgs.kdePackages.ffmpegthumbs}/lib/qt-6/plugins:${pkgs.kdePackages.kimageformats}/lib/qt-6/plugins:${pkgs.kdePackages.kio-extras}/lib/qt-6/plugins:${pkgs.kdePackages.ark}/lib/qt-6/plugins:${pkgs.kdePackages.kio-admin}/lib/qt-6/plugins" \
-        --prefix XDG_DATA_DIRS : "${customPapirus}/share:${pkgs.kdePackages.breeze-icons}/share:${pkgs.kdePackages.breeze}/share:${pkgs.kdePackages.plasma-integration}/share:${pkgs.kdePackages.kio-extras}/share:${pkgs.kdePackages.ark}/share:${pkgs.kdePackages.kio-admin}/share" \
+        --prefix XDG_DATA_DIRS : "${dataDirs}" \
         --set QT_STYLE_OVERRIDE Breeze \
         --set QT_QPA_PLATFORMTHEME kde \
         --add-flags "-style WardenFiles -stylesheet ${styleSheet}"
@@ -94,6 +157,25 @@ let
   };
 in
 {
+  # 窗口由 Niri 持有。停止服务只撤销尚未显示的窗口。
+  programs.appPrewarm.apps.dolphin.standby = {
+    description = "Prepare one hidden Dolphin window for Niri";
+    timerDescription = "Delay Dolphin standby until after login";
+    cache = {
+      description = "Check KDE service cache for Dolphin";
+      timerDescription = "Schedule Dolphin service cache check";
+      start = "${dolphinWrapped}/libexec/warden-dolphin-prewarm";
+    };
+    start = prepareStandby;
+    stop = pkgs.writeShellScript "warden-dolphin-cancel" ''
+      # 正常唤出后接口已释放，只有手动停用或更新时才需要撤销待命。
+      bus=(${pkgs.systemd}/bin/busctl --user --auto-start=no --timeout=1s call)
+      if [[ $("''${bus[@]}" org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s in.warden.DolphinStandby) == "b true" ]]; then
+        "''${bus[@]}" in.warden.DolphinStandby /Standby in.warden.DolphinStandby Cancel
+      fi
+    '';
+  };
+
   # 目录选择使用 QFileDialog。让 KDE 后端加载本机平台插件，避免回退到 Qt 通用选择器。
   xdg.configFile."systemd/user/plasma-xdg-desktop-portal-kde.service.d/warden.conf".text = ''
     [Service]

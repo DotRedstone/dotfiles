@@ -130,7 +130,9 @@ binds {
     Mod+Return hotkey-overlay-title="终端" {
         spawn-sh "busctl --user --auto-start=no call com.mitchellh.ghostty /com/mitchellh/ghostty org.gtk.Actions Activate sava{sv} new-window 0 0 2>/dev/null || exec ghostty";
     }
-    Mod+W hotkey-overlay-title="Zen Browser" { spawn "zen"; }
+    Mod+W hotkey-overlay-title="Zen Browser" {
+        spawn-sh r#"cmd="$XDG_RUNTIME_DIR/warden-zen/launch"; if [ -x "$cmd" ]; then exec "$cmd"; fi; exec zen"#;
+    }
     Mod+E hotkey-overlay-title="文件" { spawn "dolphin"; }
 
     // Input Method
@@ -329,6 +331,7 @@ include "dms/binds.kdl"
 include "dms/wpblur.kdl"
 include "dms/windowrules.kdl"
 include "./warden-surface-colors.kdl" optional=true
+include "./warden-zen-stage.kdl" optional=true
 
 window-rule {
     match app-id="^java-awt-demo$"

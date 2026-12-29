@@ -128,3 +128,92 @@ export function checkSix(file, call) {
   }
   return [before, after];
 }
+
+export function checkPositioned(file, call, refined) {
+  // 独立列出原数组位置，末行数组顺序和从左到右的坐标顺序不同。
+  const original = [
+    [0, 0], [0, 4], [0, 5], [1, 0], [1, 3], [2, 0], [2, 3], [3, 0], [4, 0],
+    [5, 0], [8, 0], [8, 3], [9, 0], [9, 1], [9, 2], [9, 3], [9, 5],
+    null, null, [10, 3], [10, 0], [10, 2],
+  ];
+  const before = sample();
+  const disk = before.controlCenterWidgets.find((t) => t.id === "diskUsage");
+  disk.instanceId = "demo-disk";
+  const flags = ["--six", "--center", "--positioned"];
+  const both = [...flags, "--bar", "demo"];
+  const read = () => readFileSync(file, "utf8");
+  writeFileSync(file, JSON.stringify(before));
+  call(flags, false); // 自动布局不接受定位迁移
+  before.controlCenterWidgets.forEach((tile, i) => {
+    if (original[i]) [tile.row, tile.col] = original[i];
+  });
+  const raw = JSON.stringify(before, null, "\t") + "\r\n";
+  writeFileSync(file, raw);
+  for (const args of [
+    ["--six", "--center"], ["--center", "--positioned"], ["--six", "--bar", "demo", "--positioned"],
+    [...flags, "--dock", "dock"],
+  ]) call(args, false);
+  const preview = call(both);
+  assert.equal(read(), raw);
+  const plan = preview.match(/PLAN ([a-f0-9]{64})/)[1];
+  const apply = [...both, "--apply", plan];
+  const edited = structuredClone(before);
+  edited.controlCenterWidgets[19].col = 4;
+  const drift = JSON.stringify(edited);
+  writeFileSync(file, drift);
+  call(apply, false);
+  assert.equal(read(), drift);
+  writeFileSync(file, raw);
+  const expected = structuredClone(refined);
+  const target = [
+    ...original.slice(0, 9), [5, 0], [5, 3], [6, 0], [6, 1], [6, 2], [6, 3], [6, 4],
+    null, null, [7, 0], [7, 2], [7, 3], [8, 0],
+  ];
+  expected.controlCenterWidgets.forEach((tile, i) => {
+    if (tile.id === "diskUsage") tile.instanceId = disk.instanceId;
+    if (!target[i]) return;
+    [tile.row, tile.col] = target[i];
+    const src = before.controlCenterWidgets.find((t) => t.id === tile.id);
+    if (src.row !== tile.row || src.col !== tile.col)
+      assert.ok(preview.includes(`${tile.id} (${src.row}, ${src.col}) → (${tile.row}, ${tile.col})`));
+  });
+  const partial = call(flags).match(/PLAN ([a-f0-9]{64})/)[1];
+  call([...flags, "--apply", partial]);
+  assert.deepEqual(JSON.parse(read()), { ...before, controlCenterWidgets: expected.controlCenterWidgets });
+  call(["--rollback", partial]);
+  assert.equal(read(), raw);
+  call(apply);
+  const result = read();
+  const after = JSON.parse(result);
+  assert.deepEqual(after, expected);
+  assert.equal(readFileSync(file + ".bak." + plan, "utf8"), raw);
+  call(both, false);
+  writeFileSync(file, result + " ");
+  call(["--rollback", plan], false);
+  assert.equal(read(), result + " ");
+  writeFileSync(file, result);
+  call(["--rollback", plan]);
+  assert.equal(read(), raw);
+  for (const change of [
+    (t) => t[19].col = 2,
+    (t) => t[9].row = 5.5,
+    (t) => delete t[3].row,
+    (t) => delete t[8].col,
+    (t) => t[0].col = false,
+    (t) => t[3].row = true,
+    (t) => t[1].col = "4",
+    (t) => t[17].row = null,
+    (t) => t[18].col = 0,
+    (t) => delete t[17].instanceId,
+    (t) => t[17].instanceId = t[20].instanceId,
+    (t) => t[18].group = t[17].instanceId,
+  ]) {
+    const s = structuredClone(before);
+    change(s.controlCenterWidgets);
+    const custom = JSON.stringify(s);
+    writeFileSync(file, custom);
+    assert.doesNotMatch(call(both, false), /PLAN/);
+    assert.equal(read(), custom);
+  }
+  return [before, after, preview];
+}

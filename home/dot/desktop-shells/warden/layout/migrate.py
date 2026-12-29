@@ -55,6 +55,25 @@ SIX_WIDTHS = {
     "diskUsage": 1, "runningApps": 1, "builtin_vpn": 1, "quickTiles": 2, "plugin_easytier": 1,
 }
 
+# DMS 使用从零开始的 (row, col)。快捷组成员只保留 group，不占独立格。
+SIX_POSITIONS = {
+    "user": (0, 0), "settings": (0, 4), "power": (0, 5),
+    "wifi": (1, 0), "bluetooth": (1, 3),
+    "doNotDisturb": (2, 0), "nightMode": (2, 3),
+    "brightnessSlider": (3, 0), "volumeSlider": (4, 0),
+    "wardenMedia": (5, 0), "audioOutput": (8, 0), "audioInput": (8, 3),
+    "darkMode": (9, 0), "idleInhibitor": (9, 1), "lock": (9, 2),
+    "plugin_dmsScreenshot": (9, 3), "edit": (9, 5),
+    "builtin_vpn": (10, 3), "quickTiles": (10, 0), "plugin_easytier": (10, 2),
+}
+SIX_MOVES = {
+    "audioOutput": (5, 0), "audioInput": (5, 3),
+    "darkMode": (6, 0), "idleInhibitor": (6, 1), "builtin_vpn": (6, 2),
+    "plugin_easytier": (6, 3), "quickTiles": (6, 4),
+    "plugin_dmsScreenshot": (7, 0), "lock": (7, 2), "edit": (7, 3),
+    "wardenMedia": (8, 0),
+}
+
 
 def six_bar_target():
     # 使用原有截图入口，避免从八列首次预设引入剪贴板或插件设置。
@@ -179,7 +198,15 @@ def center_layout(data, target):
     return True
 
 
-def six_center_layout(data):
+def matches_position(tile, expected):
+    if expected is None:
+        return "row" not in tile and "col" not in tile
+    # Python 中布尔值可与 0、1 相等，不能只比较坐标对。
+    row, col = tile.get("row"), tile.get("col")
+    return type(row) is int and type(col) is int and (row, col) == expected
+
+
+def six_center_layout(data, positioned=False):
     tiles = data.get("controlCenterWidgets", [])
     if data.get("controlCenterColumns") != 6 or [t.get("id") for t in tiles] != list(SIX_WIDTHS):
         return False
@@ -187,11 +214,14 @@ def six_center_layout(data):
     group = old["quickTiles"].get("instanceId")
     if not isinstance(group, str) or not group or sum(t.get("instanceId") == group for t in tiles) != 1:
         return False
+    if positioned:
+        disk = old["diskUsage"].get("instanceId")
+        if not isinstance(disk, str) or not disk.strip() or sum(t.get("instanceId") == disk for t in tiles) != 1:
+            return False
     for key, tile in old.items():
         if (
             tile.get("enabled", True) is not True
-            or "row" in tile
-            or "col" in tile
+            or not matches_position(tile, SIX_POSITIONS.get(key) if positioned else None)
             or type(tile.get("w")) not in (int, float)
             or type(tile.get("h")) not in (int, float)
             or tile["w"] != SIX_WIDTHS[key]
@@ -210,6 +240,11 @@ def six_center_layout(data):
     ]
     if sorted(order) != sorted(old):
         raise ValueError("六列目标组件已变化，需复核迁移")
+    if positioned:
+        print("原版六列定位迁移 (row, col)，坐标从 0 开始，快捷组成员不单独定位")
+        for key, target in SIX_MOVES.items():
+            print(f"{key} {SIX_POSITIONS[key]} → {target}")
+            old[key]["row"], old[key]["col"] = target
     data["controlCenterWidgets"] = [old[key] for key in order]
     print("控制中心 6 列，亮度保存 6.5、显示 6，音频紧随音量，媒体置底，保留快捷组和各项尺寸")
     print("controlCenterWidgets", " ".join(old), "→", " ".join(order))
@@ -249,7 +284,7 @@ def migrate(data, args):
                 or not bar_layout(bar, six_bar_target(), SIX_BAR)
             ):
                 raise ValueError("未匹配启用的六列原版顶栏，取消整次迁移")
-        if args.center and not six_center_layout(data):
+        if args.center and not six_center_layout(data, args.positioned):
             raise ValueError("六列控制中心的顺序、尺寸、分组、坐标或启用状态不符，取消整次迁移")
         print("保留屏幕分配、停用栏、隐私选项和 Dock 固定项分离设置")
         return
@@ -300,10 +335,13 @@ def main():
     parser.add_argument("--center", action="store_true")
     parser.add_argument("--dock", metavar="ID")
     parser.add_argument("--six", action="store_true", help="仅迁移匹配的六列布局，与 --bar 或 --center 使用")
+    parser.add_argument("--positioned", action="store_true", help="仅匹配原版六列固定坐标，须与 --six --center 使用")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--apply", metavar="PLAN")
     mode.add_argument("--rollback", metavar="PLAN")
     args = parser.parse_args()
+    if args.positioned and not (args.six and args.center):
+        parser.error("--positioned 仅适用于 --six --center")
     path = args.path
     if path.suffix != ".json":
         parser.error("仅接受显式指定的 .json 文件")

@@ -59,7 +59,8 @@ export function preview({ screens, old, preset, bar, center, docks }) {
     wardenMedia: "媒体播放",
   };
   box(0, 0, 1875, 1820, 0, surface);
-  text(60, 66, "Warden   /   双屏布局对照" + (six ? "    ·    六列" : ""), 38);
+  const variant = six && "row" in old.controlCenterWidgets[0] ? "六列固定坐标" : "六列";
+  text(60, 66, "Warden   /   双屏布局对照" + (six ? "    ·    " + variant : ""), 38);
   text(1815, 62, "DMS 2    ·    合成宽度与色板    ·    文字代替图标    ·    非桌面截图", 20, muted, "end");
   screens.forEach((screen, i) => {
     const [width, height, dpr] = screen;

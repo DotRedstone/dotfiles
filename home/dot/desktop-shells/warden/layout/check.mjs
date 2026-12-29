@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { preview } from "./preview.mjs";
-import { checkSix } from "./six.mjs";
+import { checkPositioned, checkSix } from "./six.mjs";
 
 const here = import.meta.dirname;
 const ui = process.argv[2];
@@ -163,11 +163,13 @@ function dockCheck(options) {
   assert.equal(apps.overflow(current, 1, 1).count, 1);
   return [previous, current];
 }
-let docks, six, refined;
+let docks, six, refined, positioned, moved, changes;
 try {
   docks = dockCheck(migration());
   const file = join(tmp, "six.json");
   [six, refined] = checkSix(file, runner(file));
+  const pinned = join(tmp, "positioned.json");
+  [positioned, moved, changes] = checkPositioned(pinned, runner(pinned), refined);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
@@ -288,7 +290,7 @@ function bar(data, screen, busy, hidden = [], previous = {}, wideTray = false) {
   return { visible, more, hidden: plan.hidden };
 }
 
-function center(data, busy, available = true) {
+function center(data, busy, available = true, editMode = false) {
   const Services = {
     BatteryService: { batteryAvailable: available },
     PowerProfileWatcher: { available: false },
@@ -309,13 +311,10 @@ function center(data, busy, available = true) {
   const clampFn = qml.split("function clamped(items)")[1].split("function sizeWithHiddenTwin")[0];
   const clamp = runInNewContext("(items=>" + clampFn + ")", {
     WidgetUtils: widgets, columns, maximumRows: 13, Theme: { warden: true },
-    root: { editMode: false }, MprisController: { activePlayer: busy },
+    root: { editMode }, MprisController: { activePlayer: busy },
   });
-  const shown = all.flatMap((t, i) =>
-    widgets.inGroup(t, groups) || !widgets.isShown(t)
-      ? []
-      : [{ ...t, ...size(i) }],
-  );
+  const shownIndices = all.flatMap((t, i) => widgets.inGroup(t, groups) || !widgets.isShown(t) ? [] : [i]);
+  const shown = shownIndices.map((i) => ({ ...all[i], ...size(i) }));
   const tiles = clamp(shown);
   if (columns === 6) {
     const brightness = (items) => items.find((t) => t.id === "brightnessSlider");
@@ -339,7 +338,18 @@ function center(data, busy, available = true) {
     48,
   );
   const slots = Array.from(layout.slots, (s, i) => ({ ...s, id: tiles[i].id }));
+  if (editMode) {
+    // 编辑器从未限宽的 layoutItems 回填实际格位，再合回未显示的快捷组成员。
+    const committed = source("Widgets/DEditableGrid.qml").split("function committedItems()")[1].split("function syncTiles")[0];
+    const withHidden = qml.split("function withHidden(items)")[1].split("Repeater {")[0];
+    const saved = runInNewContext("(items=>" + withHidden + ")((()=>" + committed + ")())", {
+      GridUtils: grid, layoutItems: shown, slotLayout: layout, savedWidgets: all, shownIndices,
+    });
+    assert.deepEqual(JSON.parse(JSON.stringify(saved)), all);
+  }
   for (const [i, s] of slots.entries()) {
+    if (data === moved || (data === positioned && (busy || editMode)))
+      assert.deepEqual([s.row, s.col], [shown[i].row, shown[i].col], s.id);
     assert.ok(s.x >= 0 && s.x + s.w <= width && s.y + s.h <= layout.totalHeight);
     assert.ok(!slots.slice(0, i).some((t) => s.x < t.x + t.w && t.x < s.x + s.w && s.y < t.y + t.h && t.y < s.y + s.h));
     if (s.id === "quickTiles") {
@@ -403,6 +413,15 @@ assert.equal(playing.at(-1).id, "wardenMedia");
 assert.equal(playing.at(-1).rows, 3);
 assert.equal(idle.at(-1).rows, 1);
 assert.deepEqual(playing.filter((s) => s.row === 5).map((s) => s.id), ["audioOutput", "audioInput"]);
+for (const available of [false, true]) {
+  assert.deepEqual(center(positioned, false, available, true), center(positioned, true, available));
+  assert.deepEqual(center(moved, false, available, true), center(moved, true, available));
+  for (const busy of [false, true])
+    assert.deepEqual(center(moved, busy, available), center(refined, busy, available));
+}
+console.log("原版固定坐标匹配、拒绝异常、逐字节回退、六列排版与编辑器坐标回写通过");
 
 writeFileSync(join(out, "preview.svg"), preview({ screens, old, preset, bar, center, docks }));
 writeFileSync(join(out, "six.svg"), preview({ screens, old: six, preset: refined, bar, center }));
+writeFileSync(join(out, "six-positioned.svg"), preview({ screens, old: positioned, preset: moved, bar, center }));
+writeFileSync(join(out, "six-positioned.txt"), changes);

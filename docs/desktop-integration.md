@@ -35,7 +35,11 @@ python3 -IB scripts/test-audit-dms-patches.py
 home-manager build --flake .#dot@warden --no-write-lock-file --no-out-link
 ```
 
-静态审计读取 Go 和 UI 的单行调用及统一差异文件头，含可选壁纸分支。跨补丁目标表示多次修改同一文件。构建验证实际启用的路径能按顺序零模糊应用，未启用分支需单独验证。更改调用写法时同步更新审计和负例。
+默认审计只读取 Go 和 UI 的单行补丁调用与统一差异文件头，并检查已知前置项和开关归属。多份补丁触及同一文件时，先核对上下文，再决定是否需要限制顺序。
+
+升级时可用 GNU patch 离线重放。将 `UI_BASE` 指向候选版本已合入 DCommon、尚未应用 Warden UI 补丁的 `dmsBase/share/quickshell/dms`，运行 `python3 -IB scripts/audit-dms-patches.py --ui-base "$UI_BASE"`。有同版未打补丁的 Go 源码时可追加 `--core-base "$DMS_SRC/core"`。每个壁纸与检索开关组合均从独立临时副本开始，行偏移会提示，失败时按组合、接入行和差异块定位首个失效补丁。修复后重跑全部组合。更改调用写法、条件或前置关系时同步更新脚本和负例。
+
+重放仅覆盖指定层的补丁。复制、替换和生成步骤仍需通过实际构建验证，未启用的分支需另行构建。
 
 - 控制中心按[离屏验证](../home/dot/desktop-shells/warden/controls/README.md#离屏验证)对候选包的 `home-path/share/quickshell/dms` 使用 `--baseline`，避免重复打补丁。公共组件可单独构建 `.#warden-ui`。
 - 公共控件按[应用配色](../home/dot/desktop-shells/README.md#应用配色)运行 `scripts/test-toolkit.py`。截图和日志保留在本地，注明源码、包路径、缩放和测试环境。

@@ -152,6 +152,9 @@ let
       apply_ui_patch ${./warden/wallpaper/guard.patch}
     ''}
 
+    apply_ui_patch ${./warden/notices/header.patch}
+    apply_ui_patch ${./warden/launcher/app-results.patch}
+
     # DMS 已设置 Qt 插件和 QML 路径，Home Manager 也提供 Quickshell 的桌面入口。
     # 通用包装器会把独立的 share 目录加到 XDG_DATA_DIRS，使 DesktopEntries
     # 监听 /nix/store 的所有增删。只在 DMS 的搜索路径内使用原程序。

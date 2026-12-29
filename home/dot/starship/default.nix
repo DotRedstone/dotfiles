@@ -35,7 +35,8 @@ in
   '';
 
   programs.fish.interactiveShellInit = lib.mkBefore ''
-    if not set -q STARSHIP_CONFIG; and test -r "${timedConfig}"
+    # Home Manager 在 Fish 初始化前就会导出基础模板路径。
+    if contains -- "$STARSHIP_CONFIG" "" "${config.xdg.configHome}/starship.toml"; and test -r "${timedConfig}"
         set -gx STARSHIP_CONFIG "${timedConfig}"
     end
   '';

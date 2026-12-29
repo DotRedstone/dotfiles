@@ -38,6 +38,10 @@ Warden 以原生 Android 的 Material 3 Expressive 为视觉参照。控件按�
 `ui/` 只保存新增组件，`common.patch` 调整公共控件与插件设置，`shell.patch` 调整顶栏、控制中心、启动器和通知等界面。
 `settings.py` 登记设置搜索入口和 Warden 专属文案。所有界面补丁都要求零模糊匹配。
 
+[弹窗性能补丁](./warden/popup-performance.patch)将概览搜索延迟到首次输入。普通通知在焦点屏立即创建，其他屏幕的创建定时器最多等待 100 毫秒。紧急通知、短超时通知和减弱动效模式跳过等待。
+正常退出后，每屏最多保留一个已隐藏并清空数据的通知窗口，空闲 20 秒后销毁。带图、带动作、展开过或发生交互的窗口不进入复用队列。
+使用 `sway-unwrapped`、`wtype` 和 `qs` 运行 [双屏回归](../../../scripts/test-dms-popups.py)。测试在独立的无头合成器中使用合成通知。回退窗口复用时保留原有的错峰和概览补丁，重新构建后核对运行中的 Quickshell 路径。
+
 首次启动前若用户没有 DMS 设置或现有布局，服务从 [layout.json](./warden/layout.json) 初始化
 `~/.config/dms/config.d/90-warden-md3.json`。已有桌面由用户维护此文件，更新包不会替换它。
 已有布局可用[迁移工具](./warden/layout/README.md)单独预览顶栏、控制中心和 Dock 的改动。

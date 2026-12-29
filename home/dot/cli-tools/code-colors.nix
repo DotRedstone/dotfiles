@@ -47,7 +47,6 @@ in
 
   xdg.configFile."bat/themes/Warden.tmTheme".source = generated "Warden.tmTheme";
   xdg.configFile."yazi/flavors/noctalia.yazi/tmtheme.xml".source = generated "Warden.tmTheme";
-  xdg.configFile."opencode/themes/warden.json".source = generated "warden.json";
 
   programs.fzf.package = themed pkgs.fzf "fzf" ''
     colors="''${XDG_CACHE_HOME:-$HOME/.cache}/warden-code/fzf"

@@ -70,20 +70,3 @@ write("fzf", "--color=fg:" .. c.text .. ",border:" .. c.subtle .. ",preview-bord
   .. ",hl:" .. c.warn .. ":bold,hl+:" .. c.warn .. ":bold:underline,pointer:" .. c.primary
   .. ",fg+:" .. (p.on_primary_container or c.text) .. ",bg+:" .. (p.primary_container or base)
   .. ",prompt:" .. c.primary .. ",info:" .. c.muted .. ",marker:" .. c.ok)
-
--- 保留原有 Noctalia 主题，单独输出 OpenCode 可选的语义主题。
-write("warden.json", vim.json.encode({ theme = {
-  primary = c.primary, secondary = p.secondary or c.teal, accent = p.tertiary or c.pink,
-  error = c.error, warning = c.warn, success = c.ok, info = c.info,
-  text = c.text, textMuted = c.muted, background = c.canvas, backgroundPanel = p.surface0 or base,
-  backgroundElement = base, border = c.subtle, borderActive = c.primary, borderSubtle = p.outline_variant or c.subtle,
-  syntaxComment = c.muted, syntaxKeyword = c.hint, syntaxFunction = c.info, syntaxString = c.ok,
-  syntaxNumber = c.peach, syntaxVariable = c.text, syntaxType = c.teal, syntaxOperator = c.muted, syntaxPunctuation = c.muted,
-  diffAdded = c.ok, diffRemoved = c.error, diffContext = c.text, diffHunkHeader = c.info, diffLineNumber = c.subtle,
-  diffAddedBg = added, diffRemovedBg = removed, diffAddedHighlight = plus, diffRemovedHighlight = minus,
-  diffContextBg = c.canvas, diffAddedLineNumberBg = added, diffRemovedLineNumberBg = removed,
-  markdownText = c.text, markdownHeading = c.primary, markdownLink = c.info, markdownLinkText = c.info,
-  markdownCode = c.teal, markdownCodeBlock = c.text, markdownBlockQuote = c.muted, markdownEmph = c.pink,
-  markdownStrong = c.primary, markdownHorizontalRule = c.subtle, markdownListItem = c.warn,
-  markdownListEnumeration = c.peach, markdownImage = c.info, markdownImageText = c.teal,
-} }))

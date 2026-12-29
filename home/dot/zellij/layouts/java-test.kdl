@@ -11,7 +11,7 @@ layout {
 
     tab name="Java Test" {
         pane split_direction="vertical" {
-            pane name="opencode" size="35%" command="opencode" {
+            pane name="Terminal" size="35%" command="fish" {
                 cwd "/home/dot/Projects/java-test"
             }
 

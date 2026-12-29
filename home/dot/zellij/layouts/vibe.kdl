@@ -13,7 +13,7 @@ layout {
         pane split_direction="vertical" {
             pane split_direction="horizontal" size="35%" {
                 pane name="lazygit" size="40%" command="lazygit"
-                pane name="opencode" size="60%" command="opencode"
+                pane name="Terminal" size="60%" command="fish"
             }
 
             pane name="nixvim" size="65%" command="nvim" {

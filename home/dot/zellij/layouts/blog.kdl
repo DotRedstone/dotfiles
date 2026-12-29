@@ -11,14 +11,8 @@ layout {
 
     tab name="Blog" {
         pane split_direction="vertical" {
-            pane split_direction="horizontal" size="34%" {
-                pane name="Terminal" size="45%" command="fish" {
-                    args "-lc" "cd /home/dot/Projects/fuwari && exec fish"
-                }
-
-                pane name="Agent" size="55%" command="fish" {
-                    args "-lc" "cd /home/dot/Projects/fuwari && exec opencode"
-                }
+            pane name="Terminal" size="34%" command="fish" {
+                args "-lc" "cd /home/dot/Projects/fuwari && exec fish"
             }
 
             pane name="Editor" size="66%" command="nvim" {

@@ -1,90 +1,40 @@
 # ---
-# Module: NixVim - Completion Plugins
-# Description: Completion engine with Copilot and snippet support
+# Module: NixVim Completion
+# Description: 使用 Blink 与原生片段补全，显式选择后才接受候选
 # Scope: Home Manager
 # ---
 
 { ... }: {
   programs.nixvim.plugins = {
-    blink-copilot.enable = true;
-    blink-emoji.enable = true;
+    friendly-snippets.enable = true;
     blink-cmp = {
       enable = true;
       setupLspCapabilities = true;
       settings = {
+        enabled.__raw = ''function() return vim.bo.buftype == "" and vim.bo.filetype ~= "bigfile" and vim.b.completion ~= false end'';
         keymap = {
           preset = "none";
-          "<Tab>" = [
-            "snippet_forward"
-            {
-              __raw = ''
-                function(cmp)
-                  local is_open = false
-                  if cmp.is_menu_visible and cmp.is_menu_visible() then
-                    is_open = true
-                  else
-                    local ok, menu = pcall(require, "blink.cmp.completion.windows.menu")
-                    if ok and menu.win and menu.win:is_open() then
-                      is_open = true
-                    end
-                  end
-
-                  if is_open then
-                    cmp.select_next()
-                    return true
-                  end
-
-                  local col = vim.fn.col(".") - 1
-                  local has_words = col > 0 and vim.fn.getline("."):sub(col, col):match("%S") ~= nil
-                  if has_words then
-                    cmp.show()
-                    return true
-                  end
-                end
-              '';
-            }
-            "fallback"
-          ];
-          "<S-Tab>" = [ "snippet_backward" "select_prev" "fallback" ];
-          "<Space>" = [
-            {
-              __raw = ''
-                function(cmp)
-                  if cmp.is_menu_visible and cmp.is_menu_visible() then
-                    cmp.accept()
-                    return true
-                  end
-                  local ok, menu = pcall(require, "blink.cmp.completion.windows.menu")
-                  if ok and menu.win and menu.win:is_open() then
-                    cmp.accept()
-                    return true
-                  end
-                end
-              '';
-            }
-            "fallback"
-          ];
-          "<CR>" = [ "fallback" ];
+          "<Tab>" = [ "select_next" "snippet_forward" "fallback" ];
+          "<S-Tab>" = [ "select_prev" "snippet_backward" "fallback" ];
+          "<C-n>" = [ "select_next" "show" "fallback" ];
+          "<C-p>" = [ "select_prev" "fallback" ];
+          "<C-e>" = [ "cancel" "fallback" ];
+          "<C-y>" = [ "accept" "fallback" ];
+          "<CR>" = [ "accept" "fallback" ];
         };
         completion = {
-          menu = { auto_show = false; border = "rounded"; };
-          documentation = { auto_show = true; auto_show_delay_ms = 200; window.border = "rounded"; };
-          list.selection = { preselect = true; auto_insert = false; };
-          ghost_text.enabled = true;
+          menu = { auto_show = true; border = "rounded"; };
+          list.selection = { preselect = false; auto_insert = false; };
+          documentation = {
+            auto_show = true;
+            auto_show_delay_ms = 250;
+            window.border = "rounded";
+          };
+          ghost_text.enabled = false;
         };
         signature = { enabled = true; window.border = "rounded"; };
-        appearance = { use_nvim_cmp_as_default = true; nerd_font_variant = "normal"; };
-        sources = {
-          default = [ "lsp" "path" "snippets" "buffer" "copilot" "emoji" ];
-          providers = {
-            copilot = { name = "copilot"; module = "blink-copilot"; score_offset = 100; async = true; };
-            emoji = { name = "emoji"; module = "blink-emoji"; score_offset = 15; };
-          };
-        };
+        sources.default = [ "lsp" "path" "snippets" "buffer" ];
       };
     };
-
-    friendly-snippets.enable = true;
-    luasnip.enable = true;
   };
 }

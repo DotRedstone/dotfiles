@@ -14,13 +14,13 @@
       cursorline = true;
       signcolumn = "yes";
       laststatus = 3;
-      cmdheight = 0;
-      pumblend = 10;
+      cmdheight = 1;
+      pumblend = 0;
       pumheight = 10;
       winblend = 0;
       scrolloff = 6;
       sidescrolloff = 8;
-      conceallevel = 2;
+      conceallevel = 0;
       showmode = false;
       showtabline = 2;
       wrap = false;
@@ -48,7 +48,7 @@
 
       # Behavior
       mouse = "a";
-      autowrite = true;
+      autowrite = false;
       confirm = true;
       splitbelow = true;
       splitright = true;
@@ -61,10 +61,10 @@
 
       # Undo, swap and session
       undofile = true;
-      swapfile = false;
+      swapfile = true;
       backup = false;
-      writebackup = false;
-      sessionoptions = "buffers,curdir,tabpages,winsize,help,globals,skiprtp,folds";
+      writebackup = true;
+      sessionoptions = "buffers,curdir,tabpages,winsize,help,skiprtp,folds";
 
       # Folds
       foldlevel = 99;
@@ -74,12 +74,12 @@
       # Timing and clipboard
       updatetime = 200;
       timeout = true;
-      timeoutlen = 300;
+      timeoutlen = 500;
       clipboard = "unnamedplus";
     };
 
     clipboard.providers.wl-copy.enable = true;
-    
+
     # Extra config that doesn't fit in opts
     extraConfigLuaPost = ''
       vim.o.winborder = "rounded"

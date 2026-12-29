@@ -5,39 +5,15 @@
 # ---
 
 { pkgs, ... }:
-let
-  diagnosticJump = count: ''
-    function()
-      vim.diagnostic.jump({
-        count = ${toString count},
-        on_jump = function(_, bufnr)
-          vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor", focus = false })
-        end,
-      })
-    end
-  '';
-in
 {
   programs.nixvim.extraConfigLuaPre = ''
-    -- [LSP] Log level
     vim.lsp.log.set_level("warn")
-
-    -- [UI] Silence specific noise
-    local original_notify = vim.notify
-    vim.notify = function(msg, level, opts)
-      if msg:find("/<default workspace root>") or msg:match("SQLite is an experimental feature") or msg:find("Policy watcher") then
-        return
-      end
-      original_notify(msg, level, opts)
-    end
   '';
-
-  programs.nixvim.extraPlugins = [ pkgs.vimPlugins.nvim-jdtls ];
 
   programs.nixvim.plugins = {
     lsp = {
       enable = true;
-      inlayHints = true;
+      inlayHints = false;
       servers = {
         bashls.enable = true;
         clangd.enable = true;
@@ -73,7 +49,7 @@ in
             root_dir = {
               __raw = ''
                 function(bufnr, on_dir)
-                  on_dir(vim.fs.root(bufnr, { 'flake.nix', '.git', 'default.nix' }) or vim.fn.getcwd())
+                  on_dir(vim.fs.root(bufnr, { 'flake.nix', '.git', 'default.nix' }) or vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr)))
                 end
               '';
             };
@@ -85,7 +61,7 @@ in
             root_dir = {
               __raw = ''
                 function(bufnr, on_dir)
-                  on_dir(vim.fs.root(bufnr, { 'pyproject.toml', 'setup.py', '.git' }) or vim.fn.getcwd())
+                  on_dir(vim.fs.root(bufnr, { 'pyproject.toml', 'setup.py', '.git' }) or vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr)))
                 end
               '';
             };
@@ -101,7 +77,7 @@ in
             root_dir = {
               __raw = ''
                 function(bufnr, on_dir)
-                  on_dir(vim.fs.root(bufnr, { 'pyproject.toml', 'ruff.toml', '.git', 'setup.py' }) or vim.fn.getcwd())
+                  on_dir(vim.fs.root(bufnr, { 'pyproject.toml', 'ruff.toml', '.git', 'setup.py' }) or vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr)))
                 end
               '';
             };
@@ -149,7 +125,6 @@ in
       ];
     };
 
-    trouble.enable = true;
     rustaceanvim = {
       enable = true;
       settings.server.default_settings.rust-analyzer = {
@@ -172,128 +147,16 @@ in
       settings = {
         cmd = [ "${pkgs.jdt-language-server}/bin/jdtls" ];
         root_dir.__raw = ''
-          require('jdtls.setup').find_root({
-            'pom.xml',
-            'build.gradle',
-            'build.gradle.kts',
-            'settings.gradle',
-            'settings.gradle.kts',
-            'mvnw',
-            'gradlew',
-            '.git',
-          })
+          function(bufnr, on_dir)
+            on_dir(vim.fs.root(bufnr, {
+              { "mvnw", "gradlew", "settings.gradle", "settings.gradle.kts" },
+              { "pom.xml", "build.gradle", "build.gradle.kts" }, ".git",
+            }) or vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr)))
+          end
         '';
       };
     };
 
     venv-selector.enable = true;
-    vim-dadbod.enable = true;
-    vim-dadbod-ui.enable = true;
-    vim-dadbod-completion.enable = true;
   };
-
-  programs.nixvim.keymaps = [
-    {
-      mode = "n";
-      key = "gd";
-      action = "<cmd>lua vim.lsp.buf.definition()<cr>";
-      options.desc = "转到定义";
-    }
-    {
-      mode = "n";
-      key = "gD";
-      action = "<cmd>lua vim.lsp.buf.declaration()<cr>";
-      options.desc = "转到声明";
-    }
-    {
-      mode = "n";
-      key = "gr";
-      action = "<cmd>lua vim.lsp.buf.references()<cr>";
-      options.desc = "查看引用";
-    }
-    {
-      mode = "n";
-      key = "gI";
-      action = "<cmd>lua vim.lsp.buf.implementation()<cr>";
-      options.desc = "转到实现";
-    }
-    {
-      mode = "n";
-      key = "gy";
-      action = "<cmd>lua vim.lsp.buf.type_definition()<cr>";
-      options.desc = "转到类型定义";
-    }
-    {
-      mode = "n";
-      key = "K";
-      action = "<cmd>lua vim.lsp.buf.hover()<cr>";
-      options.desc = "悬停提示";
-    }
-    {
-      mode = "n";
-      key = "<leader>ca";
-      action = "<cmd>lua vim.lsp.buf.code_action()<cr>";
-      options.desc = "代码操作";
-    }
-    {
-      mode = "n";
-      key = "<leader>rn";
-      action = "<cmd>lua vim.lsp.buf.rename()<cr>";
-      options.desc = "重命名";
-    }
-    {
-      mode = "n";
-      key = "<leader>xx";
-      action = "<cmd>Trouble diagnostics toggle<cr>";
-      options.desc = "项目诊断";
-    }
-    {
-      mode = "n";
-      key = "<leader>xX";
-      action = "<cmd>Trouble diagnostics toggle filter.buf=0<cr>";
-      options.desc = "当前文件诊断";
-    }
-    {
-      mode = "n";
-      key = "<leader>cs";
-      action = "<cmd>Trouble symbols toggle focus=false<cr>";
-      options.desc = "大纲/符号";
-    }
-    {
-      mode = "n";
-      key = "<leader>cl";
-      action = "<cmd>Trouble lsp toggle focus=false win.position=right<cr>";
-      options.desc = "LSP 定义/引用";
-    }
-    {
-      mode = "n";
-      key = "<leader>xL";
-      action = "<cmd>Trouble loclist toggle<cr>";
-      options.desc = "位置列表";
-    }
-    {
-      mode = "n";
-      key = "<leader>xQ";
-      action = "<cmd>Trouble qflist toggle<cr>";
-      options.desc = "Quickfix 列表";
-    }
-    {
-      mode = "n";
-      key = "[d";
-      action.__raw = diagnosticJump (-1);
-      options.desc = "上一个诊断";
-    }
-    {
-      mode = "n";
-      key = "]d";
-      action.__raw = diagnosticJump 1;
-      options.desc = "下一个诊断";
-    }
-    {
-      mode = "n";
-      key = "<leader>cv";
-      action = "<cmd>VenvSelect<cr>";
-      options.desc = "选择 Python 虚拟环境";
-    }
-  ];
 }

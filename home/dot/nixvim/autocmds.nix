@@ -1,6 +1,6 @@
 # ---
 # Module: NixVim - Autocommands
-# Description: Global autocommands for terminal resizing, highlighting, and filetype behavior
+# Description: 处理复制高亮、特殊窗口、折行和保存时创建目录
 # Scope: Home Manager
 # ---
 
@@ -13,10 +13,6 @@
           vim.hl.hl_op({ timeout = 150 })
         end
       '';
-    }
-    {
-      event = "VimResized";
-      command = "tabdo wincmd =";
     }
     {
       event = "FileType";
@@ -40,7 +36,6 @@
       callback.__raw = ''
         function()
           vim.opt_local.wrap = true
-          vim.opt_local.spell = true
         end
       '';
     }
@@ -52,7 +47,7 @@
             return
           end
           local name = vim.api.nvim_buf_get_name(event.buf)
-          if name == "" then
+          if name == "" or name:match("^%a[%w+.-]*://") then
             return
           end
           local dir = vim.fn.fnamemodify(name, ":p:h")

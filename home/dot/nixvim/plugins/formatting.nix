@@ -4,7 +4,15 @@
 # Scope: Home Manager
 # ---
 
-{ pkgs, ... }: {
+{ pkgs, ... }:
+let
+  web = {
+    __unkeyed-1 = "prettierd";
+    __unkeyed-2 = "prettier";
+    stop_after_first = true;
+  };
+in
+{
   programs.nixvim.plugins = {
     conform-nvim = {
       enable = true;
@@ -12,31 +20,31 @@
       settings = {
         format_on_save.__raw = ''
           function(bufnr)
-            if vim.g.disable_autoformat or vim.b[bufnr].disable_autoformat then
+            if not vim.b[bufnr].autoformat or vim.bo[bufnr].buftype ~= "" then
               return
             end
-            return { timeout_ms = 500, lsp_format = "fallback" }
+            return { timeout_ms = 1500, lsp_format = "never" }
           end
         '';
         formatters_by_ft = {
           lua = [ "stylua" ];
           nix = [ "nixfmt" ];
-          python = [ "ruff_fix" "ruff_format" "ruff_organize_imports" ];
+          python = [ "ruff_format" ];
           sh = [ "shfmt" ];
           bash = [ "shfmt" ];
           zsh = [ "shfmt" ];
           fish = [ "fish_indent" ];
-          javascript = [ "prettierd" "prettier" ];
-          javascriptreact = [ "prettierd" "prettier" ];
-          typescript = [ "prettierd" "prettier" ];
-          typescriptreact = [ "prettierd" "prettier" ];
-          vue = [ "prettierd" "prettier" ];
-          css = [ "prettierd" "prettier" ];
-          html = [ "prettierd" "prettier" ];
-          json = [ "prettierd" "prettier" ];
-          jsonc = [ "prettierd" "prettier" ];
-          yaml = [ "prettierd" "prettier" ];
-          markdown = [ "prettierd" "prettier" ];
+          javascript = web;
+          javascriptreact = web;
+          typescript = web;
+          typescriptreact = web;
+          vue = web;
+          css = web;
+          html = web;
+          json = web;
+          jsonc = web;
+          yaml = web;
+          markdown = web;
           typst = [ "typstyle" ];
           toml = [ "taplo" ];
           cmake = [ "cmake_format" ];
@@ -58,6 +66,7 @@
           }} "$out/bin/hadolint"
         '';
       };
+      # 使用 NixVim 提供的单个 BufWritePost 回调。
       lintersByFt = {
         markdown = [ "markdownlint" ];
         sh = [ "shellcheck" ];
@@ -67,31 +76,4 @@
       };
     };
   };
-
-  programs.nixvim.keymaps = [
-    { mode = "n"; key = "<leader>cf"; action = "<cmd>lua require('conform').format({ async = true, lsp_format = 'fallback' })<cr>"; options.desc = "Format"; }
-  ];
-
-  programs.nixvim.extraConfigLuaPost = ''
-    local lint_group = vim.api.nvim_create_augroup("dot_lint", { clear = true })
-    vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "InsertLeave" }, {
-      group = lint_group,
-      callback = function()
-        require("lint").try_lint()
-      end,
-    })
-
-    vim.api.nvim_create_user_command("FormatDisable", function(args)
-      if args.bang then
-        vim.b.disable_autoformat = true
-      else
-        vim.g.disable_autoformat = true
-      end
-    end, { desc = "Disable autoformat-on-save", bang = true })
-
-    vim.api.nvim_create_user_command("FormatEnable", function()
-      vim.b.disable_autoformat = false
-      vim.g.disable_autoformat = false
-    end, { desc = "Enable autoformat-on-save" })
-  '';
 }

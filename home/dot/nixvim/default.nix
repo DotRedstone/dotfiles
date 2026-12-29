@@ -9,6 +9,9 @@
     ./packages.nix
     ./core.nix
     ./options.nix
+    ./preview.nix
+    ./workspace.nix
+    ./bars.nix
     ./diagnostics.nix
     ./keymaps.nix
     ./autocmds.nix

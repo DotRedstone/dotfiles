@@ -6,12 +6,10 @@
 
 { pkgs, ... }:
 let
-  # Neovim 0.13 将 vim.F.if_nil 标为弃用。四个插件完成迁移后可移除此覆盖。
+  # Neovim 0.13 将 vim.F.if_nil 标为弃用。以下插件完成迁移后可移除此覆盖。
   pluginOverlay = _: prev: {
     vimPlugins = prev.vimPlugins.extend (_: plugins:
       pkgs.lib.genAttrs [
-        "bufferline-nvim"
-        "luasnip"
         "nvim-web-devicons"
         "plenary-nvim"
       ] (name: plugins.${name}.overrideAttrs (old: {
@@ -28,6 +26,7 @@ in
     nixpkgs.pkgs = pkgs;
     nixpkgs.overlays = [ pluginOverlay ];
 
+    luaLoader.enable = true;
     defaultEditor = true;
     viAlias = true;
     vimAlias = true;

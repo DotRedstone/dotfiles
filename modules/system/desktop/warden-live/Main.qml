@@ -9,10 +9,10 @@ Rectangle {
     readonly property int hour: now.getHours()
     readonly property string phase: hour < 5 || hour >= 20 ? "Night" : hour < 8 ? "Dawn" : hour < 17 ? "Noon" : "Sunset"
     readonly property var tones: ({
-        Dawn:   ["#221915", "#f5eeec", "#4d3730", "#d4c6c1", "#f1bfaf", "#412319"],
-        Noon:   ["#fafcfb", "#1e3831", "#d2e3de", "#46655d", "#357463", "#fdfefe"],
-        Sunset: ["#fcfbfa", "#38231e", "#e3d4d2", "#654b46", "#744035", "#fefdfd"],
-        Night:  ["#151318", "#eae3ef", "#26232b", "#afa9b4", "#cec0ec", "#453a5f"]
+        Dawn:   ["#221915", "#f5eeec", "#4d3730", "#d4c6c1", "#f1bfaf", "#412319", "#ffb4ab"],
+        Noon:   ["#fafcfb", "#1e3831", "#d2e3de", "#46655d", "#357463", "#fdfefe", "#b3261e"],
+        Sunset: ["#fcfbfa", "#38231e", "#e3d4d2", "#654b46", "#744035", "#fefdfd", "#b3261e"],
+        Night:  ["#151318", "#eae3ef", "#26232b", "#afa9b4", "#cec0ec", "#453a5f", "#ffb4ab"]
     })[phase]
     readonly property color panel: tones[0]
     readonly property color ink: tones[1]
@@ -20,6 +20,7 @@ Rectangle {
     readonly property color muted: tones[3]
     readonly property color accent: tones[4]
     readonly property color accentInk: tones[5]
+    readonly property color errorInk: tones[6]
     readonly property color skyInk: phase === "Noon" || phase === "Dawn" ? "#171324" : "#ffffff"
     readonly property bool tall: width / height < 1.14
     readonly property real unit: Math.min(width / (tall ? 820 : 1480), height / (tall ? 1210 : 1000))
@@ -270,7 +271,11 @@ Rectangle {
                 placeholderText: "用户名"
                 color: root.ink; placeholderTextColor: root.muted
                 font.pixelSize: 24; leftPadding: 30; rightPadding: 20
-                background: Rectangle { color: root.field; radius: height / 2 }
+                background: Rectangle {
+                    color: root.field; radius: height / 2
+                    border.width: account.activeFocus ? 3 : 0
+                    border.color: root.accent
+                }
                 onAccepted: secret.forceActiveFocus()
                 onTextEdited: { secret.clear(); root.errorText = "" }
             }
@@ -292,6 +297,8 @@ Rectangle {
                     background: Rectangle {
                         radius: height / 2
                         color: root.field
+                        border.width: secret.activeFocus ? 3 : 0
+                        border.color: root.accent
                         Glyph {
                             anchors.verticalCenter: parent.verticalCenter
                             x: 26; width: 24; height: 24
@@ -315,7 +322,7 @@ Rectangle {
                 y: 448; width: 396; height: 38
                 anchors.horizontalCenter: parent.horizontalCenter
                 horizontalAlignment: Text.AlignHCenter
-                color: root.muted
+                color: root.errorText && text === root.errorText ? root.errorInk : root.muted
                 font.pixelSize: 20
                 text: session.count === 0 || session.currentIndex < 0 ? "没有可用会话" : root.pending ? "正在登录…"
                     : root.errorText || (keyboard && keyboard.capsLock ? "大写锁定已开启" : "")

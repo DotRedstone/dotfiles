@@ -16,12 +16,14 @@ class AuditTest(unittest.TestCase):
             root = Path(tmp)
             files = {"dms-package.nix": package, **patches}
             for name, text in files.items():
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
                 (root / name).write_text(text, encoding="utf-8")
             result = subprocess.run(
                 [sys.executable, "-IB", SCRIPT, "dms-package.nix"], cwd=root,
                 capture_output=True, encoding="utf-8", check=False,
             )
-            self.assertEqual({p.name: p.read_text(encoding="utf-8") for p in root.iterdir()}, files)
+            self.assertEqual({str(p.relative_to(root)): p.read_text(encoding="utf-8")
+                              for p in root.rglob("*") if p.is_file()}, files)
             return result
 
     def test_order_and_layers(self):
@@ -47,6 +49,18 @@ class AuditTest(unittest.TestCase):
         self.assertIn("4 次接入，2 个目标，1 个跨补丁目标", result.stdout)
         self.assertIn("UI X.qml  z.patch → lake.patch → a.patch", result.stdout)
         self.assertIn("未验证补丁能否应用", result.stdout)
+
+    def test_ui_prerequisite(self):
+        # 三份补丁即使修改同一目标，也只约束已验证的 shell → tile。
+        patches = {f"warden/{name}.patch": CHANGE for name in ("shell", "controls/tile", "controls/focus")}
+        shell, tile, focus = [f"apply_ui_patch ${{./{name}}}\n" for name in patches]
+        for package in (shell + tile + focus, focus + shell + tile):
+            self.assertEqual(self.run_audit(package, **patches).returncode, 0)
+        for package in (tile + shell, tile, "${lib.optionalString enableLake ''\n" + shell + "''}\n" + tile):
+            with self.subTest(package=package):
+                result = self.run_audit(package, **patches)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("先接入 warden/shell.patch", result.stderr)
 
     def test_errors(self):
         for definition, reason in [

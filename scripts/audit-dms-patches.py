@@ -12,6 +12,16 @@ HEADER = re.compile(
     r"^--- (a/[^\t\n]+|/dev/null)(?:\t.*)?\n"
     r"\+\+\+ (b/[^\t\n]+|/dev/null)(?:\t.*)?\n@@ ", re.MULTILINE
 )
+# DMS 9f39bde 中交换顺序会导致零模糊应用失败的直接前置项。
+# 升级或重制补丁时重新交换验证；同文件的独立改动无需锁定顺序。
+UI_REQUIRES = {
+    "warden/tray.patch": "warden/notifications.patch",
+    "warden/notification-icons.patch": "warden/tray.patch",
+    "warden/popup-performance.patch": "warden/notifications.patch",
+    "warden/common.patch": "warden/launcher.patch",
+    "warden/controls/tile.patch": "warden/shell.patch",
+    "warden/surfaces.patch": "warden/shell.patch",
+}
 
 
 def targets(text):
@@ -20,10 +30,10 @@ def targets(text):
 
 
 def audit(package, read_patch):
-    print("仅静态审计补丁引用与文件头，未验证补丁能否应用、构建或运行。")
+    print("仅静态审计补丁引用、已知前置项与文件头，未验证补丁能否应用、构建或运行。")
     touched = defaultdict(list)
     errors = []
-    seen = set()
+    seen = {}
     optional = False
     count = 0
     for number, raw in enumerate(package.splitlines(), 1):
@@ -50,7 +60,11 @@ def audit(package, read_patch):
             errors.append(f"第 {number} 行重复接入 {name}")
             print(f"{label}  重复接入")
             continue
-        seen.add((layer, name))
+        seen[layer, name] = optional
+        if layer == "UI" and name in UI_REQUIRES:
+            required = UI_REQUIRES[name]
+            if (layer, required) not in seen or (seen[layer, required] and not optional):
+                errors.append(f"第 {number} 行 {name} 需要在同一启用条件下先接入 {required}")
         try:
             files = targets(read_patch(name))
         except (OSError, UnicodeError) as exc:

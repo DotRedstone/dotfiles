@@ -139,6 +139,7 @@ let
     apply_ui_patch ${./warden/screen-lifecycle.patch}
     apply_ui_patch ${./warden/surfaces.patch}
     apply_ui_patch ${./warden/notification-icons.patch}
+    apply_ui_patch ${./warden/popup-performance.patch}
     apply_ui_patch ${./warden/icon-index.patch}
     substituteInPlace "$ui/Services/IconThemeService.qml" \
       --replace-fail '@iconIndex@' '${iconIndex}'

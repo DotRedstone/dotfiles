@@ -12,6 +12,87 @@ timeout 60 bwrap --unshare-all --die-with-parent --clearenv \
   --setenv HOME /home/test --setenv USER test --setenv LANG C.UTF-8 \
   --setenv TERM xterm-256color --setenv PATH /home/test/.nix-profile/bin:/run/current-system/sw/bin \
   --chdir /tmp /bin/sh -eu <<'TEST'
+# 用真实 fd 和 rg 验证结果，避免只检查选项而漏掉路径匹配差异。
+(
+  cd "$HOME"
+  git init -q Projects/demo
+  printf 'node_modules/\n.venv/\n' >Projects/demo/.gitignore
+  for dir in . .config .cache node_modules Share Cloud Documents Pictures Music Archive Videos Local Projects/demo/.github \
+      Projects/demo/Share Projects/demo/Cloud Projects/demo/node_modules \
+      Projects/demo/.venv Projects/demo/src/a/b/c; do
+    mkdir -p "$dir"
+    echo scopeprobe >"$dir/scope.txt"
+  done
+  cat >/tmp/scope.lua <<'LUA'
+local home = vim.env.HOME
+local repo = home .. "/Projects/demo"
+local from_home = vim.fn.argv(0) == "scope.txt"
+assert(vim.fn.getcwd() == (from_home and home or repo))
+-- 隔离环境没有实际云盘。模拟同名本地路径、绑定挂载和叠加的 Drive 挂载。
+local readfile = vim.fn.readfile
+local mounts = { "disk " .. home .. "/Local btrfs rw 0 0", "disk " .. home .. "/Pictures btrfs rw 0 0" }
+local remote = { "Share", "Cloud", "Documents", "Pictures", "Music", "Archive", "Videos" }
+for _, dir in ipairs(remote) do
+  table.insert(mounts, "remote " .. home .. "/" .. dir .. " fuse.rclone rw 0 0")
+end
+vim.fn.readfile = function(path, ...)
+  if path == "/proc/self/mounts" then return mounts end
+  return readfile(path, ...)
+end
+local function results(p)
+  assert(vim.wait(3000, function() return not p:is_active() end))
+  local paths = {}
+  for _, item in ipairs(p:items()) do paths[item.file] = true end
+  return paths
+end
+for _, source in ipairs({ "files", "grep", "grep_word" }) do
+  local p = Snacks.picker.pick({
+    source = source, search = source ~= "files" and "scopeprobe" or "",
+    layout = { hidden = { "preview" } },
+  })
+  local paths = results(p)
+  if from_home then
+    assert(paths["scope.txt"] and paths["Local/scope.txt"] and not paths[".config/scope.txt"])
+    assert(not paths["Projects/demo/src/a/b/c/scope.txt"])
+    p.opts.actions.toggle_hidden(p)
+    local hidden = results(p)
+    assert(hidden[".config/scope.txt"])
+    for _, dir in ipairs(vim.list_extend({ "node_modules", ".cache" }, remote)) do
+      local file = dir .. "/scope.txt"
+      assert(not paths[file] and not hidden[file], source .. " " .. file)
+    end
+    assert(paths["Projects/demo/Share/scope.txt"] and paths["Projects/demo/Cloud/scope.txt"])
+  else
+    assert(paths["src/a/b/c/scope.txt"] and paths[".github/scope.txt"])
+    assert(paths["Share/scope.txt"] and paths["Cloud/scope.txt"])
+    assert(not paths["node_modules/scope.txt"] and not paths[".venv/scope.txt"])
+  end
+  p:close()
+end
+local config = require("snacks.picker.config")
+local opts = config.get({ source = "files", cwd = home, hidden = true,
+  args = { "--max-depth", "2" }, exclude = { "custom" } })
+assert(opts.hidden and vim.deep_equal(opts.args, { "--max-depth", "2" }))
+for _, name in ipairs({ "custom", "node_modules", "/Share", "/Cloud" }) do
+  assert(vim.fn.count(opts.exclude, name) == 1)
+end
+assert(not config.get({ source = "files", cwd = repo, hidden = false }).hidden)
+local explicit = config.get({ source = "files", cwd = home, dirs = { repo } })
+assert(explicit.hidden and not vim.tbl_contains(explicit.args or {}, "--max-depth"))
+vim.fn.readfile = readfile
+if from_home then
+  local p = Snacks.picker.files({ layout = { hidden = { "preview" } } })
+  local local_files = results(p)
+  assert(local_files["Share/scope.txt"] and local_files["Cloud/scope.txt"])
+  p:close()
+end
+print("Picker scope PASS " .. vim.fn.getcwd())
+LUA
+  for file in scope.txt Projects/demo/src/a/b/c/scope.txt; do
+    nvim --headless -n -i NONE -c 'lua local ok, err = xpcall(function() dofile("/tmp/scope.lua") end, debug.traceback); if not ok then print(err); vim.cmd.cquit() end' -c 'qa!' "$file" </dev/null
+  done
+)
+
 mkdir -p project/.git project/a project/b
 echo '{}' >project/flake.nix
 echo '{}' >project/a/default.nix

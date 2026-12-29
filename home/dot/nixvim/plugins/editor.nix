@@ -60,23 +60,53 @@
                 lsp_symbols = "文件大纲", lsp_workspace_symbols = "工作区符号", undo = "撤销历史" }
               opts.title = opts.title or names[opts.source]
               if opts.source == "files" or opts.source == "grep" or opts.source == "grep_word" then
-                local home = (opts.cwd or vim.fn.getcwd()) == vim.uv.os_homedir()
-                opts.hidden = not home
-                -- 在查找进程中排除大目录，避免将数百万条路径送入界面。
-                -- Snacks 合并来源和调用参数时可能重复执行 config。
-                if home and not vim.tbl_contains(opts.args or {}, "--max-depth") then
-                  opts.title = opts.title .. " · 主目录 4 层"
-                  opts.args = vim.list_extend(vim.deepcopy(opts.args or {}), { "--max-depth", "4" })
-                  opts.exclude = vim.list_extend(vim.deepcopy(opts.exclude or {}), {
-                    ".cache", ".local", ".git", ".steam", ".conda", ".npm", ".cargo",
-                    ".vscode", ".codex", ".claude", ".venv", "__pycache__", "node_modules",
-                  })
+                -- 显式指定目录时按目标项目查找，不继承启动位置的深度限制。
+                local root = vim.uv.os_homedir()
+                local home = (opts.cwd or vim.fn.getcwd()) == root
+                  and not (opts.dirs and #opts.dirs > 0 or opts.rtp or opts.buffers)
+                if opts.hidden == nil or opts.hidden == vim.NIL then opts.hidden = not home end
+                if not home then return end
+
+                local exclude = vim.deepcopy(opts.exclude or {})
+                local function skip(name)
+                  if not vim.tbl_contains(exclude, name) then table.insert(exclude, name) end
                 end
+                for _, name in ipairs({
+                  ".cache", ".local", ".git", ".steam", ".conda", ".npm", ".cargo",
+                  ".vscode", ".codex", ".claude", ".venv", "__pycache__", "node_modules",
+                }) do skip(name) end
+
+                -- 只读内核挂载表，不探测远端目录。锚定 HOME 下的直挂入口，保留本地同名目录。
+                local ok, mounts = pcall(vim.fn.readfile, "/proc/self/mounts")
+                if ok then
+                  for _, row in ipairs(mounts) do
+                    local path = row:match("^%S+ (%S+) fuse%.rclone ")
+                    if path then
+                      path = path:gsub("\\(%d%d%d)", function(oct) return string.char(tonumber(oct, 8)) end)
+                      if vim.fs.dirname(path) == root then
+                        skip("/" .. vim.fn.escape(vim.fs.basename(path), "\\*?[]{}"))
+                      end
+                    end
+                  end
+                end
+                opts.exclude = exclude
+
+                -- 自定义深度只覆盖层数，不能同时取消目录排除。重复合并时不追加参数。
+                for _, arg in ipairs(opts.args or {}) do
+                  local flag = tostring(arg)
+                  if flag == "--max-depth" or vim.startswith(flag, "--max-depth=") or flag:match("^%-d%d*$") then
+                    return
+                  end
+                end
+                opts.title = opts.title .. " · 主目录 4 层"
+                opts.args = vim.list_extend(vim.deepcopy(opts.args or {}), { "--max-depth", "4" })
               end
             end
           '';
           icons.ui = { selected = " ● "; unselected = " ○ "; };
           toggles.hidden.icon = "含隐藏项";
+          # Snacks 的 files 默认值为 false，保留调用方显式传入的 true 和 false。
+          sources.files.hidden.__raw = "vim.NIL";
           sources.explorer.hidden = true;
         };
         notifier = {

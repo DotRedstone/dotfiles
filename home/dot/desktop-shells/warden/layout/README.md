@@ -98,3 +98,18 @@ QT_SCALE_FACTOR=1.75 python3 -I check-interactions.py "$ui"
 ```
 
 测试提取曲名可见性表达式和控制中心按键处理器，加载包内 DFlickable，使用模拟主题、滚动条和子控件。检查窄槽、短曲名、歌词切换、非 Warden、子项消费或放行按键及根项翻页。完整外壳下的歌词动画、嵌套列表与 Wayland 焦点需另行复验。
+
+## 可选 Petal 桌面实例
+
+[布局工具](petal.py)仅向标准输出生成候选，默认零实例，不读取或写入 DMS。依赖 Python 3，测试另需 PySide6。以下命令在本目录运行，示例 ID 和屏幕键均为合成值。
+
+```bash
+python3 petal.py
+python3 petal.py --widget-type demoPetal --screen A 1755 1097 1.75 --screen B 2560 1440 1
+python3 petal.py --wide --widget-type demoPetal --screen A 1755 1097 1.75 --screen B 2560 1440 1
+python3 -B check-petal.py "$ui"
+```
+
+建议仅对需要的屏幕传入 `--screen`。参数依次为 DMS 显示键、逻辑宽高和缩放。选用 200×200 左上方版，`--wide` 优先尝试 400×190，宽版要求插件允许非正方形。尺寸不足时先退至方版，再跳过。算法按六列面板宽 456、右距 8、顶栏不高于 51、底部智能隐藏 Dock 唤出预算 120 估算。桌面层不占用工作区，窗口可覆盖组件。屏幕键或分辨率变化后需重新预览，静态片段不会动态重排。
+
+仅在插件已启用、桌面零实例且没有同名位置时考虑接入。先核对插件注册 ID、最小尺寸及 SettingsData.getScreenDisplayName，插件名不能代替 ID。DMS 可根据实例自动启用插件。输出中的 settings 和 session 分别表示实例与逐屏位置，skipped 仅作诊断，不能将输出整体当作设置文件。使用 `change(instances, positions, candidate)` 在内存合并，保留原候选用于 `undo=True` 撤销。撤销仅删除未变化的候选实例及其位置，遇到后续编辑时拒绝操作。工具不管理插件启用状态，也不提供在线写入。

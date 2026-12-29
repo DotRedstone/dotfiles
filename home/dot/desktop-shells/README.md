@@ -68,10 +68,12 @@ git -C "$plugin" apply -R --check "$patch" &&
 ### 界面字体
 
 [系统默认字体](../../../modules/system/fonts.nix)与[用户字体规则](../theme/packages.nix)优先使用 Maple Mono NF，中文回退到 FZYJHK B。
-DMS 的新布局将正文、标题和等宽字体设为 Maple Mono NF。已有布局在字体设置中修改，或通过
-`dms ipc call settings set fontFamily "Maple Mono NF"` 设置正文，标题和等宽字体对应 `displayFontFamily` 和 `monoFontFamily`。
+DMS 新布局和 GTK、Qt 界面使用 Inter，DMS 展示字体为 Inter Display，等宽字体保留 Maple Mono NF。
+已有 DMS 布局保留原字体。需要同步时，在字体设置中调整正文和展示两项，或分别执行
+`dms ipc call settings set fontFamily "Inter"` 和 `dms ipc call settings set displayFontFamily "Inter Display"`。
+回退时只恢复这两项之前的值，保留 `monoFontFamily` 和其他布局设置。
 用 `fc-match 'system-ui:charset=41'`、`fc-match 'system-ui:charset=4e2d'` 与 `dms ipc call settings get fontFamily` 分别核对英文、中文和外壳设置。
-Zen 的浏览器控件与默认西文字体跟随这一组合，网页仍可指定自己的字体。
+Zen 的浏览器控件与默认西文字体沿用浏览器自身的配置，网页仍可指定自己的字体。
 
 ### MonetCraft 图标
 

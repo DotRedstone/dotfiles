@@ -23,5 +23,6 @@ bash home/dot/desktop-shells/warden/launcher/check.sh "$ui" work/rice3-launcher/
 ## 跨屏浮窗
 
 [floating-show.patch](floating-show.patch) 合并等待显示的请求，保留最后的查询。关闭时取消待显示请求，移屏前释放旧屏登记。移除此补丁的打包调用并重建即可撤回。
+Warden 的 Spotlight 在启用减弱动效或模态动画时长为零时，跳过平移与淡入淡出。
 
 在仓库根目录运行 `python3 -IB home/dot/desktop-shells/warden/launcher/test-floating.py "$ui"`，传入已应用补丁的 UI 目录。测试使用无头 Sway 和 wtype，覆盖完整和聚焦布局下的快速开关、查询替换及键盘焦点归还。

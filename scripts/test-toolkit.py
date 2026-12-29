@@ -128,7 +128,8 @@ def gtk(version, output, width):
     toggle = add(row, Gtk.ToggleButton(label="Preview"))
     toggle.set_active(True)
     add(row, Gtk.Button(label="Disabled")).set_sensitive(False)
-    style(add(row, Gtk.Button(label="Delete")), "destructive-action")
+    danger = add(row, Gtk.Button(label="Delete"))
+    style(danger, "destructive-action")
     fields = add(page, Gtk.Box(spacing=10))
     entry = add(fields, Gtk.Entry())
     entry.set_text("Workspace")
@@ -190,6 +191,14 @@ def gtk(version, output, width):
     scale = window.get_scale_factor()
     bounds = (0, 0, *(side * scale for side in size(window)))
     ImageGrab.grab(bbox=bounds, xdisplay=os.environ["DISPLAY"]).save(output)
+    danger.grab_focus()
+    flush()
+    assert window.get_focus() == danger
+    ImageGrab.grab(bbox=bounds, xdisplay=os.environ["DISPLAY"]).save(
+        output.with_name(output.stem + "-danger.png")
+    )
+    action.grab_focus()
+    flush()
     before = size(action)
     action.set_state_flags(Gtk.StateFlags.ACTIVE, False)
     notebook.set_current_page(1)
@@ -467,6 +476,10 @@ def qt(version, output, controls, width):
     layout.addWidget(date)
     buttons = widgets.QDialogButtonBox.StandardButton
     box = widgets.QDialogButtonBox(buttons.Ok | buttons.Cancel)
+    roles = widgets.QDialogButtonBox.ButtonRole
+    discard = box.addButton("Discard", roles.DestructiveRole)
+    assert box.buttonRole(discard) == roles.DestructiveRole
+    assert box.buttonRole(box.button(buttons.Cancel)) == roles.RejectRole
     layout.addWidget(box)
     box.accepted.connect(dialog.accept)
     dialog.show()
@@ -476,6 +489,12 @@ def qt(version, output, controls, width):
     assert editable.currentText() == "Typed"
     if style == "Warden":
         assert search.height() >= 40 and box.button(buttons.Ok).height() >= 38
+    discard.setFocus()
+    test.qWait(60)
+    assert dialog.focusWidget() == discard
+    assert dialog.grab().save(str(output.with_name(output.stem + "-danger.png")))
+    test.mouseClick(discard, left)
+    assert dialog.isVisible() and dialog.result() == 0
     test.mouseClick(box.button(buttons.Ok), left)
     assert dialog.result() == 1
     advanced = widgets.QMainWindow()

@@ -23,7 +23,6 @@ defaults = {
     "General": {
         "GlobalViewProps": "true",
         "ShowFullPath": "false",
-        "ShowPreviews": "true",
         "ShowZoomSlider": "false",
         "ShowSpaceInfo": "true",
         "BrowseThroughArchives": "true",
@@ -60,10 +59,29 @@ defaults = {
     "Interface": {
         "activate_item_on_single_click": "0",
     },
-    "PreviewSettings": {
-        "Plugins": "audiothumbnail,comicbookthumbnail,djvuthumbnail,ebookthumbnail,exrthumbnail,directorythumbnail,fontthumbnail,imagethumbnail,jpegthumbnail,krapathumbnail,svgthumbnail,videothumbnail,windowsexethumbnail,xcursorthumbnail,appimagethumbnail,epubthumbnail,msofficeextensionthumbnail,opendocumentthumbnail",
-    }
 }
+
+# KIO 按插件 ID 选择缩略图生成器。补齐视频和 PDF，保留其他自定义项。
+legacy_plugins = (
+    "audiothumbnail,comicbookthumbnail,djvuthumbnail,ebookthumbnail,exrthumbnail,"
+    "directorythumbnail,fontthumbnail,imagethumbnail,jpegthumbnail,krapathumbnail,"
+    "svgthumbnail,videothumbnail,windowsexethumbnail,xcursorthumbnail,appimagethumbnail,"
+    "epubthumbnail,msofficeextensionthumbnail,opendocumentthumbnail"
+)
+plugins = config.get("PreviewSettings", "Plugins", fallback=legacy_plugins)
+plugins = [p.strip() for p in plugins.split(",") if p.strip()]
+aliases = {
+    "videothumbnail": "ffmpegthumbs",
+    "krapathumbnail": "kraorathumbnail",
+    "xcursorthumbnail": "cursorthumbnail",
+    "epubthumbnail": "ebookthumbnail",
+}
+# 旧版预设还包含本机未提供的字体和 Office 插件，独立添加的同名项仍保留。
+if set(legacy_plugins.split(",")).issubset(plugins):
+    plugins = [p for p in plugins if p not in {"fontthumbnail", "msofficeextensionthumbnail"}]
+plugins = [aliases.get(p, p) for p in plugins]
+plugins.extend(["ffmpegthumbs", "gsthumbnail"])
+defaults["PreviewSettings"] = {"Plugins": ",".join(dict.fromkeys(plugins))}
 
 for section, entries in defaults.items():
     if not config.has_section(section):
@@ -80,8 +98,11 @@ with open(dolphinrc_path, "w", encoding="utf-8") as f:
 # 2. Global directory view properties
 global_dir = os.path.expanduser("~/.local/share/dolphin/view_properties/global")
 os.makedirs(global_dir, exist_ok=True)
-with open(os.path.join(global_dir, ".directory"), "w", encoding="utf-8") as f:
-    f.write("[Dolphin]\nMode=0\nSortRole=text\nSortOrder=0\nVisibleRoles=\n")
+# Dolphin 在视图属性中读取 PreviewsShown，已有视图沿用用户选择。
+global_view = os.path.join(global_dir, ".directory")
+if not os.path.lexists(global_view):
+    with open(global_view, "x", encoding="utf-8") as f:
+        f.write("[Dolphin]\nMode=0\nSortRole=text\nSortOrder=0\nVisibleRoles=\nPreviewsShown=true\n")
 
 # 3. Places panel bookmarks
 places_path = os.path.expanduser("~/.local/share/user-places.xbel")

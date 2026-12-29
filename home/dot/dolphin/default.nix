@@ -10,6 +10,9 @@
     ./theme.nix
     ./settings.nix
     ./admin-actions.nix
+    ./archives/archives.nix
+    ./media/media.nix
+    ./pdf/actions.nix
     ./kded.nix
   ];
 }

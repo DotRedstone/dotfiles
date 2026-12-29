@@ -1,0 +1,27 @@
+--- a/Services/WallpaperCyclingService.qml
++++ b/Services/WallpaperCyclingService.qml
+@@ -9,2 +9,3 @@
+ import qs.Common
++import "./WardenLake.js" as Lake
+ import qs.Services
+@@ -423,2 +424,20 @@
++    readonly property string lakeInstance: Date.now().toString() + "-" + Math.random().toString(36).slice(2)
++
++    IpcHandler {
++        target: "wardenLake"
++
++        function inspect(): string {
++            return JSON.stringify(Lake.snapshot(SessionData, SettingsData, root.lakeInstance));
++        }
++
++        function swap(request: string): string {
++            try {
++                return JSON.stringify(Lake.swap(SessionData, SettingsData, root.lakeInstance, JSON.parse(request)));
++            } catch (error) {
++                return "null";
++            }
++        }
++    }
++
+     IpcHandler {
+         target: "wallpaper"

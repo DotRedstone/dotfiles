@@ -493,7 +493,13 @@ def qt(version, output, controls, width):
     test.qWait(60)
     assert dialog.focusWidget() == discard
     assert dialog.grab().save(str(output.with_name(output.stem + "-danger.png")))
+    test.mousePress(discard, left)
+    assert discard.isDown()
+    test.mouseRelease(discard, left)
+    assert dialog.isVisible() and dialog.result() == 0
+    discard.setDisabled(True)
     test.mouseClick(discard, left)
+    assert not discard.isDown() and not discard.hasFocus()
     assert dialog.isVisible() and dialog.result() == 0
     test.mouseClick(box.button(buttons.Ok), left)
     assert dialog.result() == 1
